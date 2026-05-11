@@ -1,0 +1,38 @@
+export function formatRM(amount: number): string {
+  return `RM${amount.toLocaleString("en-MY", {
+    minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export function formatDate(date: Date | string): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  return d.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
+
+export function formatDateShort(date: Date | string): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  return d.toLocaleDateString("en-MY", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+export function statusLabel(status: string): string {
+  return { DRAFT: "Draft", SENT: "Sent", PAID: "Paid" }[status] ?? status;
+}
+
+export function statusColor(status: string): string {
+  return (
+    {
+      DRAFT: "bg-zinc-100 text-zinc-700 ring-zinc-200",
+      SENT: "bg-amber-50 text-amber-700 ring-amber-200",
+      PAID: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    }[status] ?? "bg-zinc-100 text-zinc-700 ring-zinc-200"
+  );
+}

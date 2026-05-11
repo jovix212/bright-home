@@ -1,0 +1,74 @@
+import { cookies } from "next/headers";
+import crypto from "node:crypto";
+import { prisma } from "./db";
+
+const SESSION_COOKIE = "bh_session";
+const SECRET = process.env.SESSION_SECRET ?? "dev-secret-change-in-production";
+
+function sign(value: string): string {
+  return crypto.createHmac("sha256", SECRET).update(value).digest("hex");
+}
+
+function makeToken(userId: string): string {
+  const expires = Date.now() + 1000 * 60 * 60 * 24 * 14; // 14 days
+  const payload = `${userId}.${expires}`;
+  return `${payload}.${sign(payload)}`;
+}
+
+function verifyToken(token: string): { userId: string } | null {
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  const [userId, expiresStr, sig] = parts;
+  const payload = `${userId}.${expiresStr}`;
+  if (sign(payload) !== sig) return null;
+  if (Number(expiresStr) < Date.now()) return null;
+  return { userId };
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${hash}`;
+}
+
+export function verifyPassword(password: string, stored: string): boolean {
+  const [salt, expected] = stored.split(":");
+  if (!salt || !expected) return false;
+  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+  return crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(expected));
+}
+
+export async function createSession(userId: string) {
+  const token = makeToken(userId);
+  const jar = await cookies();
+  jar.set(SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 14,
+    secure: process.env.NODE_ENV === "production",
+  });
+}
+
+export async function destroySession() {
+  const jar = await cookies();
+  jar.delete(SESSION_COOKIE);
+}
+
+export async function getCurrentUser() {
+  const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const payload = verifyToken(token);
+  if (!payload) return null;
+  return prisma.user.findUnique({ where: { id: payload.userId } });
+}
+
+export async function requireUser(): Promise<NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>> {
+  const user = await getCurrentUser();
+  if (!user) {
+    const { redirect } = await import("next/navigation");
+    redirect("/login");
+  }
+  return user!;
+}

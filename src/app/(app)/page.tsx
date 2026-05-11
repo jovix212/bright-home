@@ -1,0 +1,316 @@
+import Link from "next/link";
+import { prisma } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
+import { formatRM, formatDateShort } from "@/lib/format";
+
+export default async function TodayPage() {
+  const user = await requireUser();
+
+  const [studentCount, invoicesAll, recent, org] = await Promise.all([
+    prisma.student.count({ where: { active: true } }),
+    prisma.invoice.findMany({ include: { items: true, student: true } }),
+    prisma.invoice.findMany({
+      take: 6,
+      orderBy: { createdAt: "desc" },
+      include: { student: true, items: true },
+    }),
+    prisma.orgSettings.findUniqueOrThrow({ where: { id: 1 } }),
+  ]);
+
+  // ── Aggregations ──────────────────────────────────────────────────────────
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  const monthInvoices = invoicesAll.filter((i) => new Date(i.issueDate) >= monthStart);
+  const totalThisMonth = monthInvoices.reduce(
+    (s, i) => s + i.items.reduce((a, it) => a + it.amount, 0),
+    0,
+  );
+
+  const unpaid = invoicesAll.filter((i) => i.status !== "PAID");
+  const unpaidTotal = unpaid.reduce(
+    (s, i) => s + i.items.reduce((a, it) => a + it.amount, 0),
+    0,
+  );
+
+  // Last 6 months revenue trend (sparkline data)
+  const sparkData: number[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59);
+    const sum = invoicesAll
+      .filter((inv) => {
+        const d = new Date(inv.issueDate);
+        return d >= start && d <= end;
+      })
+      .reduce((s, inv) => s + inv.items.reduce((a, it) => a + it.amount, 0), 0);
+    sparkData.push(sum);
+  }
+
+  // Needs attention — SENT invoices with a dueDate within the configured window (or already overdue)
+  const attentionWindowMs = org.attentionDays * 24 * 60 * 60 * 1000;
+  const windowEnd = new Date(+now + attentionWindowMs);
+  const attention = invoicesAll
+    .filter((i) => {
+      if (i.status !== "SENT") return false;
+      if (!i.dueDate) return false;
+      return new Date(i.dueDate) <= windowEnd; // due within window OR already overdue
+    })
+    .sort((a, b) => +new Date(a.dueDate!) - +new Date(b.dueDate!)) // soonest due first
+    .slice(0, 5);
+
+  const todayStr = now.toLocaleDateString("en-MY", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const firstName = user.name.split(" ")[0] ?? user.name;
+
+  return (
+    <div className="px-10 pt-10 pb-12 max-w-5xl mx-auto">
+      {/* ── Greeting ── */}
+      <div className="mb-8">
+        <h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-tight">
+          Good {greeting()}, {firstName}.
+        </h1>
+        <p className="text-sm text-[var(--muted)] mt-1.5">{todayStr}</p>
+      </div>
+
+      {/* ── Bento layout — 3 explicit rows ── */}
+      <div className="space-y-4">
+
+        {/* ROW 1: Revenue (2/4) · Unpaid (1/4) · Students (1/4) */}
+        <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr", gap: "1rem" }}>
+          {/* Revenue */}
+          <BentoCard href="/invoices">
+            <div className="flex items-start justify-between">
+              <div>
+                <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">
+                  Revenue this month
+                </div>
+                <div className="mt-2 text-[34px] font-semibold tracking-tight leading-none">
+                  {formatRM(totalThisMonth)}
+                </div>
+                <div className="mt-1.5 text-xs text-[var(--muted)]">
+                  {monthInvoices.length} invoice{monthInvoices.length === 1 ? "" : "s"} this month
+                </div>
+              </div>
+              <Sparkline data={sparkData} />
+            </div>
+          </BentoCard>
+
+          {/* Unpaid */}
+          <BentoCard href="/invoices?status=sent">
+            <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Unpaid</div>
+            <div className="mt-2 text-[28px] font-semibold tracking-tight leading-none text-[var(--warning)]">
+              {unpaid.length}
+            </div>
+            <div className="mt-1.5 text-xs text-[var(--muted)]">{formatRM(unpaidTotal)} outstanding</div>
+          </BentoCard>
+
+          {/* Students */}
+          <BentoCard href="/students">
+            <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Students</div>
+            <div className="mt-2 text-[28px] font-semibold tracking-tight leading-none">{studentCount}</div>
+            <div className="mt-1.5 text-xs text-[var(--muted)]">active</div>
+          </BentoCard>
+        </div>
+
+        {/* ROW 2: New Invoice CTA (1/4) · Recent Activity (3/4) */}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 3fr", gap: "1rem" }}>
+          {/* + New Invoice CTA */}
+          <Link
+            href="/invoices/new"
+            className="rounded-2xl bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white p-5 transition flex flex-col justify-between min-h-[160px]"
+          >
+            <div className="text-[11px] uppercase tracking-wider opacity-80 font-medium">Quick action</div>
+            <div>
+              <div className="text-[20px] font-semibold leading-tight">+ New Invoice</div>
+              <div className="text-xs opacity-80 mt-1">Create for one or many students</div>
+            </div>
+          </Link>
+
+          {/* Recent activity */}
+          <BentoCard className="min-h-[160px]">
+          <div className="flex items-center justify-between mb-3">
+            <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">
+              Recent activity
+            </div>
+            <Link href="/invoices" className="text-xs text-[var(--brand-dark)] hover:underline">
+              View all →
+            </Link>
+          </div>
+          {recent.length === 0 ? (
+            <div className="text-sm text-[var(--muted)] py-4">
+              No invoices yet.{" "}
+              <Link href="/invoices/new" className="text-[var(--brand-dark)] underline">
+                Create your first
+              </Link>
+              .
+            </div>
+          ) : (
+            <ul className="divide-y divide-border -mx-1">
+              {recent.map((inv) => {
+                const total = inv.items.reduce((s, it) => s + it.amount, 0);
+                const isPaid = inv.status === "PAID";
+                return (
+                  <li key={inv.id}>
+                    <Link
+                      href={`/invoices/${inv.id}`}
+                      className="flex items-center justify-between gap-3 px-1 py-2.5 rounded hover:bg-[var(--surface-soft)] transition"
+                    >
+                      <div className="min-w-0 flex-1 flex items-center gap-3">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full shrink-0 ${
+                            isPaid ? "bg-[var(--success)]" : "bg-[var(--warning)]"
+                          }`}
+                        />
+                        <span className="font-medium text-sm truncate">{inv.student.name}</span>
+                        <span className="text-xs text-[var(--muted-soft)] font-mono">
+                          #{inv.number}
+                        </span>
+                      </div>
+                      <div className="text-xs text-[var(--muted)] shrink-0">
+                        {formatDateShort(inv.issueDate)}
+                      </div>
+                      <div className="text-sm font-medium tabular-nums shrink-0 w-20 text-right">
+                        {formatRM(total)}
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </BentoCard>
+        </div>{/* end row 2 grid */}
+
+        {/* ROW 3: Needs Attention — full width */}
+        <BentoCard>
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">
+                Needs attention
+              </div>
+              {attention.length > 0 && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--warning)]/15 text-[var(--warning)] font-medium">
+                  {attention.length}
+                </span>
+              )}
+            </div>
+            {attention.length > 0 && (
+              <Link href="/invoices?status=sent" className="text-xs text-[var(--brand-dark)] hover:underline">
+                View unpaid →
+              </Link>
+            )}
+          </div>
+          {attention.length === 0 ? (
+            <div className="text-sm text-[var(--muted)] py-4">
+              ✓ No sent invoices due within {org.attentionDays} days. You&apos;re on track.
+            </div>
+          ) : (
+            <ul className="divide-y divide-border -mx-1">
+              {attention.map((inv) => {
+                const total = inv.items.reduce((s, it) => s + it.amount, 0);
+                const due = new Date(inv.dueDate!);
+                const diffDays = Math.ceil((+due - +now) / (1000 * 60 * 60 * 24));
+                const isOverdue = diffDays < 0;
+                const dueLabel = isOverdue
+                  ? `${Math.abs(diffDays)}d overdue`
+                  : diffDays === 0
+                  ? "due today"
+                  : `due in ${diffDays}d`;
+                return (
+                  <li key={inv.id}>
+                    <Link
+                      href={`/invoices/${inv.id}`}
+                      className="flex items-center justify-between gap-3 px-1 py-2.5 rounded hover:bg-[var(--surface-soft)] transition"
+                    >
+                      <div className="min-w-0 flex-1 flex items-center gap-3">
+                        <span className="text-xs text-[var(--muted-soft)] font-mono w-14 shrink-0">
+                          #{inv.number}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium truncate">{inv.student.name}</div>
+                          <div className="text-xs text-[var(--muted-soft)] truncate">
+                            {inv.student.parentName}
+                          </div>
+                        </div>
+                      </div>
+                      <div className={`text-xs shrink-0 font-medium ${isOverdue ? "text-[var(--danger)]" : "text-[var(--warning)]"}`}>
+                        {dueLabel}
+                      </div>
+                      <div className="text-sm font-medium tabular-nums shrink-0 w-24 text-right">
+                        {formatRM(total)}
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </BentoCard>
+
+      </div>{/* end space-y-4 */}
+    </div>
+  );
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 12) return "morning";
+  if (h < 18) return "afternoon";
+  return "evening";
+}
+
+function BentoCard({
+  children,
+  className = "",
+  href,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  href?: string;
+}) {
+  const base =
+    "rounded-2xl bg-[var(--surface)] border border-border p-5 transition";
+  const interactive = href ? " hover:border-border-strong hover:shadow-sm cursor-pointer" : "";
+  if (href) {
+    return (
+      <Link href={href} className={`${base}${interactive} block ${className}`}>
+        {children}
+      </Link>
+    );
+  }
+  return <div className={`${base} ${className}`}>{children}</div>;
+}
+
+function Sparkline({ data }: { data: number[] }) {
+  if (data.length === 0 || data.every((d) => d === 0)) {
+    return null;
+  }
+  const max = Math.max(...data, 1);
+  const w = 110;
+  const h = 44;
+  const step = w / (data.length - 1 || 1);
+  const points = data
+    .map((v, i) => `${i * step},${h - (v / max) * (h - 4) - 2}`)
+    .join(" ");
+  // Area fill (close path to baseline)
+  const area = `M0,${h} L${points.split(" ").join(" L")} L${w},${h} Z`;
+
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="shrink-0">
+      <path d={area} fill="var(--brand)" opacity="0.12" />
+      <polyline
+        points={points}
+        fill="none"
+        stroke="var(--brand)"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
