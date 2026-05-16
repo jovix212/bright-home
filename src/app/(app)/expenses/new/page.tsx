@@ -1,0 +1,25 @@
+import { prisma } from "@/lib/db";
+import { requirePermission } from "@/lib/auth";
+import { PageHeader } from "@/components/PageHeader";
+import { ExpenseForm } from "../ExpenseForm";
+import { createExpense } from "@/app/actions/expenses";
+
+export default async function NewExpensePage() {
+  await requirePermission("expense.create");
+
+  const categories = await prisma.expenseCategory.findMany({
+    where: { active: true },
+    orderBy: { sortOrder: "asc" },
+  });
+
+  return (
+    <>
+      <PageHeader title="Record Expense" />
+      <div className="px-10 pb-12 max-w-2xl">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
+          <ExpenseForm action={createExpense} categories={categories} submitLabel="Record expense" />
+        </div>
+      </div>
+    </>
+  );
+}

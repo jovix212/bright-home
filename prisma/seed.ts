@@ -18,6 +18,17 @@ function hashPassword(password: string): string {
   return `${salt}:${hash}`;
 }
 
+const DEFAULT_PERMISSIONS = [
+  // Expenses
+  { key: "expense.create", label: "Record Expenses",       description: "Create new expense entries",        category: "expenses", sortOrder: 1 },
+  { key: "expense.edit",   label: "Edit Expenses",         description: "Edit existing expense entries",     category: "expenses", sortOrder: 2 },
+  { key: "expense.delete", label: "Delete Expenses",       description: "Delete expense entries",            category: "expenses", sortOrder: 3 },
+  // Settings
+  { key: "preset.manage",  label: "Manage Presets & Categories", description: "Add/edit/delete line item presets and expense categories", category: "settings", sortOrder: 1 },
+  // Users — admin only (not editable for STAFF)
+  { key: "user.manage",    label: "Manage Users",          description: "Create and manage user accounts",   category: "admin",    sortOrder: 1, adminOnly: true },
+];
+
 async function main() {
   // Org settings (singleton)
   await prisma.orgSettings.upsert({
@@ -41,19 +52,47 @@ async function main() {
     console.log(`Created owner: ${ownerEmail} / brighthome`);
   }
 
-  // Line item presets — match Bright Home's current invoice
+  // Permissions
+  for (const perm of DEFAULT_PERMISSIONS) {
+    await prisma.permission.upsert({
+      where: { key: perm.key },
+      update: { label: perm.label, description: perm.description, category: perm.category, sortOrder: perm.sortOrder },
+      create: perm,
+    });
+  }
+  console.log(`Seeded ${DEFAULT_PERMISSIONS.length} permissions`);
+
+  // Line item presets
   const presetCount = await prisma.lineItemPreset.count();
   if (presetCount === 0) {
     await prisma.lineItemPreset.createMany({
       data: [
-        { description: "Daycare Fee", defaultPrice: 650, priceLabel: "RM650", sortOrder: 1 },
-        { description: "Material Fee", defaultPrice: 54, priceLabel: "RM650/12", sortOrder: 2 },
-        { description: "Registration Fee", defaultPrice: 50, priceLabel: "RM50", sortOrder: 3 },
-        { description: "Deposit", defaultPrice: 650, priceLabel: "RM650", sortOrder: 4 },
-        { description: "Tuition Fee", defaultPrice: 700, priceLabel: "RM700", sortOrder: 5 },
+        { description: "Daycare Fee",     defaultPrice: 650, priceLabel: "RM650",      sortOrder: 1 },
+        { description: "Material Fee",    defaultPrice: 54,  priceLabel: "RM650/12",   sortOrder: 2 },
+        { description: "Registration Fee", defaultPrice: 50,  priceLabel: "RM50",      sortOrder: 3 },
+        { description: "Deposit",          defaultPrice: 650, priceLabel: "RM650",     sortOrder: 4 },
+        { description: "Tuition Fee",      defaultPrice: 700, priceLabel: "RM700",     sortOrder: 5 },
       ],
     });
     console.log("Seeded 5 line item presets");
+  }
+
+  // Expense categories
+  const catCount = await prisma.expenseCategory.count();
+  if (catCount === 0) {
+    await prisma.expenseCategory.createMany({
+      data: [
+        { name: "Utilities",       sortOrder: 1 },
+        { name: "Supplies",        sortOrder: 2 },
+        { name: "Rent",            sortOrder: 3 },
+        { name: "Salaries",        sortOrder: 4 },
+        { name: "Food & Catering", sortOrder: 5 },
+        { name: "Maintenance",     sortOrder: 6 },
+        { name: "Transport",       sortOrder: 7 },
+        { name: "Miscellaneous",   sortOrder: 8 },
+      ],
+    });
+    console.log("Seeded 8 expense categories");
   }
 
   // Sample students
@@ -61,10 +100,10 @@ async function main() {
   if (studentCount === 0) {
     await prisma.student.createMany({
       data: [
-        { name: "Leon Tay Yu Teng", parentName: "Mr. Tay", parentPhone: "0123717808" },
-        { name: "Aaron Lim", parentName: "Mrs. Lim", parentPhone: "0129991111" },
-        { name: "Sophia Chen", parentName: "Mr. Chen", parentPhone: "0188882222" },
-        { name: "Aini Hamzah", parentName: "Mrs. Hamzah", parentPhone: "0177773333" },
+        { name: "Leon Tay Yu Teng", parentName: "Mr. Tay",    parentPhone: "0123717808" },
+        { name: "Aaron Lim",        parentName: "Mrs. Lim",   parentPhone: "0129991111" },
+        { name: "Sophia Chen",      parentName: "Mr. Chen",   parentPhone: "0188882222" },
+        { name: "Aini Hamzah",      parentName: "Mrs. Hamzah", parentPhone: "0177773333" },
       ],
     });
     console.log("Seeded 4 sample students");

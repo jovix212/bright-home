@@ -3,10 +3,15 @@ import crypto from "node:crypto";
 import { prisma } from "./db";
 
 const SESSION_COOKIE = "bh_session";
-const SECRET = process.env.SESSION_SECRET ?? "dev-secret-change-in-production";
+
+function secret(): string {
+  const s = process.env.SESSION_SECRET;
+  if (!s) throw new Error("SESSION_SECRET is not set");
+  return s;
+}
 
 function sign(value: string): string {
-  return crypto.createHmac("sha256", SECRET).update(value).digest("hex");
+  return crypto.createHmac("sha256", secret()).update(value).digest("hex");
 }
 
 function makeToken(userId: string): string {
@@ -61,7 +66,9 @@ export async function getCurrentUser() {
   if (!token) return null;
   const payload = verifyToken(token);
   if (!payload) return null;
-  return prisma.user.findUnique({ where: { id: payload.userId } });
+  const user = await prisma.user.findUnique({ where: { id: payload.userId } });
+  if (!user || !user.active) return null;
+  return user;
 }
 
 export async function requireUser(): Promise<NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>> {
@@ -71,4 +78,42 @@ export async function requireUser(): Promise<NonNullable<Awaited<ReturnType<type
     redirect("/login");
   }
   return user!;
+}
+
+export async function requireAdmin() {
+  const user = await requireUser();
+  if (user.role !== "OWNER") {
+    const { redirect } = await import("next/navigation");
+    redirect("/");
+  }
+  return user;
+}
+
+export async function getPermissionsForRole(role: string): Promise<string[]> {
+  if (role === "OWNER") {
+    const perms = await prisma.permission.findMany({ select: { key: true } });
+    return perms.map((p) => p.key);
+  }
+  const rps = await prisma.rolePermission.findMany({
+    where: { role },
+    include: { permission: true },
+  });
+  return rps.map((rp) => rp.permission.key);
+}
+
+export async function hasPermission(user: { role: string }, key: string): Promise<boolean> {
+  if (user.role === "OWNER") return true;
+  const perms = await getPermissionsForRole(user.role);
+  return perms.includes(key);
+}
+
+export async function requirePermission(key: string) {
+  const user = await requireUser();
+  if (user.role === "OWNER") return user;
+  const perms = await getPermissionsForRole(user.role);
+  if (!perms.includes(key)) {
+    const { redirect } = await import("next/navigation");
+    redirect("/");
+  }
+  return user;
 }

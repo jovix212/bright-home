@@ -38,6 +38,52 @@ model User {
   password  String
   name      String
   role      String   @default("OWNER")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  key         String           @unique
+  label       String
+  description String?
+  category    String           @default("general")
+  sortOrder   Int              @default(0)
+  adminOnly   Boolean          @default(false)
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  id           String     @id @default(cuid())
+  role         String
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  @@unique([role, permissionId])
+  @@index([role])
+}
+
+model Expense {
+  id            String   @id @default(cuid())
+  date          DateTime
+  category      String
+  vendor        String
+  description   String?
+  amount        Float
+  paymentMethod String?
+  receiptUrl    String?
+  notes         String?
+  isOneTime     Boolean  @default(false)
+  createdById   String?
+  updatedById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model ExpenseCategory {
+  id        String   @id @default(cuid())
+  name      String
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
   createdAt DateTime @default(now())
 }
 
