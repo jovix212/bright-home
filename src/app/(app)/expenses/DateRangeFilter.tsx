@@ -1,0 +1,110 @@
+"use client";
+
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { useState } from "react";
+
+export function DateRangeFilter({
+  from,
+  to,
+}: {
+  from: string;
+  to: string;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  // Track input values in state so the export URL always reflects what's typed
+  const [fromVal, setFromVal] = useState(from);
+  const [toVal, setToVal] = useState(to);
+
+  function applyFilter() {
+    const params = new URLSearchParams(searchParams.toString());
+    if (fromVal) params.set("from", fromVal); else params.delete("from");
+    if (toVal) params.set("to", toVal); else params.delete("to");
+    router.push(`${pathname}?${params.toString()}`);
+  }
+
+  function clearFilter() {
+    setFromVal("");
+    setToVal("");
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("from");
+    params.delete("to");
+    router.push(`${pathname}?${params.toString()}`);
+  }
+
+  // Format DDMMYY for the export filename
+  function toDDMMYY(iso: string) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yy = String(d.getFullYear()).slice(2);
+    return `${dd}${mm}${yy}`;
+  }
+
+  function todayISO() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  const fromCode = toDDMMYY(fromVal || todayISO());
+  const toCode = toDDMMYY(toVal || todayISO());
+  const fileLabel = `${fromCode}_${toCode}`;
+
+  const exportUrl = `/api/expenses/export?from=${fromVal}&to=${toVal}&label=${fileLabel}`;
+  const hasFilter = !!(fromVal || toVal);
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 mb-6">
+      <div className="flex items-center gap-2 rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] px-3 py-2">
+        <label className="text-xs text-[var(--muted)] shrink-0">From</label>
+        <input
+          type="date"
+          value={fromVal}
+          onChange={(e) => setFromVal(e.target.value)}
+          className="text-sm bg-transparent outline-none text-[var(--foreground)] cursor-pointer"
+        />
+        <span className="text-[var(--muted-soft)] text-xs">—</span>
+        <label className="text-xs text-[var(--muted)] shrink-0">To</label>
+        <input
+          type="date"
+          value={toVal}
+          onChange={(e) => setToVal(e.target.value)}
+          className="text-sm bg-transparent outline-none text-[var(--foreground)] cursor-pointer"
+        />
+      </div>
+
+      <button
+        onClick={applyFilter}
+        className="px-3 py-2 text-sm font-medium rounded-xl bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white transition"
+      >
+        Filter
+      </button>
+
+      {hasFilter && (
+        <button
+          onClick={clearFilter}
+          className="px-3 py-2 text-sm text-[var(--muted)] hover:text-[var(--foreground)] rounded-xl ring-1 ring-[var(--border)] transition"
+        >
+          Clear
+        </button>
+      )}
+
+      <div className="flex-1" />
+
+      <a
+        href={exportUrl}
+        download
+        className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-soft)] text-[var(--foreground)] transition"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        Export Excel
+      </a>
+    </div>
+  );
+}

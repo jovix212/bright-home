@@ -1,7 +1,11 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requireUser, hasPermission } from "@/lib/auth";
 import { PageHeader } from "@/components/PageHeader";
+import { CreatorChip } from "@/components/CreatorChip";
+import { loadCreators } from "@/lib/users";
+import { DateRangeFilter } from "./DateRangeFilter";
 
 function formatCurrency(amount: number) {
   return `RM ${amount.toFixed(2)}`;
@@ -11,28 +15,49 @@ function formatDate(d: Date) {
   return new Date(d).toLocaleDateString("en-MY", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-export default async function ExpensesPage() {
+export default async function ExpensesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string; to?: string }>;
+}) {
   const user = await requireUser();
   const canCreate = await hasPermission(user, "expense.create");
+  const { from, to } = await searchParams;
+
+  const where: { date?: { gte?: Date; lte?: Date } } = {};
+  if (from || to) {
+    where.date = {};
+    if (from) where.date.gte = new Date(from);
+    if (to) {
+      const toDate = new Date(to);
+      toDate.setHours(23, 59, 59, 999);
+      where.date.lte = toDate;
+    }
+  }
 
   const expenses = await prisma.expense.findMany({
+    where,
     orderBy: { date: "desc" },
   });
 
-  // This month totals
+  const creators = await loadCreators(expenses.map((e) => e.createdById));
+
+  const totalAmount = expenses.reduce((sum, e) => sum + e.amount, 0);
+
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const thisMonth = expenses.filter((e) => new Date(e.date) >= monthStart);
   const monthTotal = thisMonth.reduce((sum, e) => sum + e.amount, 0);
 
-  // Top categories this month
   const catTotals: Record<string, number> = {};
-  thisMonth.forEach((e) => {
+  expenses.forEach((e) => {
     catTotals[e.category] = (catTotals[e.category] ?? 0) + e.amount;
   });
   const topCategories = Object.entries(catTotals)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 2);
+
+  const isFiltered = !!(from || to);
 
   return (
     <>
@@ -52,14 +77,14 @@ export default async function ExpensesPage() {
 
       <div className="px-10 pb-12 max-w-5xl mx-auto">
         {/* Summary cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
           <div className="rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] p-4">
-            <p className="text-xs text-[var(--muted)] mb-1">This month</p>
-            <p className="text-lg font-semibold text-[var(--foreground)]">{formatCurrency(monthTotal)}</p>
+            <p className="text-xs text-[var(--muted)] mb-1">{isFiltered ? "Filtered total" : "This month"}</p>
+            <p className="text-lg font-semibold text-[var(--foreground)]">{formatCurrency(isFiltered ? totalAmount : monthTotal)}</p>
           </div>
           <div className="rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] p-4">
             <p className="text-xs text-[var(--muted)] mb-1">Transactions</p>
-            <p className="text-lg font-semibold text-[var(--foreground)]">{thisMonth.length}</p>
+            <p className="text-lg font-semibold text-[var(--foreground)]">{isFiltered ? expenses.length : thisMonth.length}</p>
           </div>
           {topCategories.map(([cat, total]) => (
             <div key={cat} className="rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] p-4">
@@ -69,10 +94,18 @@ export default async function ExpensesPage() {
           ))}
         </div>
 
+        {/* Date range filter + export */}
+        <Suspense>
+          <DateRangeFilter from={from ?? ""} to={to ?? ""} />
+        </Suspense>
+
         {/* Expense table */}
         {expenses.length === 0 ? (
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-12 text-center text-sm text-[var(--muted)]">
-            No expenses recorded yet.{canCreate && <> Click <Link href="/expenses/new" className="text-[var(--brand-dark)] underline">Record expense</Link> to add one.</>}
+            {isFiltered
+              ? "No expenses found for the selected date range."
+              : <>No expenses recorded yet.{canCreate && <> Click <Link href="/expenses/new" className="text-[var(--brand-dark)] underline">Record expense</Link> to add one.</>}</>
+            }
           </div>
         ) : (
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
@@ -90,8 +123,15 @@ export default async function ExpensesPage() {
                 {expenses.map((e) => (
                   <tr key={e.id} className="hover:bg-[var(--surface-soft)] transition-colors">
                     <td className="px-5 py-3.5 text-[var(--muted)] whitespace-nowrap text-xs">{formatDate(e.date)}</td>
-                    <td className="px-5 py-3.5 font-medium text-[var(--foreground)]">
-                      <Link href={`/expenses/${e.id}`} className="hover:underline">{e.vendor}</Link>
+                    <td className="px-5 py-3.5">
+                      <div className="font-medium text-[var(--foreground)]">
+                        <Link href={`/expenses/${e.id}`} className="hover:underline">{e.vendor}</Link>
+                      </div>
+                      {e.createdById && (
+                        <div className="mt-0.5">
+                          <CreatorChip user={creators.get(e.createdById)} size="sm" />
+                        </div>
+                      )}
                     </td>
                     <td className="px-5 py-3.5">
                       <span className="px-2 py-0.5 rounded-full text-xs bg-[var(--brand-soft)] text-[var(--brand-dark)] font-medium">
@@ -107,6 +147,16 @@ export default async function ExpensesPage() {
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr className="border-t border-[var(--border)] bg-[var(--surface-soft)]">
+                  <td colSpan={4} className="px-5 py-3 text-xs font-semibold text-[var(--muted)] uppercase tracking-wider">
+                    Total ({expenses.length} {expenses.length === 1 ? "record" : "records"})
+                  </td>
+                  <td className="px-5 py-3 text-right font-bold text-[var(--foreground)]">
+                    {formatCurrency(totalAmount)}
+                  </td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         )}

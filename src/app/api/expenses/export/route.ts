@@ -1,0 +1,88 @@
+import { NextRequest, NextResponse } from "next/server";
+import * as XLSX from "xlsx";
+import { prisma } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
+
+export async function GET(req: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) return new NextResponse("Unauthorized", { status: 401 });
+
+  const { searchParams } = new URL(req.url);
+  const from = searchParams.get("from");
+  const to = searchParams.get("to");
+
+  const where: { date?: { gte?: Date; lte?: Date } } = {};
+  if (from || to) {
+    where.date = {};
+    if (from) where.date.gte = new Date(from);
+    if (to) {
+      const toDate = new Date(to);
+      toDate.setHours(23, 59, 59, 999);
+      where.date.lte = toDate;
+    }
+  }
+
+  const expenses = await prisma.expense.findMany({
+    where,
+    orderBy: { date: "asc" },
+  });
+
+  // Resolve creator names
+  const userIds = [...new Set(expenses.flatMap((e) => [e.createdById, e.updatedById]).filter(Boolean) as string[])];
+  const users = userIds.length
+    ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } })
+    : [];
+  const userMap = Object.fromEntries(users.map((u) => [u.id, u.name]));
+
+  // Build rows
+  const rows = expenses.map((e) => ({
+    Date: new Date(e.date).toLocaleDateString("en-MY", { day: "2-digit", month: "short", year: "numeric" }),
+    Vendor: e.vendor,
+    Category: e.category,
+    Description: e.description ?? "",
+    Amount: e.amount,
+    "Payment Method": e.paymentMethod ?? "",
+    Type: e.isOneTime ? "One-time" : "Recurring",
+    Notes: e.notes ?? "",
+    "Recorded By": e.createdById ? (userMap[e.createdById] ?? "") : "",
+  }));
+
+  // Summary row
+  const total = expenses.reduce((s, e) => s + e.amount, 0);
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.json_to_sheet(rows);
+
+  // Column widths
+  ws["!cols"] = [
+    { wch: 14 }, // Date
+    { wch: 20 }, // Vendor
+    { wch: 18 }, // Category
+    { wch: 30 }, // Description
+    { wch: 12 }, // Amount
+    { wch: 16 }, // Payment Method
+    { wch: 12 }, // Type
+    { wch: 30 }, // Notes
+    { wch: 16 }, // Recorded By
+  ];
+
+  // Append total row
+  const totalRowIdx = rows.length + 1; // 1-indexed, header is row 1
+  XLSX.utils.sheet_add_aoa(ws, [["", "", "", "TOTAL", total, "", "", "", ""]], {
+    origin: { r: totalRowIdx, c: 0 },
+  });
+
+  XLSX.utils.book_append_sheet(wb, ws, "Expenses");
+
+  const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+
+  const label = searchParams.get("label") || "All";
+  const filename = `BrightHome_Expenses_${label}.xlsx`;
+
+  return new NextResponse(buf, {
+    headers: {
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+    },
+  });
+}

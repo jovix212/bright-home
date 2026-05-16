@@ -3,6 +3,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser, hasPermission } from "@/lib/auth";
 import { PageHeader } from "@/components/PageHeader";
+import { loadCreators } from "@/lib/users";
 import { ExpenseDetailClient } from "./ExpenseDetailClient";
 
 export default async function ExpenseDetailPage({
@@ -20,16 +21,11 @@ export default async function ExpenseDetailPage({
 
   if (!expense) notFound();
 
-  const [canEdit, canDelete] = await Promise.all([
+  const [canEdit, canDelete, creators] = await Promise.all([
     hasPermission(user, "expense.edit"),
     hasPermission(user, "expense.delete"),
+    loadCreators([expense.createdById, expense.updatedById]),
   ]);
-
-  const userIds = [expense.createdById, expense.updatedById].filter(Boolean) as string[];
-  const users = userIds.length
-    ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } })
-    : [];
-  const userMap = Object.fromEntries(users.map((u) => [u.id, u.name]));
 
   return (
     <>
@@ -47,8 +43,8 @@ export default async function ExpenseDetailPage({
           categories={categories}
           canEdit={canEdit}
           canDelete={canDelete}
-          creatorName={expense.createdById ? userMap[expense.createdById] : undefined}
-          updaterName={expense.updatedById ? userMap[expense.updatedById] : undefined}
+          creator={expense.createdById ? creators.get(expense.createdById) : undefined}
+          updater={expense.updatedById ? creators.get(expense.updatedById) : undefined}
         />
       </div>
     </>
