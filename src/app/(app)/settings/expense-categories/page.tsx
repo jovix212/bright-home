@@ -6,6 +6,7 @@ import {
   updateExpenseCategory,
   deleteExpenseCategory,
 } from "@/app/actions/expenses";
+import { DeleteCategoryButton } from "./DeleteCategoryButton";
 
 export default async function ExpenseCategoriesPage() {
   await requirePermission("preset.manage");
@@ -18,7 +19,7 @@ export default async function ExpenseCategoriesPage() {
     <>
       <PageHeader title="Expense Categories" />
 
-      <div className="px-10 pb-12 max-w-2xl space-y-8">
+      <div className="px-10 pb-12 max-w-2xl mx-auto space-y-8">
         {/* Category list */}
         <section>
           {categories.length === 0 ? (
@@ -64,16 +65,7 @@ export default async function ExpenseCategoriesPage() {
                         </form>
                       </td>
                       <td className="px-5 py-3 text-right">
-                        <form action={deleteExpenseCategory}>
-                          <input type="hidden" name="id" value={c.id} />
-                          <button
-                            type="submit"
-                            className="text-xs text-red-500 hover:text-red-700 transition"
-                            onClick={(e) => { if (!confirm(`Delete "${c.name}"?`)) e.preventDefault(); }}
-                          >
-                            Delete
-                          </button>
-                        </form>
+                        <DeleteCategoryButton id={c.id} name={c.name} action={deleteExpenseCategory} />
                       </td>
                     </tr>
                   ))}
