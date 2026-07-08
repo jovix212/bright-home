@@ -38,8 +38,8 @@ async function main() {
   });
 
   // Default owner account — override via OWNER_EMAIL / OWNER_PASSWORD env vars
-  const ownerEmail = process.env.OWNER_EMAIL ?? "owner@brighthome.local";
-  const ownerPassword = process.env.OWNER_PASSWORD ?? "brighthome";
+  const ownerEmail = process.env.OWNER_EMAIL ?? "admin@test.com";
+  const ownerPassword = process.env.OWNER_PASSWORD ?? "admin123";
   const existing = await prisma.user.findUnique({ where: { email: ownerEmail } });
   if (!existing) {
     await prisma.user.create({
