@@ -76,7 +76,8 @@ export async function GET(req: NextRequest) {
 
   const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
 
-  const label = searchParams.get("label") || "All";
+  // Sanitize: the label lands in the Content-Disposition header.
+  const label = (searchParams.get("label") || "All").replace(/[^\w.-]+/g, "_");
   const filename = `BrightHome_Expenses_${label}.xlsx`;
 
   return new NextResponse(buf, {

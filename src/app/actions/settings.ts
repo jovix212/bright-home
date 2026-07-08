@@ -2,11 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { setFlash } from "@/lib/flash";
 
 export async function updateOrgSettings(formData: FormData) {
-  await requireUser();
+  // Bank details printed on invoices/receipts live here — owner only.
+  await requireAdmin();
 
   const logoFile = formData.get("logo") as File | null;
   let logoUrl: string | undefined;
