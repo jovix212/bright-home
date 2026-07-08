@@ -1,12 +1,13 @@
 import Image from "next/image";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { setFlash } from "@/lib/flash";
 
 async function saveOrgSettings(formData: FormData) {
   "use server";
-  await requireUser();
+  // Bank details printed on invoices/receipts live here — owner only.
+  await requireAdmin();
 
   const logoFile = formData.get("logo") as File | null;
   let logoUrl: string | undefined;
@@ -40,6 +41,7 @@ async function saveOrgSettings(formData: FormData) {
 }
 
 export default async function OrgSettingsPage() {
+  await requireAdmin();
   const org = await prisma.orgSettings.findUniqueOrThrow({ where: { id: 1 } });
   const hasLogo = org.logoUrl && org.logoUrl.length > 0;
 

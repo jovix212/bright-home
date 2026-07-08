@@ -1,12 +1,12 @@
 import { revalidatePath } from "next/cache";
 import { listTemplates } from "@/lib/templates/registry";
 import { prisma } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { setFlash } from "@/lib/flash";
 
 async function setDefaultTemplate(formData: FormData) {
   "use server";
-  await requireUser();
+  await requireAdmin();
   const key = String(formData.get("templateKey") ?? "").trim();
   if (!key) return;
   await prisma.orgSettings.update({ where: { id: 1 }, data: { defaultTemplate: key } });
@@ -15,6 +15,7 @@ async function setDefaultTemplate(formData: FormData) {
 }
 
 export default async function TemplatesPage() {
+  await requireAdmin();
   const templates = listTemplates();
   const org = await prisma.orgSettings.findUniqueOrThrow({ where: { id: 1 } });
 
