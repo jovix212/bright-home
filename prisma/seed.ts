@@ -1,15 +1,10 @@
-import path from "node:path";
+import "dotenv/config";
 import crypto from "node:crypto";
 import { PrismaClient } from "../src/generated/prisma/client";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
-
-const rawUrl = process.env.DATABASE_URL ?? "file:./prisma/dev.db";
-const resolvedUrl = rawUrl.startsWith("file:")
-  ? `file:${path.resolve(process.cwd(), rawUrl.slice(5))}`
-  : rawUrl;
+import { PrismaNeon } from "@prisma/adapter-neon";
 
 const prisma = new PrismaClient({
-  adapter: new PrismaBetterSqlite3({ url: resolvedUrl }),
+  adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL! }),
 });
 
 function hashPassword(password: string): string {
@@ -37,19 +32,20 @@ async function main() {
     create: { id: 1 },
   });
 
-  // Default owner account
-  const ownerEmail = "owner@brighthome.local";
+  // Default owner account — override via OWNER_EMAIL / OWNER_PASSWORD env vars
+  const ownerEmail = process.env.OWNER_EMAIL ?? "admin@test.com";
+  const ownerPassword = process.env.OWNER_PASSWORD ?? "admin123";
   const existing = await prisma.user.findUnique({ where: { email: ownerEmail } });
   if (!existing) {
     await prisma.user.create({
       data: {
         email: ownerEmail,
-        password: hashPassword("brighthome"),
+        password: hashPassword(ownerPassword),
         name: "Bright Home Owner",
         role: "OWNER",
       },
     });
-    console.log(`Created owner: ${ownerEmail} / brighthome`);
+    console.log(`Created owner: ${ownerEmail}`);
   }
 
   // Permissions

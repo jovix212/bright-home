@@ -37,7 +37,7 @@ export default async function LoginPage({
               name="email"
               type="email"
               required
-              defaultValue="owner@brighthome.local"
+              autoComplete="email"
               className="w-full px-3 py-2 rounded-md ring-1 ring-zinc-300 focus:ring-2 focus:ring-brand focus:outline-none text-sm"
             />
           </div>
@@ -47,7 +47,7 @@ export default async function LoginPage({
               name="password"
               type="password"
               required
-              defaultValue="brighthome"
+              autoComplete="current-password"
               className="w-full px-3 py-2 rounded-md ring-1 ring-zinc-300 focus:ring-2 focus:ring-brand focus:outline-none text-sm"
             />
           </div>
@@ -57,9 +57,6 @@ export default async function LoginPage({
           >
             Sign in
           </button>
-          <p className="text-xs text-zinc-400 text-center pt-2">
-            Default: owner@brighthome.local / brighthome
-          </p>
         </form>
       </div>
     </div>

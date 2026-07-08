@@ -8,13 +8,13 @@
     "start": "next start",
     "lint": "eslint",
     "db:seed": "tsx prisma/seed.ts",
-    "db:reset": "rm -f prisma/dev.db && prisma migrate dev && tsx prisma/seed.ts"
+    "db:reset": "prisma migrate dev && tsx prisma/seed.ts"
   },
   "dependencies": {
-    "@prisma/adapter-better-sqlite3": "^7.8.0",
+    "@neondatabase/serverless": "^0.10.4",
+    "@prisma/adapter-neon": "^7.8.0",
     "@prisma/client": "^7.8.0",
     "@sparticuz/chromium-min": "^148.0.0",
-    "better-sqlite3": "^12.9.0",
     "next": "16.2.4",
     "prisma": "^7.8.0",
     "puppeteer-core": "^24.42.0",
