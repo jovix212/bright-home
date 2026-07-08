@@ -1,15 +1,10 @@
-import path from "node:path";
+import "dotenv/config";
 import crypto from "node:crypto";
 import { PrismaClient } from "../src/generated/prisma/client";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
-
-const rawUrl = process.env.DATABASE_URL ?? "file:./prisma/dev.db";
-const resolvedUrl = rawUrl.startsWith("file:")
-  ? `file:${path.resolve(process.cwd(), rawUrl.slice(5))}`
-  : rawUrl;
+import { PrismaNeon } from "@prisma/adapter-neon";
 
 const prisma = new PrismaClient({
-  adapter: new PrismaBetterSqlite3({ url: resolvedUrl }),
+  adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL! }),
 });
 
 function hashPassword(password: string): string {
