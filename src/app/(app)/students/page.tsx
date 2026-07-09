@@ -48,7 +48,7 @@ export default async function StudentsPage({
         }
       />
 
-      <div className="px-10 pb-12 max-w-5xl mx-auto">
+      <div className="px-4 md:px-10 pb-12 max-w-5xl mx-auto">
         {/* Search */}
         <div className="mb-5 max-w-xs">
           <Suspense>

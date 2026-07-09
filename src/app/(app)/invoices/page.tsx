@@ -78,7 +78,7 @@ export default async function InvoicesPage({
         }
       />
 
-      <div className="px-10 pb-12 max-w-5xl mx-auto">
+      <div className="px-4 md:px-10 pb-12 max-w-5xl mx-auto">
         {/* Pill filters + search */}
         <div className="flex flex-wrap items-center gap-3 mb-5">
           <div className="flex gap-1">

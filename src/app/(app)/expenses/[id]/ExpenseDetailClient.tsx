@@ -90,7 +90,7 @@ export function ExpenseDetailClient({
             </div>
 
             {/* Fields */}
-            <div className="grid grid-cols-2 gap-4 pt-4 border-t border-[var(--border)]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--border)]">
               <Field label="Description" value={expense.description} />
               <Field label="Payment Method" value={expense.paymentMethod} />
               <Field label="Type" value={expense.isOneTime ? "One-time" : "Recurring"} />

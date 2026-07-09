@@ -71,7 +71,7 @@ export default async function TodayPage() {
   const firstName = user.name.split(" ")[0] ?? user.name;
 
   return (
-    <div className="px-10 pt-10 pb-12 max-w-5xl mx-auto">
+    <div className="px-4 md:px-10 pt-10 pb-12 max-w-5xl mx-auto">
       {/* ── Greeting ── */}
       <div className="mb-8">
         <h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-tight">
@@ -84,7 +84,7 @@ export default async function TodayPage() {
       <div className="space-y-4">
 
         {/* ROW 1: Revenue (2/4) · Unpaid (1/4) · Students (1/4) */}
-        <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr", gap: "1rem" }}>
+        <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr_1fr] gap-4">
           {/* Revenue */}
           <BentoCard href="/invoices">
             <div className="flex items-start justify-between">
@@ -121,7 +121,7 @@ export default async function TodayPage() {
         </div>
 
         {/* ROW 2: New Invoice CTA (1/4) · Recent Activity (3/4) */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 3fr", gap: "1rem" }}>
+        <div className="grid grid-cols-1 md:grid-cols-[1fr_3fr] gap-4">
           {/* + New Invoice CTA */}
           <Link
             href="/invoices/new"

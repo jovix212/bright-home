@@ -22,7 +22,7 @@ export default async function UsersPage() {
     <>
       <PageHeader title="Users & Permissions" />
 
-      <div className="px-10 pb-12 max-w-3xl space-y-10">
+      <div className="px-4 md:px-10 pb-12 max-w-3xl space-y-10">
         {/* ── User list ── */}
         <section>
           <h2 className="text-sm font-semibold text-[var(--foreground)] mb-3">All Users</h2>

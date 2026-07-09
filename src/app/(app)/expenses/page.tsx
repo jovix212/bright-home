@@ -103,7 +103,7 @@ export default async function ExpensesPage({
         }
       />
 
-      <div className="px-10 pb-12 max-w-5xl mx-auto">
+      <div className="px-4 md:px-10 pb-12 max-w-5xl mx-auto">
         {/* Summary cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
           <div className="rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] p-4">
