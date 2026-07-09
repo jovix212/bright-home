@@ -9,6 +9,7 @@ export function SearchInput({ placeholder = "Search…" }: { placeholder?: strin
   const [value, setValue] = useState(searchParams.get("q") ?? "");
 
   useEffect(() => {
+    if (value === (searchParams.get("q") ?? "")) return;
     const timer = setTimeout(() => {
       const params = new URLSearchParams(searchParams);
       if (value) {
