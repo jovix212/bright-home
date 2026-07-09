@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { useActionState } from "react";
+import { useFormStatus } from "react-dom";
 import { formatRM } from "@/lib/format";
+import { ActionState, idleState } from "@/lib/forms";
+import { FormError } from "@/components/form/FormError";
 
 interface StudentLite { id: string; name: string; parentName: string; }
 interface PresetLite   { id: string; description: string; defaultPrice: number; priceLabel: string | null; }
@@ -10,15 +14,30 @@ interface Item         { description: string; unitPrice: number; quantity: numbe
 
 const today = () => new Date().toISOString().slice(0, 10);
 
+function CreateButton({ count, disabled }: { count: number; disabled: boolean }) {
+  const { pending } = useFormStatus();
+  return (
+    <button
+      type="submit"
+      disabled={disabled || pending}
+      aria-busy={pending}
+      className="px-5 py-2.5 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-medium transition"
+    >
+      {pending ? "Creating…" : count > 1 ? `Create ${count} invoices` : "Create invoice"}
+    </button>
+  );
+}
+
 export function NewInvoiceForm({
   action,
   students,
   presets,
 }: {
-  action: (formData: FormData) => Promise<void>;
+  action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   students: StudentLite[];
   presets: PresetLite[];
 }) {
+  const [state, formAction] = useActionState(action, idleState);
   const [selected, setSelected] = useState<string[]>([]);
   const [studentQuery, setStudentQuery] = useState("");
   const [items, setItems] = useState<Item[]>([]);
@@ -53,7 +72,8 @@ export function NewInvoiceForm({
   const cellInputCls = "w-full px-2.5 py-1.5 rounded-lg border border-border focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 text-sm transition";
 
   return (
-    <form action={action} className="space-y-5 max-w-5xl">
+    <form action={formAction} className="space-y-5 max-w-5xl">
+      <FormError message={state.status === "error" ? state.message : undefined} />
       {/* Hidden inputs */}
       {selected.map((id) => (
         <input key={id} type="hidden" name="studentId" value={id} />
@@ -239,13 +259,10 @@ export function NewInvoiceForm({
 
       {/* ── Submit ── */}
       <div className="flex items-center gap-3">
-        <button
-          type="submit"
+        <CreateButton
+          count={selected.length}
           disabled={selected.length === 0 || items.length === 0}
-          className="px-5 py-2.5 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-medium transition"
-        >
-          {selected.length > 1 ? `Create ${selected.length} invoices` : "Create invoice"}
-        </button>
+        />
         <Link href="/invoices" className="text-sm text-[var(--muted)] hover:text-[var(--foreground)] transition">
           Cancel
         </Link>

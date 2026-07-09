@@ -2,41 +2,65 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { setFlash } from "@/lib/flash";
+import { ActionState, actionError, toFieldErrors } from "@/lib/forms";
 
-export async function createStudent(formData: FormData) {
+const studentSchema = z.object({
+  name: z.string().trim().min(1, "Student name is required."),
+  parentName: z.string().trim().min(1, "Parent name is required."),
+  parentPhone: z.string().trim().min(1, "Parent phone is required."),
+  parentEmail: z.string().trim().transform((v) => v || null),
+  notes: z.string().trim().transform((v) => v || null),
+});
+
+export async function createStudent(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   await requireUser();
-  const name = String(formData.get("name") ?? "").trim();
-  const parentName = String(formData.get("parentName") ?? "").trim();
-  const parentPhone = String(formData.get("parentPhone") ?? "").trim();
-  const parentEmail = String(formData.get("parentEmail") ?? "").trim() || null;
-  const notes = String(formData.get("notes") ?? "").trim() || null;
-  if (!name || !parentName || !parentPhone) {
-    throw new Error("Name, parent name, and parent phone are required.");
-  }
+  const parsed = studentSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return toFieldErrors(parsed.error);
+  const d = parsed.data;
+
   await prisma.student.create({
-    data: { name, parentName, parentPhone, parentEmail, notes },
+    data: {
+      name: d.name,
+      parentName: d.parentName,
+      parentPhone: d.parentPhone,
+      parentEmail: d.parentEmail,
+      notes: d.notes,
+    },
   });
-  await setFlash(`Student "${name}" added`);
+  await setFlash(`Student "${d.name}" added`);
   revalidatePath("/students");
   redirect("/students");
 }
 
-export async function updateStudent(formData: FormData) {
+export async function updateStudent(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   await requireUser();
   const id = String(formData.get("id") ?? "");
-  const name = String(formData.get("name") ?? "").trim();
-  const parentName = String(formData.get("parentName") ?? "").trim();
-  const parentPhone = String(formData.get("parentPhone") ?? "").trim();
-  const parentEmail = String(formData.get("parentEmail") ?? "").trim() || null;
-  const notes = String(formData.get("notes") ?? "").trim() || null;
+  if (!id) return actionError("Missing student id.");
+  const parsed = studentSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return toFieldErrors(parsed.error);
+  const d = parsed.data;
   const active = formData.get("active") === "on";
-  if (!id) throw new Error("Student id required.");
+
   await prisma.student.update({
     where: { id },
-    data: { name, parentName, parentPhone, parentEmail, notes, active },
+    data: {
+      name: d.name,
+      parentName: d.parentName,
+      parentPhone: d.parentPhone,
+      parentEmail: d.parentEmail,
+      notes: d.notes,
+      active,
+    },
   });
   await setFlash("Student updated");
   revalidatePath("/students");

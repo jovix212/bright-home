@@ -1,6 +1,10 @@
 "use client";
 
-import { useRef } from "react";
+import { useActionState } from "react";
+import { ActionState, idleState } from "@/lib/forms";
+import { SubmitButton } from "@/components/form/SubmitButton";
+import { FieldError } from "@/components/form/FieldError";
+import { FormError } from "@/components/form/FormError";
 
 type Category = { id: string; name: string };
 
@@ -23,11 +27,14 @@ export function ExpenseForm({
   expense,
   submitLabel = "Save",
 }: {
-  action: (formData: FormData) => Promise<void>;
+  action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   categories: Category[];
   expense?: ExpenseData;
   submitLabel?: string;
 }) {
+  const [state, formAction] = useActionState(action, idleState);
+  const errors = state.status === "error" ? state.fieldErrors ?? {} : {};
+
   const formatDate = (d?: Date | string) => {
     if (!d) return new Date().toISOString().slice(0, 10);
     const dt = typeof d === "string" ? new Date(d) : d;
@@ -35,10 +42,11 @@ export function ExpenseForm({
   };
 
   return (
-    <form action={action} className="space-y-5">
+    <form action={formAction} className="space-y-5">
       {expense?.id && <input type="hidden" name="id" value={expense.id} />}
+      <FormError message={state.status === "error" ? state.message : undefined} />
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="block text-xs font-medium text-[var(--muted)] mb-1">Date</label>
           <input
@@ -48,6 +56,7 @@ export function ExpenseForm({
             defaultValue={formatDate(expense?.date)}
             className="w-full px-3 py-2 text-sm rounded-md ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]"
           />
+          <FieldError error={errors.date} />
         </div>
         <div>
           <label className="block text-xs font-medium text-[var(--muted)] mb-1">Amount (RM)</label>
@@ -61,10 +70,11 @@ export function ExpenseForm({
             placeholder="0.00"
             className="w-full px-3 py-2 text-sm rounded-md ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]"
           />
+          <FieldError error={errors.amount} />
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="block text-xs font-medium text-[var(--muted)] mb-1">Category</label>
           <select
@@ -78,6 +88,7 @@ export function ExpenseForm({
               <option key={c.id} value={c.name}>{c.name}</option>
             ))}
           </select>
+          <FieldError error={errors.category} />
         </div>
         <div>
           <label className="block text-xs font-medium text-[var(--muted)] mb-1">Vendor / Payee</label>
@@ -88,6 +99,7 @@ export function ExpenseForm({
             placeholder="e.g. Tesco, TNB"
             className="w-full px-3 py-2 text-sm rounded-md ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]"
           />
+          <FieldError error={errors.vendor} />
         </div>
       </div>
 
@@ -101,7 +113,7 @@ export function ExpenseForm({
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="block text-xs font-medium text-[var(--muted)] mb-1">Payment Method</label>
           <select
@@ -153,12 +165,11 @@ export function ExpenseForm({
       </label>
 
       <div className="pt-2">
-        <button
-          type="submit"
-          className="px-5 py-2 rounded-md bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white text-sm font-medium transition"
+        <SubmitButton
+          className="px-5 py-2 rounded-md bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white text-sm font-medium transition disabled:opacity-60 disabled:cursor-not-allowed"
         >
           {submitLabel}
-        </button>
+        </SubmitButton>
       </div>
     </form>
   );
