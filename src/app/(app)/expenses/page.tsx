@@ -1,11 +1,16 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { requireUser, hasPermission } from "@/lib/auth";
 import { PageHeader } from "@/components/PageHeader";
 import { CreatorChip } from "@/components/CreatorChip";
+import { SearchInput } from "@/components/SearchInput";
+import { Pagination } from "@/components/Pagination";
 import { loadCreators } from "@/lib/users";
 import { DateRangeFilter } from "./DateRangeFilter";
+
+const PER_PAGE = 25;
 
 function formatCurrency(amount: number) {
   return `RM ${amount.toFixed(2)}`;
@@ -18,46 +23,69 @@ function formatDate(d: Date) {
 export default async function ExpensesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; to?: string }>;
+  searchParams: Promise<{ from?: string; to?: string; q?: string; page?: string }>;
 }) {
   const user = await requireUser();
   const canCreate = await hasPermission(user, "expense.create");
-  const { from, to } = await searchParams;
+  const { from, to, q, page } = await searchParams;
+  const searchQuery = (q ?? "").trim();
+  const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
 
-  const where: { date?: { gte?: Date; lte?: Date } } = {};
+  const where: Prisma.ExpenseWhereInput = {};
   if (from || to) {
-    where.date = {};
-    if (from) where.date.gte = new Date(from);
+    const dateFilter: { gte?: Date; lte?: Date } = {};
+    if (from) dateFilter.gte = new Date(from);
     if (to) {
       const toDate = new Date(to);
       toDate.setHours(23, 59, 59, 999);
-      where.date.lte = toDate;
+      dateFilter.lte = toDate;
     }
+    where.date = dateFilter;
   }
 
-  const expenses = await prisma.expense.findMany({
-    where,
-    orderBy: { date: "desc" },
-  });
+  if (searchQuery) {
+    where.OR = [
+      { vendor: { contains: searchQuery, mode: "insensitive" } },
+      { category: { contains: searchQuery, mode: "insensitive" } },
+    ];
+  }
+
+  const isFiltered = !!(from || to || searchQuery);
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  // Summary cards cover the full filtered set (this month when unfiltered), never just the current page.
+  const summaryWhere: Prisma.ExpenseWhereInput = isFiltered ? where : { date: { gte: monthStart } };
+
+  const [[expenses, total], filteredAgg, summaryAgg, categoryGroups] = await Promise.all([
+    prisma.$transaction([
+      prisma.expense.findMany({
+        where,
+        orderBy: { date: "desc" },
+        skip: (currentPage - 1) * PER_PAGE,
+        take: PER_PAGE,
+      }),
+      prisma.expense.count({ where }),
+    ]),
+    prisma.expense.aggregate({ _sum: { amount: true }, where }),
+    prisma.expense.aggregate({ _sum: { amount: true }, _count: true, where: summaryWhere }),
+    prisma.expense.groupBy({
+      by: ["category"],
+      where,
+      _sum: { amount: true },
+      orderBy: { category: "asc" },
+    }),
+  ]);
+  const totalPages = Math.ceil(total / PER_PAGE);
 
   const creators = await loadCreators(expenses.map((e) => e.createdById));
 
-  const totalAmount = expenses.reduce((sum, e) => sum + e.amount, 0);
-
-  const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const thisMonth = expenses.filter((e) => new Date(e.date) >= monthStart);
-  const monthTotal = thisMonth.reduce((sum, e) => sum + e.amount, 0);
-
-  const catTotals: Record<string, number> = {};
-  expenses.forEach((e) => {
-    catTotals[e.category] = (catTotals[e.category] ?? 0) + e.amount;
-  });
-  const topCategories = Object.entries(catTotals)
+  const totalAmount = filteredAgg._sum.amount ?? 0;
+  const summaryTotal = summaryAgg._sum.amount ?? 0;
+  const summaryCount = summaryAgg._count;
+  const topCategories = categoryGroups
+    .map((g) => [g.category, g._sum.amount ?? 0] as [string, number])
     .sort((a, b) => b[1] - a[1])
     .slice(0, 2);
-
-  const isFiltered = !!(from || to);
 
   return (
     <>
@@ -80,11 +108,11 @@ export default async function ExpensesPage({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
           <div className="rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] p-4">
             <p className="text-xs text-[var(--muted)] mb-1">{isFiltered ? "Filtered total" : "This month"}</p>
-            <p className="text-lg font-semibold text-[var(--foreground)]">{formatCurrency(isFiltered ? totalAmount : monthTotal)}</p>
+            <p className="text-lg font-semibold text-[var(--foreground)]">{formatCurrency(summaryTotal)}</p>
           </div>
           <div className="rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] p-4">
             <p className="text-xs text-[var(--muted)] mb-1">Transactions</p>
-            <p className="text-lg font-semibold text-[var(--foreground)]">{isFiltered ? expenses.length : thisMonth.length}</p>
+            <p className="text-lg font-semibold text-[var(--foreground)]">{summaryCount}</p>
           </div>
           {topCategories.map(([cat, total]) => (
             <div key={cat} className="rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] p-4">
@@ -94,16 +122,25 @@ export default async function ExpensesPage({
           ))}
         </div>
 
-        {/* Date range filter + export */}
-        <Suspense>
-          <DateRangeFilter from={from ?? ""} to={to ?? ""} />
-        </Suspense>
+        {/* Search + date range filter + export */}
+        <div className="flex flex-col lg:flex-row gap-3 lg:items-center mb-6">
+          <div className="w-full lg:max-w-xs">
+            <Suspense>
+              <SearchInput placeholder="Search vendor or category…" />
+            </Suspense>
+          </div>
+          <div className="flex-1 min-w-0">
+            <Suspense>
+              <DateRangeFilter from={from ?? ""} to={to ?? ""} />
+            </Suspense>
+          </div>
+        </div>
 
         {/* Expense table */}
         {expenses.length === 0 ? (
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-12 text-center text-sm text-[var(--muted)]">
             {isFiltered
-              ? "No expenses found for the selected date range."
+              ? "No expenses found matching your filters."
               : <>No expenses recorded yet.{canCreate && <> Click <Link href="/expenses/new" className="text-[var(--brand-dark)] underline">Record expense</Link> to add one.</>}</>
             }
           </div>
@@ -150,7 +187,7 @@ export default async function ExpensesPage({
               <tfoot>
                 <tr className="border-t border-[var(--border)] bg-[var(--surface-soft)]">
                   <td colSpan={4} className="px-5 py-3 text-xs font-semibold text-[var(--muted)] uppercase tracking-wider">
-                    Total ({expenses.length} {expenses.length === 1 ? "record" : "records"})
+                    Total ({total} {total === 1 ? "record" : "records"})
                   </td>
                   <td className="px-5 py-3 text-right font-bold text-[var(--foreground)]">
                     {formatCurrency(totalAmount)}
@@ -160,6 +197,22 @@ export default async function ExpensesPage({
             </table>
           </div>
         )}
+
+        {/* Pagination */}
+        <div className="mt-6">
+          <Pagination
+            page={currentPage}
+            totalPages={totalPages}
+            makeHref={(p) => {
+              const href = new URLSearchParams();
+              if (from) href.set("from", from);
+              if (to) href.set("to", to);
+              if (searchQuery) href.set("q", searchQuery);
+              if (p > 1) href.set("page", String(p));
+              return `/expenses?${href.toString()}`;
+            }}
+          />
+        </div>
       </div>
     </>
   );

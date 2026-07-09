@@ -1,22 +1,45 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
+import { SearchInput } from "@/components/SearchInput";
+import { Pagination } from "@/components/Pagination";
 
 const COLS = "1fr 1fr 150px 80px 110px 44px";
+const PER_PAGE = 25;
 
-export default async function StudentsPage() {
-  const students = await prisma.student.findMany({
-    orderBy: [{ active: "desc" }, { name: "asc" }],
-    include: { _count: { select: { invoices: true } } },
-  });
+export default async function StudentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; page?: string }>;
+}) {
+  const { q, page } = await searchParams;
+  const searchQuery = (q ?? "").trim();
+  const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
 
-  const activeCount = students.filter((s) => s.active).length;
+  const where: Prisma.StudentWhereInput = searchQuery
+    ? { name: { contains: searchQuery, mode: "insensitive" } }
+    : {};
+
+  const [students, total, activeCount] = await prisma.$transaction([
+    prisma.student.findMany({
+      where,
+      orderBy: [{ active: "desc" }, { name: "asc" }],
+      include: { _count: { select: { invoices: true } } },
+      skip: (currentPage - 1) * PER_PAGE,
+      take: PER_PAGE,
+    }),
+    prisma.student.count({ where }),
+    prisma.student.count({ where: { ...where, active: true } }),
+  ]);
+  const totalPages = Math.ceil(total / PER_PAGE);
 
   return (
     <>
       <PageHeader
         title="Students"
-        subtitle={`${activeCount} active · ${students.length} total`}
+        subtitle={`${activeCount} active · ${total} total${searchQuery ? " matching" : ""}`}
         actions={
           <Link href="/students/new"
             className="px-4 py-2 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white text-sm font-medium transition">
@@ -26,10 +49,23 @@ export default async function StudentsPage() {
       />
 
       <div className="px-10 pb-12 max-w-5xl mx-auto">
+        {/* Search */}
+        <div className="mb-5 max-w-xs">
+          <Suspense>
+            <SearchInput placeholder="Search student name…" />
+          </Suspense>
+        </div>
+
         {students.length === 0 ? (
           <div className="rounded-2xl border border-border bg-[var(--surface)] p-12 text-center text-sm text-[var(--muted)]">
-            No students yet.{" "}
-            <Link href="/students/new" className="text-[var(--brand-dark)] underline">Add your first one</Link>.
+            {searchQuery ? (
+              "No students match your search."
+            ) : (
+              <>
+                No students yet.{" "}
+                <Link href="/students/new" className="text-[var(--brand-dark)] underline">Add your first one</Link>.
+              </>
+            )}
           </div>
         ) : (
           <div className="rounded-2xl border border-border bg-[var(--surface)] overflow-hidden">
@@ -80,6 +116,20 @@ export default async function StudentsPage() {
             </ul>
           </div>
         )}
+
+        {/* Pagination */}
+        <div className="mt-6">
+          <Pagination
+            page={currentPage}
+            totalPages={totalPages}
+            makeHref={(p) => {
+              const href = new URLSearchParams();
+              if (searchQuery) href.set("q", searchQuery);
+              if (p > 1) href.set("page", String(p));
+              return `/students?${href.toString()}`;
+            }}
+          />
+        </div>
       </div>
     </>
   );
