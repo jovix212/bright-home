@@ -1,43 +1,74 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { setFlash } from "@/lib/flash";
+import { ActionState, actionError, toFieldErrors } from "@/lib/forms";
 
-export async function createPreset(formData: FormData) {
+const presetSchema = z.object({
+  description: z.string().trim().min(1, "Description is required."),
+  defaultPrice: z.coerce.number().nonnegative("Price must be non-negative."),
+  priceLabel: z.string().trim().transform((v) => v || null),
+});
+
+const updatePresetSchema = presetSchema.extend({
+  id: z.string().min(1, "Preset id required."),
+  // Unchecked checkboxes are omitted from the form data entirely.
+  active: z.string().optional().transform((v) => v === "on"),
+});
+
+export async function createPreset(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   await requireUser();
-  const description = String(formData.get("description") ?? "").trim();
-  const defaultPrice = Number(formData.get("defaultPrice") ?? 0);
-  const priceLabel = String(formData.get("priceLabel") ?? "").trim() || null;
-  if (!description) throw new Error("Description required.");
+  const parsed = presetSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return toFieldErrors(parsed.error);
+  const d = parsed.data;
+
   const max = await prisma.lineItemPreset.findFirst({ orderBy: { sortOrder: "desc" } });
   await prisma.lineItemPreset.create({
     data: {
-      description,
-      defaultPrice,
-      priceLabel,
+      description: d.description,
+      defaultPrice: d.defaultPrice,
+      priceLabel: d.priceLabel,
       sortOrder: (max?.sortOrder ?? 0) + 1,
     },
   });
-  await setFlash(`Preset "${description}" added`);
+
+  await setFlash(`Preset "${d.description}" added`);
   revalidatePath("/settings/presets");
+  redirect("/settings/presets");
 }
 
-export async function updatePreset(formData: FormData) {
+export async function updatePreset(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   await requireUser();
-  const id = String(formData.get("id") ?? "");
-  const description = String(formData.get("description") ?? "").trim();
-  const defaultPrice = Number(formData.get("defaultPrice") ?? 0);
-  const priceLabel = String(formData.get("priceLabel") ?? "").trim() || null;
-  const active = formData.get("active") === "on";
-  if (!id) throw new Error("Preset id required.");
+  const parsed = updatePresetSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return toFieldErrors(parsed.error);
+  const d = parsed.data;
+
+  const preset = await prisma.lineItemPreset.findUnique({ where: { id: d.id } });
+  if (!preset) return actionError("Preset not found.");
+
   await prisma.lineItemPreset.update({
-    where: { id },
-    data: { description, defaultPrice, priceLabel, active },
+    where: { id: d.id },
+    data: {
+      description: d.description,
+      defaultPrice: d.defaultPrice,
+      priceLabel: d.priceLabel,
+      active: d.active,
+    },
   });
+
   await setFlash("Preset updated");
   revalidatePath("/settings/presets");
+  redirect("/settings/presets");
 }
 
 export async function deletePreset(formData: FormData) {

@@ -1,73 +1,99 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { hashPassword, requireAdmin, requirePermission } from "@/lib/auth";
+import { ActionState, actionError, toFieldErrors } from "@/lib/forms";
 
-export async function createUser(formData: FormData) {
+const createUserSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .min(1, "Email is required.")
+    .email("Enter a valid email."),
+  name: z.string().trim().min(1, "Name is required."),
+  password: z.string().min(6, "Password must be at least 6 characters."),
+  role: z.enum(["OWNER", "STAFF"]),
+});
+
+const updateUserSchema = z.object({
+  name: z.string().trim().min(1, "Name is required."),
+  role: z.enum(["OWNER", "STAFF"]),
+  active: z.enum(["true", "false"]).transform((v) => v === "true"),
+  password: z.string().trim().transform((v) => v || null),
+});
+
+export async function createUser(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   await requirePermission("user.manage");
 
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const name = String(formData.get("name") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
-  const role = String(formData.get("role") ?? "STAFF");
+  const parsed = createUserSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return toFieldErrors(parsed.error);
+  const d = parsed.data;
 
-  if (!email || !name || !password) throw new Error("All fields are required.");
-  if (password.length < 6) throw new Error("Password must be at least 6 characters.");
-  if (!["OWNER", "STAFF"].includes(role)) throw new Error("Invalid role.");
-
-  const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) throw new Error("A user with that email already exists.");
+  const existing = await prisma.user.findUnique({ where: { email: d.email } });
+  if (existing) return actionError("A user with that email already exists.");
 
   await prisma.user.create({
     data: {
-      email,
-      name,
-      password: await hashPassword(password),
-      role,
+      email: d.email,
+      name: d.name,
+      password: await hashPassword(d.password),
+      role: d.role,
     },
   });
 
   revalidatePath("/admin/users");
+  return { status: "idle" };
 }
 
-export async function updateUser(formData: FormData) {
+export async function updateUser(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   const currentUser = await requirePermission("user.manage");
 
   const id = String(formData.get("id") ?? "");
-  const name = String(formData.get("name") ?? "").trim();
-  const role = String(formData.get("role") ?? "");
-  const activeStr = formData.get("active");
-  const active = activeStr === "true";
-  const password = String(formData.get("password") ?? "").trim();
-
-  if (!id || !name || !role) throw new Error("Missing required fields.");
-  if (!["OWNER", "STAFF"].includes(role)) throw new Error("Invalid role.");
+  if (!id) return actionError("Missing user id.");
+  const parsed = updateUserSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return toFieldErrors(parsed.error);
+  const { name, role, active, password } = parsed.data;
 
   const target = await prisma.user.findUnique({ where: { id } });
-  if (!target) throw new Error("User not found.");
+  if (!target) return actionError("User not found.");
 
   // Prevent demoting or deactivating the last active owner
   if (target.role === "OWNER" && (role !== "OWNER" || !active)) {
     const ownerCount = await prisma.user.count({
       where: { role: "OWNER", active: true, id: { not: id } },
     });
-    if (ownerCount === 0) throw new Error("Cannot remove the last active owner.");
+    if (ownerCount === 0) return actionError("Cannot remove the last active owner.");
   }
 
   // Prevent self-demotion
   if (currentUser.id === id && role !== "OWNER") {
-    throw new Error("You cannot change your own role.");
+    return actionError("You cannot change your own role.");
   }
 
   const data: Record<string, unknown> = { name, role, active };
   if (password) {
-    if (password.length < 6) throw new Error("Password must be at least 6 characters.");
+    if (password.length < 6) {
+      return {
+        status: "error",
+        message: "Please fix the highlighted fields.",
+        fieldErrors: { password: "Password must be at least 6 characters." },
+      };
+    }
     data.password = await hashPassword(password);
   }
 
   await prisma.user.update({ where: { id }, data });
   revalidatePath("/admin/users");
+  return { status: "idle" };
 }
 
 export async function deleteUser(formData: FormData) {

@@ -1,7 +1,10 @@
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { PageHeader } from "@/components/PageHeader";
-import { createUser, updateUser, deleteUser, updateRolePermissions } from "@/app/actions/users";
+import { ConfirmSubmit } from "@/components/ConfirmDialog";
+import { deleteUser, updateRolePermissions } from "@/app/actions/users";
+import { UserCreateForm } from "./UserCreateForm";
+import { UserEditForm } from "./UserEditForm";
 
 export default async function UsersPage() {
   const currentUser = await requireAdmin();
@@ -19,7 +22,7 @@ export default async function UsersPage() {
     <>
       <PageHeader title="Users & Permissions" />
 
-      <div className="px-10 pb-12 max-w-3xl space-y-10">
+      <div className="px-4 md:px-10 pb-12 max-w-3xl space-y-10">
         {/* ── User list ── */}
         <section>
           <h2 className="text-sm font-semibold text-[var(--foreground)] mb-3">All Users</h2>
@@ -47,53 +50,19 @@ export default async function UsersPage() {
                 </summary>
 
                 <div className="px-4 pb-4 pt-3 border-t border-[var(--border)] space-y-3">
-                  <form action={updateUser} className="space-y-3">
-                    <input type="hidden" name="id" value={u.id} />
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs text-[var(--muted)] mb-1">Name</label>
-                        <input name="name" defaultValue={u.name} required
-                          className="w-full px-3 py-1.5 text-sm rounded-lg ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]" />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-[var(--muted)] mb-1">Role</label>
-                        <select name="role" defaultValue={u.role}
-                          className="w-full px-3 py-1.5 text-sm rounded-lg ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]">
-                          <option value="OWNER">Owner</option>
-                          <option value="STAFF">Staff</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs text-[var(--muted)] mb-1">New Password <span className="text-[var(--muted-soft)]">(leave blank to keep)</span></label>
-                        <input name="password" type="password" placeholder="••••••"
-                          className="w-full px-3 py-1.5 text-sm rounded-lg ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]" />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-[var(--muted)] mb-1">Status</label>
-                        <select name="active" defaultValue={String(u.active)}
-                          className="w-full px-3 py-1.5 text-sm rounded-lg ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]">
-                          <option value="true">Active</option>
-                          <option value="false">Inactive</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button type="submit"
-                        className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white transition">
-                        Save changes
-                      </button>
-                    </div>
-                  </form>
+                  <UserEditForm
+                    user={{ id: u.id, name: u.name, role: u.role, active: u.active }}
+                  />
                   {u.id !== currentUser.id && (
                     <form action={deleteUser}>
                       <input type="hidden" name="id" value={u.id} />
-                      <button type="submit"
+                      <ConfirmSubmit
+                        message={`Delete ${u.name}? This cannot be undone.`}
+                        confirmLabel="Delete user"
                         className="px-3 py-1.5 text-xs font-medium rounded-lg text-red-600 hover:bg-red-50 ring-1 ring-red-200 transition"
-                        onClick={(e) => { if (!confirm(`Delete ${u.name}?`)) e.preventDefault(); }}>
+                      >
                         Delete user
-                      </button>
+                      </ConfirmSubmit>
                     </form>
                   )}
                 </div>
@@ -105,39 +74,7 @@ export default async function UsersPage() {
         {/* ── Add user ── */}
         <section>
           <h2 className="text-sm font-semibold text-[var(--foreground)] mb-3">Add User</h2>
-          <form action={createUser} className="rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs text-[var(--muted)] mb-1">Name</label>
-                <input name="name" required placeholder="Full name"
-                  className="w-full px-3 py-1.5 text-sm rounded-lg ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]" />
-              </div>
-              <div>
-                <label className="block text-xs text-[var(--muted)] mb-1">Email</label>
-                <input name="email" type="email" required placeholder="staff@brighthome.local"
-                  className="w-full px-3 py-1.5 text-sm rounded-lg ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]" />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs text-[var(--muted)] mb-1">Password</label>
-                <input name="password" type="password" required placeholder="Min 6 characters"
-                  className="w-full px-3 py-1.5 text-sm rounded-lg ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]" />
-              </div>
-              <div>
-                <label className="block text-xs text-[var(--muted)] mb-1">Role</label>
-                <select name="role" defaultValue="STAFF"
-                  className="w-full px-3 py-1.5 text-sm rounded-lg ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]">
-                  <option value="STAFF">Staff</option>
-                  <option value="OWNER">Owner</option>
-                </select>
-              </div>
-            </div>
-            <button type="submit"
-              className="px-4 py-2 text-sm font-medium rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white transition">
-              Create user
-            </button>
-          </form>
+          <UserCreateForm />
         </section>
 
         {/* ── Staff permissions ── */}

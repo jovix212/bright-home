@@ -1,5 +1,7 @@
 "use client";
 
+import { ConfirmSubmit } from "@/components/ConfirmDialog";
+
 export function DeleteCategoryButton({
   id,
   name,
@@ -12,15 +14,13 @@ export function DeleteCategoryButton({
   return (
     <form action={action}>
       <input type="hidden" name="id" value={id} />
-      <button
-        type="submit"
+      <ConfirmSubmit
+        message={`Delete "${name}"? This cannot be undone.`}
+        confirmLabel="Delete"
         className="text-xs text-red-500 hover:text-red-700 transition"
-        onClick={(e) => {
-          if (!confirm(`Delete "${name}"?`)) e.preventDefault();
-        }}
       >
         Delete
-      </button>
+      </ConfirmSubmit>
     </form>
   );
 }

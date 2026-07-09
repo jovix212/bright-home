@@ -1,0 +1,49 @@
+"use client";
+
+import { useActionState } from "react";
+import { login } from "@/app/actions/auth";
+import { idleState } from "@/lib/forms";
+import { SubmitButton } from "@/components/form/SubmitButton";
+
+export function LoginForm() {
+  const [state, formAction] = useActionState(login, idleState);
+
+  return (
+    <form
+      action={formAction}
+      className="bg-white rounded-xl shadow-sm ring-1 ring-zinc-200 p-6 space-y-4"
+    >
+      {state.status === "error" && (
+        <div role="alert" className="text-sm text-red-700 bg-red-50 ring-1 ring-red-200 rounded-md px-3 py-2">
+          {state.message}
+        </div>
+      )}
+      <div>
+        <label className="block text-xs font-medium text-zinc-700 mb-1">Email</label>
+        <input
+          name="email"
+          type="email"
+          required
+          autoComplete="email"
+          className="w-full px-3 py-2 rounded-md ring-1 ring-zinc-300 focus:ring-2 focus:ring-brand focus:outline-none text-sm"
+        />
+      </div>
+      <div>
+        <label className="block text-xs font-medium text-zinc-700 mb-1">Password</label>
+        <input
+          name="password"
+          type="password"
+          required
+          autoComplete="current-password"
+          className="w-full px-3 py-2 rounded-md ring-1 ring-zinc-300 focus:ring-2 focus:ring-brand focus:outline-none text-sm"
+        />
+      </div>
+      <SubmitButton
+        pendingLabel="Signing in…"
+        className="w-full py-2 rounded-md bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white text-sm font-medium transition disabled:opacity-60 disabled:cursor-not-allowed"
+      >
+        Sign in
+      </SubmitButton>
+    </form>
+  );
+}

@@ -1,4 +1,11 @@
+"use client";
+
 import Link from "next/link";
+import { useActionState } from "react";
+import { ActionState, idleState } from "@/lib/forms";
+import { SubmitButton } from "@/components/form/SubmitButton";
+import { FieldError } from "@/components/form/FieldError";
+import { FormError } from "@/components/form/FormError";
 
 interface Initial {
   id?: string;
@@ -16,20 +23,24 @@ export function StudentForm({
   initial,
   showActive,
 }: {
-  action: (formData: FormData) => Promise<void>;
+  action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   submitLabel: string;
   initial?: Initial;
   showActive?: boolean;
 }) {
+  const [state, formAction] = useActionState(action, idleState);
+  const errors = state.status === "error" ? state.fieldErrors ?? {} : {};
+
   return (
     <form
-      action={action}
+      action={formAction}
       className="rounded-2xl border border-border bg-[var(--surface)] p-6 space-y-4"
     >
       {initial?.id && <input type="hidden" name="id" value={initial.id} />}
-      <Field label="Student name" name="name" required defaultValue={initial?.name} />
-      <Field label="Parent name" name="parentName" required defaultValue={initial?.parentName} />
-      <Field label="Parent phone" name="parentPhone" required defaultValue={initial?.parentPhone} />
+      <FormError message={state.status === "error" ? state.message : undefined} />
+      <Field label="Student name" name="name" required defaultValue={initial?.name} error={errors.name} />
+      <Field label="Parent name" name="parentName" required defaultValue={initial?.parentName} error={errors.parentName} />
+      <Field label="Parent phone" name="parentPhone" required defaultValue={initial?.parentPhone} error={errors.parentPhone} />
       <Field
         label="Parent email (optional)"
         name="parentEmail"
@@ -59,12 +70,7 @@ export function StudentForm({
         </label>
       )}
       <div className="flex items-center gap-2 pt-2">
-        <button
-          type="submit"
-          className="px-4 py-2 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white text-sm font-medium transition"
-        >
-          {submitLabel}
-        </button>
+        <SubmitButton>{submitLabel}</SubmitButton>
         <Link
           href="/students"
           className="px-4 py-2 text-sm text-[var(--muted)] hover:text-[var(--foreground)] transition"
@@ -82,12 +88,14 @@ function Field({
   required,
   type = "text",
   defaultValue,
+  error,
 }: {
   label: string;
   name: string;
   required?: boolean;
   type?: string;
   defaultValue?: string | null;
+  error?: string;
 }) {
   return (
     <div>
@@ -99,6 +107,7 @@ function Field({
         defaultValue={defaultValue ?? ""}
         className="w-full px-3 py-2 rounded-lg border border-border focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 text-sm transition"
       />
+      <FieldError error={error} />
     </div>
   );
 }

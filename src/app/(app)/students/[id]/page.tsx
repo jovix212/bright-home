@@ -48,8 +48,8 @@ export default async function StudentEditPage({
         }
       />
 
-      <div className="px-10 pb-12 max-w-5xl mx-auto">
-        <div style={{ display: "grid", gridTemplateColumns: "380px 1fr", gap: "2rem", alignItems: "start" }}>
+      <div className="px-4 md:px-10 pb-12 max-w-5xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-8 items-start">
 
           {/* ── Left: Edit form ── */}
           <StudentForm

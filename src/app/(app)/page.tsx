@@ -6,39 +6,54 @@ import { formatRM, formatDateShort } from "@/lib/format";
 export default async function TodayPage() {
   const user = await requireUser();
 
-  const [studentCount, invoicesAll, recent, org] = await Promise.all([
-    prisma.student.count({ where: { active: true } }),
-    prisma.invoice.findMany({ include: { items: true, student: true } }),
-    prisma.invoice.findMany({
-      take: 6,
-      orderBy: { createdAt: "desc" },
-      include: { student: true, items: true },
-    }),
-    prisma.orgSettings.findUniqueOrThrow({ where: { id: 1 } }),
-  ]);
-
-  // ── Aggregations ──────────────────────────────────────────────────────────
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
-  const monthInvoices = invoicesAll.filter((i) => new Date(i.issueDate) >= monthStart);
+  const org = await prisma.orgSettings.findUniqueOrThrow({ where: { id: 1 } });
+  const attentionWindowMs = org.attentionDays * 24 * 60 * 60 * 1000;
+  const windowEnd = new Date(+now + attentionWindowMs);
+
+  const [studentCount, invoices6mo, recent, unpaidAgg, unpaidCount, attention] =
+    await Promise.all([
+      prisma.student.count({ where: { active: true } }),
+      prisma.invoice.findMany({
+        where: { issueDate: { gte: sixMonthsAgo } },
+        select: { issueDate: true, status: true, items: { select: { amount: true } } },
+      }),
+      prisma.invoice.findMany({
+        take: 6,
+        orderBy: { createdAt: "desc" },
+        include: { student: true, items: true },
+      }),
+      prisma.invoiceItem.aggregate({
+        _sum: { amount: true },
+        where: { invoice: { status: { not: "PAID" } } },
+      }),
+      prisma.invoice.count({ where: { status: { not: "PAID" } } }),
+      // Needs attention — SENT invoices due within the configured window (or already overdue)
+      prisma.invoice.findMany({
+        where: { status: "SENT", dueDate: { lte: windowEnd, not: null } },
+        orderBy: { dueDate: "asc" },
+        take: 5,
+        include: { student: true, items: { select: { amount: true } } },
+      }),
+    ]);
+
+  const monthInvoices = invoices6mo.filter((i) => new Date(i.issueDate) >= monthStart);
   const totalThisMonth = monthInvoices.reduce(
     (s, i) => s + i.items.reduce((a, it) => a + it.amount, 0),
     0,
   );
 
-  const unpaid = invoicesAll.filter((i) => i.status !== "PAID");
-  const unpaidTotal = unpaid.reduce(
-    (s, i) => s + i.items.reduce((a, it) => a + it.amount, 0),
-    0,
-  );
+  const unpaidTotal = unpaidAgg._sum.amount ?? 0;
 
   // Last 6 months revenue trend (sparkline data)
   const sparkData: number[] = [];
   for (let i = 5; i >= 0; i--) {
     const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59);
-    const sum = invoicesAll
+    const sum = invoices6mo
       .filter((inv) => {
         const d = new Date(inv.issueDate);
         return d >= start && d <= end;
@@ -46,18 +61,6 @@ export default async function TodayPage() {
       .reduce((s, inv) => s + inv.items.reduce((a, it) => a + it.amount, 0), 0);
     sparkData.push(sum);
   }
-
-  // Needs attention — SENT invoices with a dueDate within the configured window (or already overdue)
-  const attentionWindowMs = org.attentionDays * 24 * 60 * 60 * 1000;
-  const windowEnd = new Date(+now + attentionWindowMs);
-  const attention = invoicesAll
-    .filter((i) => {
-      if (i.status !== "SENT") return false;
-      if (!i.dueDate) return false;
-      return new Date(i.dueDate) <= windowEnd; // due within window OR already overdue
-    })
-    .sort((a, b) => +new Date(a.dueDate!) - +new Date(b.dueDate!)) // soonest due first
-    .slice(0, 5);
 
   const todayStr = now.toLocaleDateString("en-MY", {
     weekday: "long",
@@ -68,7 +71,7 @@ export default async function TodayPage() {
   const firstName = user.name.split(" ")[0] ?? user.name;
 
   return (
-    <div className="px-10 pt-10 pb-12 max-w-5xl mx-auto">
+    <div className="px-4 md:px-10 pt-10 pb-12 max-w-5xl mx-auto">
       {/* ── Greeting ── */}
       <div className="mb-8">
         <h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-tight">
@@ -81,7 +84,7 @@ export default async function TodayPage() {
       <div className="space-y-4">
 
         {/* ROW 1: Revenue (2/4) · Unpaid (1/4) · Students (1/4) */}
-        <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr", gap: "1rem" }}>
+        <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr_1fr] gap-4">
           {/* Revenue */}
           <BentoCard href="/invoices">
             <div className="flex items-start justify-between">
@@ -104,7 +107,7 @@ export default async function TodayPage() {
           <BentoCard href="/invoices?status=sent">
             <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Unpaid</div>
             <div className="mt-2 text-[28px] font-semibold tracking-tight leading-none text-[var(--warning)]">
-              {unpaid.length}
+              {unpaidCount}
             </div>
             <div className="mt-1.5 text-xs text-[var(--muted)]">{formatRM(unpaidTotal)} outstanding</div>
           </BentoCard>
@@ -118,7 +121,7 @@ export default async function TodayPage() {
         </div>
 
         {/* ROW 2: New Invoice CTA (1/4) · Recent Activity (3/4) */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 3fr", gap: "1rem" }}>
+        <div className="grid grid-cols-1 md:grid-cols-[1fr_3fr] gap-4">
           {/* + New Invoice CTA */}
           <Link
             href="/invoices/new"

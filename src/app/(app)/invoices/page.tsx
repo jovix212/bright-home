@@ -1,26 +1,57 @@
 import Link from "next/link";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
+import { SearchInput } from "@/components/SearchInput";
+import { Pagination } from "@/components/Pagination";
 import { formatRM, formatDateShort, statusLabel } from "@/lib/format";
 
 // Grid template shared between header and rows
 const COLS = "80px 1fr 110px 140px 110px 110px 44px";
+const PER_PAGE = 25;
 
 export default async function InvoicesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; page?: string }>;
 }) {
   const params = await searchParams;
   const statusFilter = params.status ?? "all";
+  const searchQuery = (params.q ?? "").trim();
+  const page = Math.max(1, parseInt(params.page ?? "1", 10) || 1);
 
-  const invoices = await prisma.invoice.findMany({
-    orderBy: { createdAt: "desc" },
-    where: statusFilter !== "all" ? { status: statusFilter.toUpperCase() } : undefined,
-    include: { student: true, items: true },
-  });
+  const searchOr: Prisma.InvoiceWhereInput[] | undefined = searchQuery
+    ? [
+        { student: { is: { name: { contains: searchQuery, mode: "insensitive" } } } },
+        ...(/^\d+$/.test(searchQuery) ? [{ number: parseInt(searchQuery, 10) }] : []),
+      ]
+    : undefined;
 
-  const counts = await prisma.invoice.groupBy({ by: ["status"], _count: true });
+  const where: Prisma.InvoiceWhereInput = {
+    ...(statusFilter !== "all" ? { status: statusFilter.toUpperCase() } : {}),
+    ...(searchOr ? { OR: searchOr } : {}),
+  };
+
+  const [[invoices, total], counts] = await Promise.all([
+    prisma.$transaction([
+      prisma.invoice.findMany({
+        orderBy: { createdAt: "desc" },
+        where,
+        include: { student: true, items: true },
+        skip: (page - 1) * PER_PAGE,
+        take: PER_PAGE,
+      }),
+      prisma.invoice.count({ where }),
+    ]),
+    prisma.invoice.groupBy({
+      by: ["status"],
+      _count: true,
+      where: searchOr ? { OR: searchOr } : undefined,
+      orderBy: { status: "asc" },
+    }),
+  ]);
+  const totalPages = Math.ceil(total / PER_PAGE);
+
   const countMap: Record<string, number> = { all: 0 };
   for (const c of counts) {
     countMap[c.status.toLowerCase()] = c._count;
@@ -47,15 +78,19 @@ export default async function InvoicesPage({
         }
       />
 
-      <div className="px-10 pb-12 max-w-5xl mx-auto">
-        {/* Pill filters */}
-        <div className="flex gap-1 mb-5">
+      <div className="px-4 md:px-10 pb-12 max-w-5xl mx-auto">
+        {/* Pill filters + search */}
+        <div className="flex flex-wrap items-center gap-3 mb-5">
+          <div className="flex gap-1">
           {filters.map((f) => {
             const active = statusFilter === f.key;
+            const href = new URLSearchParams();
+            if (f.key !== "all") href.set("status", f.key);
+            if (searchQuery) href.set("q", searchQuery);
             return (
               <Link
                 key={f.key}
-                href={f.key === "all" ? "/invoices" : `/invoices?status=${f.key}`}
+                href={`/invoices?${href.toString()}`}
                 className={`px-3.5 py-1.5 rounded-full text-[13px] transition flex items-center gap-2 ${
                   active ? "bg-[var(--foreground)] text-white" : "text-[var(--muted)] hover:bg-[var(--surface-soft)]"
                 }`}
@@ -69,6 +104,10 @@ export default async function InvoicesPage({
               </Link>
             );
           })}
+          </div>
+          <div className="flex-1 min-w-[220px] sm:max-w-xs sm:ml-auto">
+            <SearchInput placeholder="Search student name or invoice #…" />
+          </div>
         </div>
 
         {/* List */}
@@ -130,6 +169,21 @@ export default async function InvoicesPage({
             </ul>
           </div>
         )}
+
+        {/* Pagination */}
+        <div className="mt-6">
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            makeHref={(p) => {
+              const href = new URLSearchParams();
+              if (statusFilter !== "all") href.set("status", statusFilter);
+              if (searchQuery) href.set("q", searchQuery);
+              if (p > 1) href.set("page", String(p));
+              return `/invoices?${href.toString()}`;
+            }}
+          />
+        </div>
       </div>
     </>
   );
