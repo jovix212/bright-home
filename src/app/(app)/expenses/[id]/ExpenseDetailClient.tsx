@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ExpenseForm } from "../ExpenseForm";
 import { updateExpense, deleteExpense } from "@/app/actions/expenses";
+import { ConfirmSubmit } from "@/components/ConfirmDialog";
 import { CreatorChip } from "@/components/CreatorChip";
 import type { CreatorBadge } from "@/components/CreatorChip";
 
@@ -146,13 +147,13 @@ export function ExpenseDetailClient({
             {canDelete && (
               <form action={deleteExpense}>
                 <input type="hidden" name="id" value={expense.id} />
-                <button
-                  type="submit"
+                <ConfirmSubmit
+                  message="Delete this expense? This cannot be undone."
+                  confirmLabel="Delete"
                   className="px-4 py-2 text-sm font-medium rounded-lg text-red-600 hover:bg-red-50 ring-1 ring-red-200 transition"
-                  onClick={(e) => { if (!confirm("Delete this expense?")) e.preventDefault(); }}
                 >
                   Delete
-                </button>
+                </ConfirmSubmit>
               </form>
             )}
           </div>
