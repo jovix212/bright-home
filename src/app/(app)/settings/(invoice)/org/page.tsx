@@ -92,7 +92,7 @@ export default async function OrgSettingsPage() {
 
       {/* ── Business details ── */}
       <Section title="Business Details">
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="Business name"  name="name"    defaultValue={org.name} />
           <Field label="Tagline"        name="tagline" defaultValue={org.tagline} placeholder="e.g. Daycare Center" />
           <Field label="Phone"          name="phone"   defaultValue={org.phone} />
@@ -103,7 +103,7 @@ export default async function OrgSettingsPage() {
 
       {/* ── Bank details ── */}
       <Section title="Bank Details" subtitle='Shown on every invoice under "Payment Details".'>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="Bank name"      name="bankName"          defaultValue={org.bankName} />
           <Field label="Account name"   name="bankAccountName"   defaultValue={org.bankAccountName} />
           <Field label="Account number" name="bankAccountNumber" defaultValue={org.bankAccountNumber} span2 />
@@ -194,7 +194,7 @@ function Field({
   span2?: boolean;
 }) {
   return (
-    <div className={span2 ? "col-span-2" : ""}>
+    <div className={span2 ? "sm:col-span-2" : ""}>
       <label className="block text-xs font-medium text-[var(--muted)] mb-1.5">{label}</label>
       <input
         type={type}

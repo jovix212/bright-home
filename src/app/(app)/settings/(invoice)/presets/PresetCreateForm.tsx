@@ -14,8 +14,7 @@ export function PresetCreateForm() {
   return (
     <form
       action={formAction}
-      style={{ display: "grid", gridTemplateColumns: "1fr 140px 160px auto", gap: "0.75rem", alignItems: "end" }}
-      className="rounded-2xl border border-border bg-[var(--surface)] p-5"
+      className="grid grid-cols-1 sm:grid-cols-[1fr_140px_160px_auto] gap-3 sm:items-end rounded-2xl border border-border bg-[var(--surface)] p-5"
     >
       <div>
         <FormError message={state.status === "error" ? state.message : undefined} />
