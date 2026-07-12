@@ -3,13 +3,17 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { createSession, destroySession, verifyPassword } from "@/lib/auth";
+import { ActionState, actionError } from "@/lib/forms";
 
-export async function login(formData: FormData) {
+export async function login(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user || !verifyPassword(password, user.password)) {
-    redirect("/login?error=1");
+    return actionError("Invalid email or password.");
   }
   await createSession(user.id);
   redirect("/");

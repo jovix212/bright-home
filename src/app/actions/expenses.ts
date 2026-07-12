@@ -2,37 +2,44 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { requirePermission, requireUser } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { setFlash } from "@/lib/flash";
+import { ActionState, actionError, toFieldErrors } from "@/lib/forms";
 
-export async function createExpense(formData: FormData) {
+const expenseSchema = z.object({
+  date: z.string().min(1, "Date is required."),
+  category: z.string().trim().min(1, "Select a category."),
+  vendor: z.string().trim().min(1, "Vendor is required."),
+  description: z.string().trim().transform((v) => v || null),
+  amount: z.coerce.number().positive("Enter a valid amount."),
+  paymentMethod: z.string().trim().transform((v) => v || null),
+  receiptUrl: z.string().trim().transform((v) => v || null),
+  notes: z.string().trim().transform((v) => v || null),
+});
+
+export async function createExpense(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   const user = await requirePermission("expense.create");
 
-  const dateStr = String(formData.get("date") ?? "");
-  const category = String(formData.get("category") ?? "").trim();
-  const vendor = String(formData.get("vendor") ?? "").trim();
-  const description = String(formData.get("description") ?? "").trim() || null;
-  const amount = parseFloat(String(formData.get("amount") ?? "0"));
-  const paymentMethod = String(formData.get("paymentMethod") ?? "").trim() || null;
-  const receiptUrl = String(formData.get("receiptUrl") ?? "").trim() || null;
-  const notes = String(formData.get("notes") ?? "").trim() || null;
+  const parsed = expenseSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return toFieldErrors(parsed.error);
+  const d = parsed.data;
   const isOneTime = formData.get("isOneTime") === "true";
-
-  if (!dateStr || !category || !vendor || isNaN(amount)) {
-    throw new Error("Date, category, vendor, and amount are required.");
-  }
 
   const expense = await prisma.expense.create({
     data: {
-      date: new Date(dateStr),
-      category,
-      vendor,
-      description,
-      amount,
-      paymentMethod,
-      receiptUrl,
-      notes,
+      date: new Date(d.date),
+      category: d.category,
+      vendor: d.vendor,
+      description: d.description,
+      amount: d.amount,
+      paymentMethod: d.paymentMethod,
+      receiptUrl: d.receiptUrl,
+      notes: d.notes,
       isOneTime,
       createdById: user.id,
       updatedById: user.id,
@@ -43,35 +50,30 @@ export async function createExpense(formData: FormData) {
   redirect(`/expenses/${expense.id}`);
 }
 
-export async function updateExpense(formData: FormData) {
+export async function updateExpense(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   const user = await requirePermission("expense.edit");
 
   const id = String(formData.get("id") ?? "");
-  const dateStr = String(formData.get("date") ?? "");
-  const category = String(formData.get("category") ?? "").trim();
-  const vendor = String(formData.get("vendor") ?? "").trim();
-  const description = String(formData.get("description") ?? "").trim() || null;
-  const amount = parseFloat(String(formData.get("amount") ?? "0"));
-  const paymentMethod = String(formData.get("paymentMethod") ?? "").trim() || null;
-  const receiptUrl = String(formData.get("receiptUrl") ?? "").trim() || null;
-  const notes = String(formData.get("notes") ?? "").trim() || null;
+  if (!id) return actionError("Missing expense id.");
+  const parsed = expenseSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return toFieldErrors(parsed.error);
+  const d = parsed.data;
   const isOneTime = formData.get("isOneTime") === "true";
-
-  if (!id || !dateStr || !category || !vendor || isNaN(amount)) {
-    throw new Error("All required fields must be filled.");
-  }
 
   await prisma.expense.update({
     where: { id },
     data: {
-      date: new Date(dateStr),
-      category,
-      vendor,
-      description,
-      amount,
-      paymentMethod,
-      receiptUrl,
-      notes,
+      date: new Date(d.date),
+      category: d.category,
+      vendor: d.vendor,
+      description: d.description,
+      amount: d.amount,
+      paymentMethod: d.paymentMethod,
+      receiptUrl: d.receiptUrl,
+      notes: d.notes,
       isOneTime,
       updatedById: user.id,
     },

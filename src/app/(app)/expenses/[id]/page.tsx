@@ -37,7 +37,7 @@ export default async function ExpenseDetailPage({
           </Link>
         }
       />
-      <div className="px-10 pb-12 max-w-2xl">
+      <div className="px-4 md:px-10 pb-12 max-w-2xl">
         <ExpenseDetailClient
           expense={expense}
           categories={categories}

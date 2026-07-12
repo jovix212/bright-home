@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { setFlash } from "@/lib/flash";
+import { ActionState, actionError, toFieldErrors } from "@/lib/forms";
 
 interface ItemInput {
   description: string;
@@ -41,16 +43,25 @@ function parseItemsFromForm(formData: FormData): ItemInput[] {
   return items;
 }
 
-export async function createInvoice(formData: FormData) {
+const invoiceSchema = z.object({
+  issueDate: z.string().trim(),
+  dueDate: z.string().trim(),
+  notes: z.string().trim().transform((v) => v || null),
+});
+
+export async function createInvoice(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   const user = await requireUser();
   const studentIds = formData.getAll("studentId").map(String).filter(Boolean);
-  const issueDateStr = String(formData.get("issueDate") ?? "");
-  const dueDateStr   = String(formData.get("dueDate")   ?? "");
-  const notes = String(formData.get("notes") ?? "").trim() || null;
+  const parsed = invoiceSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return toFieldErrors(parsed.error);
+  const { issueDate: issueDateStr, dueDate: dueDateStr, notes } = parsed.data;
   const items = parseItemsFromForm(formData);
 
-  if (studentIds.length === 0) throw new Error("Pick at least one student.");
-  if (items.length === 0) throw new Error("Add at least one line item.");
+  if (studentIds.length === 0) return actionError("Pick at least one student.");
+  if (items.length === 0) return actionError("At least one line item is required.");
   const issueDate = issueDateStr ? new Date(issueDateStr) : new Date();
   const dueDate   = dueDateStr   ? new Date(dueDateStr)   : null;
 

@@ -19,7 +19,7 @@ export default async function ExpenseCategoriesPage() {
     <>
       <PageHeader title="Expense Categories" />
 
-      <div className="px-10 pb-12 max-w-2xl mx-auto space-y-8">
+      <div className="px-4 md:px-10 pb-12 max-w-2xl mx-auto space-y-8">
         {/* Category list */}
         <section>
           {categories.length === 0 ? (
