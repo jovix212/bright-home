@@ -9,7 +9,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
         subtitle="Organisation details, line item presets, and invoice templates."
       />
       <SettingsTabs />
-      <div className="px-10 pb-12 max-w-5xl mx-auto">{children}</div>
+      <div className="px-4 md:px-10 pb-12 max-w-5xl mx-auto">{children}</div>
     </>
   );
 }

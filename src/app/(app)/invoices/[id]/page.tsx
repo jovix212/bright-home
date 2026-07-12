@@ -52,8 +52,8 @@ export default async function InvoiceDetailPage({
         }
       />
 
-      <div className="px-10 pb-12 max-w-5xl mx-auto">
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 280px", gap: "1.5rem", alignItems: "start" }}>
+      <div className="px-4 md:px-10 pb-12 max-w-5xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-6 items-start">
 
           {/* ── Document preview (centered, with zoom) ── */}
           <DocPreview>
