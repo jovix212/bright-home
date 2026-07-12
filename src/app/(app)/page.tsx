@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { formatRM, formatDateShort } from "@/lib/format";
+import { getOrgSettings } from "@/lib/org";
 
 export default async function TodayPage() {
   const user = await requireUser();
@@ -10,7 +11,7 @@ export default async function TodayPage() {
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
-  const org = await prisma.orgSettings.findUniqueOrThrow({ where: { id: 1 } });
+  const org = await getOrgSettings();
   const attentionWindowMs = org.attentionDays * 24 * 60 * 60 * 1000;
   const windowEnd = new Date(+now + attentionWindowMs);
 

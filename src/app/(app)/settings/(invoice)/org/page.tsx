@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { setFlash } from "@/lib/flash";
+import { getOrgSettings } from "@/lib/org";
 
 async function saveOrgSettings(formData: FormData) {
   "use server";
@@ -42,7 +43,7 @@ async function saveOrgSettings(formData: FormData) {
 
 export default async function OrgSettingsPage() {
   await requireAdmin();
-  const org = await prisma.orgSettings.findUniqueOrThrow({ where: { id: 1 } });
+  const org = await getOrgSettings();
   const hasLogo = org.logoUrl && org.logoUrl.length > 0;
 
   return (
@@ -50,7 +51,7 @@ export default async function OrgSettingsPage() {
 
       {/* ── Logo upload ── */}
       <Section title="Business Logo">
-        <div className="flex items-start gap-5">
+        <div className="flex flex-col sm:flex-row sm:items-start gap-5">
           <div
             className="shrink-0 rounded-xl border border-border bg-[var(--surface-soft)]
                         flex items-center justify-center overflow-hidden"
@@ -63,7 +64,7 @@ export default async function OrgSettingsPage() {
             )}
           </div>
 
-          <div className="flex-1 space-y-3">
+          <div className="flex-1 min-w-0 space-y-3">
             <div>
               <p className="text-sm font-medium text-[var(--foreground)]">
                 {hasLogo ? "Replace logo" : "Upload your logo"}

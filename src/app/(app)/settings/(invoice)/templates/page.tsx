@@ -3,6 +3,7 @@ import { listTemplates } from "@/lib/templates/registry";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { setFlash } from "@/lib/flash";
+import { getOrgSettings } from "@/lib/org";
 
 async function setDefaultTemplate(formData: FormData) {
   "use server";
@@ -17,7 +18,7 @@ async function setDefaultTemplate(formData: FormData) {
 export default async function TemplatesPage() {
   await requireAdmin();
   const templates = listTemplates();
-  const org = await prisma.orgSettings.findUniqueOrThrow({ where: { id: 1 } });
+  const org = await getOrgSettings();
 
   return (
     <div className="max-w-2xl space-y-4">
