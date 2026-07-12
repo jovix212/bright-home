@@ -6,7 +6,6 @@ import { PageHeader } from "@/components/PageHeader";
 import { SearchInput } from "@/components/SearchInput";
 import { Pagination } from "@/components/Pagination";
 
-const COLS = "1fr 1fr 150px 80px 110px 44px";
 const PER_PAGE = 25;
 
 export default async function StudentsPage({
@@ -69,9 +68,8 @@ export default async function StudentsPage({
           </div>
         ) : (
           <div className="rounded-2xl border border-border bg-[var(--surface)] overflow-hidden">
-            {/* Header */}
-            <div style={{ display: "grid", gridTemplateColumns: COLS, alignItems: "center" }}
-              className="px-5 py-3 border-b border-border bg-[var(--surface-soft)]">
+            {/* Header — desktop only */}
+            <div className="hidden md:grid md:grid-cols-[1fr_1fr_150px_80px_110px_44px] md:items-center px-5 py-3 border-b border-border bg-[var(--surface-soft)]">
               <div className="text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-semibold">Student</div>
               <div className="text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-semibold">Parent</div>
               <div className="text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-semibold">Phone</div>
@@ -86,29 +84,39 @@ export default async function StudentsPage({
                 <li key={s.id}>
                   <Link
                     href={`/students/${s.id}`}
-                    style={{ display: "grid", gridTemplateColumns: COLS, alignItems: "center" }}
-                    className="px-5 py-3.5 hover:bg-[var(--surface-soft)] transition"
+                    className="block md:grid md:grid-cols-[1fr_1fr_150px_80px_110px_44px] md:items-center px-5 py-3.5 hover:bg-[var(--surface-soft)] transition"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    {/* Mobile: student + parent + phone + invoices */}
+                    <div className="md:col-start-1 md:row-start-1 flex items-center gap-3 min-w-0 mb-2 md:mb-0">
                       <div className="h-8 w-8 rounded-full bg-[var(--brand-soft)] flex items-center justify-center text-[12px] font-semibold text-[var(--brand-dark)] shrink-0">
                         {s.name.charAt(0).toUpperCase()}
                       </div>
                       <div className="text-sm font-medium truncate">{s.name}</div>
                     </div>
-                    <div className="text-sm text-[var(--foreground)] truncate">{s.parentName}</div>
-                    <div className="text-sm text-[var(--muted)] truncate">{s.parentPhone}</div>
-                    <div className="text-sm text-[var(--muted)] tabular-nums text-center">{s._count.invoices}</div>
-                    <div>
-                      {s.active ? (
-                        <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-[var(--success)]/10 text-[var(--success)]">Active</span>
-                      ) : (
-                        <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-[var(--border)] text-[var(--muted)]">Inactive</span>
-                      )}
+                    <div className="md:col-start-2 md:row-start-1 text-sm text-[var(--foreground)] truncate mb-1 md:mb-0">
+                      {s.parentName}
                     </div>
-                    <div className="flex justify-end text-[var(--muted-soft)]">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="9 18 15 12 9 6" />
-                      </svg>
+
+                    {/* Mobile: metadata row */}
+                    <div className="md:contents flex flex-wrap items-center gap-3 text-xs">
+                      <div className="md:col-start-3 md:row-start-1 text-sm text-[var(--muted)]">
+                        {s.parentPhone}
+                      </div>
+                      <div className="md:col-start-4 md:row-start-1 text-sm text-[var(--muted)] tabular-nums md:text-center">
+                        {s._count.invoices}
+                      </div>
+                      <div className="md:col-start-5 md:row-start-1">
+                        {s.active ? (
+                          <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-[var(--success)]/10 text-[var(--success)]">Active</span>
+                        ) : (
+                          <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-[var(--border)] text-[var(--muted)]">Inactive</span>
+                        )}
+                      </div>
+                      <div className="md:col-start-6 md:row-start-1 md:flex md:justify-end text-[var(--muted-soft)]">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <polyline points="9 18 15 12 9 6" />
+                        </svg>
+                      </div>
                     </div>
                   </Link>
                 </li>

@@ -6,8 +6,6 @@ import { SearchInput } from "@/components/SearchInput";
 import { Pagination } from "@/components/Pagination";
 import { formatRM, formatDateShort, statusLabel } from "@/lib/format";
 
-// Grid template shared between header and rows
-const COLS = "80px 1fr 110px 140px 110px 110px 44px";
 const PER_PAGE = 25;
 
 export default async function InvoicesPage({
@@ -118,9 +116,8 @@ export default async function InvoicesPage({
           </div>
         ) : (
           <div className="rounded-2xl border border-border bg-[var(--surface)] overflow-hidden">
-            {/* Header */}
-            <div style={{ display: "grid", gridTemplateColumns: COLS, alignItems: "center" }}
-              className="px-5 py-3 border-b border-border bg-[var(--surface-soft)]">
+            {/* Header — desktop only */}
+            <div className="hidden md:grid md:grid-cols-[80px_1fr_110px_140px_110px_110px_44px] md:items-center px-5 py-3 border-b border-border bg-[var(--surface-soft)]">
               <div className="text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-semibold">#</div>
               <div className="text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-semibold">Student / Parent</div>
               <div className="text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-semibold">Type</div>
@@ -139,28 +136,34 @@ export default async function InvoicesPage({
                   <li key={inv.id}>
                     <Link
                       href={`/invoices/${inv.id}`}
-                      style={{ display: "grid", gridTemplateColumns: COLS, alignItems: "center" }}
-                      className="px-5 py-3.5 hover:bg-[var(--surface-soft)] transition"
+                      className="block md:grid md:grid-cols-[80px_1fr_110px_140px_110px_110px_44px] md:items-center px-5 py-3.5 hover:bg-[var(--surface-soft)] transition"
                     >
-                      <div className="font-mono text-xs text-[var(--muted-soft)]">#{inv.number}</div>
-                      <div className="min-w-0">
+                      {/* Mobile: number + student+parent */}
+                      <div className="md:col-start-1 md:row-start-1 mb-2 md:mb-0">
+                        <div className="font-mono text-xs text-[var(--muted-soft)]">#{inv.number}</div>
+                      </div>
+                      <div className="md:col-start-2 md:row-start-1 min-w-0 mb-3 md:mb-0">
                         <div className="text-sm font-medium truncate">{inv.student.name}</div>
                         <div className="text-xs text-[var(--muted-soft)] truncate">{inv.student.parentName}</div>
                       </div>
-                      <div>
-                        <span className={`text-[11px] px-2 py-0.5 rounded-full ${
-                          isReceipt ? "bg-[var(--info)]/10 text-[var(--info)]" : "bg-[var(--surface-soft)] text-[var(--muted)]"
-                        }`}>
-                          {isReceipt ? "Receipt" : "Invoice"}
-                        </span>
-                      </div>
-                      <div className="text-sm text-[var(--muted)]">{formatDateShort(inv.issueDate)}</div>
-                      <div className="text-right text-sm font-medium tabular-nums">{formatRM(total)}</div>
-                      <div><StatusPill status={inv.status} /></div>
-                      <div className="flex justify-end text-[var(--muted-soft)]">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <polyline points="9 18 15 12 9 6" />
-                        </svg>
+
+                      {/* Mobile: type + date + amount + status in metadata row */}
+                      <div className="md:contents flex flex-wrap items-center gap-3 text-xs text-[var(--muted-soft)]">
+                        <div className="md:col-start-3 md:row-start-1">
+                          <span className={`text-[11px] px-2 py-0.5 rounded-full ${
+                            isReceipt ? "bg-[var(--info)]/10 text-[var(--info)]" : "bg-[var(--surface-soft)] text-[var(--muted)]"
+                          }`}>
+                            {isReceipt ? "Receipt" : "Invoice"}
+                          </span>
+                        </div>
+                        <div className="md:col-start-4 md:row-start-1 text-sm text-[var(--muted)]">{formatDateShort(inv.issueDate)}</div>
+                        <div className="md:col-start-5 md:row-start-1 md:text-right text-sm font-medium tabular-nums">{formatRM(total)}</div>
+                        <div className="md:col-start-6 md:row-start-1"><StatusPill status={inv.status} /></div>
+                        <div className="md:col-start-7 md:row-start-1 md:flex md:justify-end text-[var(--muted-soft)]">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <polyline points="9 18 15 12 9 6" />
+                          </svg>
+                        </div>
                       </div>
                     </Link>
                   </li>
