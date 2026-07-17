@@ -3,22 +3,29 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { FEATURES, type ModuleKey } from "@/config/features";
 
 // ── Nav data ────────────────────────────────────────────────────────────────
+// `feature` ties a nav entry to its module flag; entries without one are
+// Foundation and always render.
 
-const mainNav = [
-  { href: "/",         label: "Today",    icon: "home"    },
-  { href: "/invoices", label: "Invoices", icon: "invoice" },
-  { href: "/students", label: "Students", icon: "users"   },
-  { href: "/expenses", label: "Expenses", icon: "expense" },
-];
+const mainNav = ([
+  { href: "/",         label: "Today",    icon: "home"                          },
+  { href: "/invoices", label: "Invoices", icon: "invoice", feature: "invoicing" },
+  { href: "/students", label: "Students", icon: "users",   feature: "students"  },
+  { href: "/expenses", label: "Expenses", icon: "expense", feature: "expenses"  },
+] as { href: string; label: string; icon: string; feature?: ModuleKey }[]).filter(
+  (item) => !item.feature || FEATURES[item.feature],
+);
 
-const settingsNav = [
-  { href: "/settings/org",                label: "Organisation",      icon: "org"       },
-  { href: "/settings/presets",            label: "Line Items",        icon: "listitems" },
-  { href: "/settings/expense-categories", label: "Expense Categories", icon: "tags"     },
-  { href: "/settings/templates",          label: "Templates",         icon: "templates" },
-];
+const settingsNav = ([
+  { href: "/settings/org",                label: "Organisation",       icon: "org"                             },
+  { href: "/settings/presets",            label: "Line Items",         icon: "listitems", feature: "invoicing" },
+  { href: "/settings/expense-categories", label: "Expense Categories", icon: "tags",      feature: "expenses"  },
+  { href: "/settings/templates",          label: "Templates",          icon: "templates", feature: "invoicing" },
+] as { href: string; label: string; icon: string; feature?: ModuleKey }[]).filter(
+  (item) => !item.feature || FEATURES[item.feature],
+);
 
 const adminNav = [
   { href: "/admin/users", label: "Users", icon: "usermgmt" },

@@ -2,6 +2,7 @@ import "dotenv/config";
 import crypto from "node:crypto";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaNeon } from "@prisma/adapter-neon";
+import { FEATURES, type ModuleKey } from "../src/config/features";
 
 const prisma = new PrismaClient({
   adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL! }),
@@ -13,16 +14,22 @@ function hashPassword(password: string): string {
   return `${salt}:${hash}`;
 }
 
-const DEFAULT_PERMISSIONS = [
+// `feature` ties a permission to its pick-and-plug module (src/config/features.ts);
+// permissions without one are Foundation and always seed.
+const ALL_PERMISSIONS = [
   // Expenses
-  { key: "expense.create", label: "Record Expenses",       description: "Create new expense entries",        category: "expenses", sortOrder: 1 },
-  { key: "expense.edit",   label: "Edit Expenses",         description: "Edit existing expense entries",     category: "expenses", sortOrder: 2 },
-  { key: "expense.delete", label: "Delete Expenses",       description: "Delete expense entries",            category: "expenses", sortOrder: 3 },
+  { key: "expense.create", label: "Record Expenses",       description: "Create new expense entries",        category: "expenses", sortOrder: 1, feature: "expenses" },
+  { key: "expense.edit",   label: "Edit Expenses",         description: "Edit existing expense entries",     category: "expenses", sortOrder: 2, feature: "expenses" },
+  { key: "expense.delete", label: "Delete Expenses",       description: "Delete expense entries",            category: "expenses", sortOrder: 3, feature: "expenses" },
   // Settings
-  { key: "preset.manage",  label: "Manage Presets & Categories", description: "Add/edit/delete line item presets and expense categories", category: "settings", sortOrder: 1 },
+  { key: "preset.manage",  label: "Manage Presets & Categories", description: "Add/edit/delete line item presets and expense categories", category: "settings", sortOrder: 1, feature: "invoicing" },
   // Users — admin only (not editable for STAFF)
   { key: "user.manage",    label: "Manage Users",          description: "Create and manage user accounts",   category: "admin",    sortOrder: 1, adminOnly: true },
 ];
+
+const DEFAULT_PERMISSIONS = ALL_PERMISSIONS.filter(
+  (p) => !("feature" in p) || FEATURES[p.feature as ModuleKey],
+);
 
 async function main() {
   // Org settings (singleton)
@@ -58,8 +65,8 @@ async function main() {
   }
   console.log(`Seeded ${DEFAULT_PERMISSIONS.length} permissions`);
 
-  // Line item presets
-  const presetCount = await prisma.lineItemPreset.count();
+  // Line item presets (invoicing module only)
+  const presetCount = FEATURES.invoicing ? await prisma.lineItemPreset.count() : -1;
   if (presetCount === 0) {
     await prisma.lineItemPreset.createMany({
       data: [
@@ -73,8 +80,8 @@ async function main() {
     console.log("Seeded 5 line item presets");
   }
 
-  // Expense categories
-  const catCount = await prisma.expenseCategory.count();
+  // Expense categories (expenses module only)
+  const catCount = FEATURES.expenses ? await prisma.expenseCategory.count() : -1;
   if (catCount === 0) {
     await prisma.expenseCategory.createMany({
       data: [
@@ -91,8 +98,8 @@ async function main() {
     console.log("Seeded 8 expense categories");
   }
 
-  // Sample students
-  const studentCount = await prisma.student.count();
+  // Sample students (students module only)
+  const studentCount = FEATURES.students ? await prisma.student.count() : -1;
   if (studentCount === 0) {
     await prisma.student.createMany({
       data: [

@@ -2,8 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { featureDisabledResponse } from "@/config/feature-guards";
 
 export async function GET(req: NextRequest) {
+  const off = featureDisabledResponse("expenses");
+  if (off) return off;
   const user = await getCurrentUser();
   if (!user) return new NextResponse("Unauthorized", { status: 401 });
 
