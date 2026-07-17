@@ -1,0 +1,101 @@
+# Module Manifest — pick-and-plug guide
+
+**Audience:** the session assembling a client build for the 1+3 package.
+bright-home is the **reference repo** for these catalog cards: **Dashboard**
+(Foundation), **Invoicing & Receipts**, and **Student Records** (see
+`threer-landing/docs/FEATURE_CATALOG_BRIEF.md`). threer-lab holds the
+reference manifest for expenses/outreach/capital/accounting; four-seasons
+for the payment portal and WhatsApp blast.
+
+## How the seam works
+
+`src/config/features.ts` holds one boolean per pickable module. Flipping a
+flag to `false`:
+
+- removes the module from `Sidebar` and `SettingsTabs`
+- 404s all its routes (guard `layout.tsx` per segment) and API endpoints
+- hides its dashboard sections and skips their queries
+- skips its permission + catalog seed blocks (`prisma/seed.ts`)
+
+**Client delivery = two steps:** (1) set the flags for the picked modules and
+verify on the dev preview; (2) for modules the client did NOT buy, delete the
+folders listed below and drop their Prisma models on the next schema init.
+Never leave another client's data models in a delivered schema.
+
+Dependency enforced in `features.ts`: `invoicing` force-enables `students`
+(every invoice belongs to a Student).
+
+## Foundation (no flag, ships in every build)
+
+Login & roles (`src/lib/auth.ts` — **HMAC cookie sessions, needs
+`SESSION_SECRET`**, no Session table), org branding (`settings/org`,
+`src/lib/org.ts`, `OrgSettings`), dashboard shell (`src/app/(app)/page.tsx` —
+cards inside are flag-gated), admin user management (`src/app/(app)/admin/`),
+shared UI kit (`src/components/`), shared libs (`db.ts`, `flash.ts`,
+`format.ts`, `forms.ts`, `users.ts`).
+
+Foundation env vars: `DATABASE_URL`, `SESSION_SECRET` (+ optional
+`OWNER_EMAIL`/`OWNER_PASSWORD` for seeding).
+
+## Module inventory
+
+### Invoicing & Receipts (+ branded PDF) — flag `invoicing`
+
+- **Routes:** `src/app/(app)/invoices/` (list, new, [id], [id]/print),
+  `src/app/(app)/settings/(invoice)/presets/`,
+  `src/app/(app)/settings/(invoice)/templates/`
+- **Actions:** `src/app/actions/invoices.ts`, `src/app/actions/presets.ts`
+- **Lib:** `src/lib/render-invoice.ts`, `src/lib/templates/` (PDF via the
+  print page + browser print CSS — **no puppeteer**; that dependency was
+  removed as unused)
+- **Models:** `Invoice`, `InvoiceItem`, `LineItemPreset` (+ `Student` via
+  dependency)
+- **Permissions:** `preset.manage` (invoice CRUD is role-based here — the
+  OWNER role covers it; the per-action `invoice.*` keys exist only in
+  threer-lab)
+- **Seeds:** line-item presets block
+- **Dashboard:** revenue/unpaid cards, quick action, recent activity,
+  needs-attention rows
+- **Depends on:** `students`
+- **This repo is the catalog reference** for bulk-create ("multiple
+  students") and one-click receipt conversion.
+
+### Expense Tracking — flag `expenses`
+
+- **Routes:** `src/app/(app)/expenses/`, `src/app/(app)/settings/expense-categories/`
+- **API:** `src/app/api/expenses/export/` (Excel)
+- **Actions:** `src/app/actions/expenses.ts`
+- **Models:** `Expense`, `ExpenseCategory`
+- **Permissions:** `expense.*`
+- **Seeds:** expense categories block
+- **Note:** threer-lab is the catalog reference for this module (receipt
+  photos + blob storage live there); this fork's copy has no photo upload.
+
+### Student Records — flag `students`
+
+- **Routes:** `src/app/(app)/students/` (list, new, [id])
+- **Actions:** `src/app/actions/students.ts`
+- **Models:** `Student`
+- **Permissions:** none of its own (role-guarded)
+- **Seeds:** sample students block
+- **Note:** the student detail page lists linked invoices — that section
+  assumes `invoicing`; strip it for a records-only build.
+
+## Fork divergences to respect when copying modules
+
+Same table as `threer-lab/docs/MODULES.md` — the key ones for this repo:
+sessions are HMAC cookies (not a DB table), top role is `OWNER` (not
+`ADMIN`), `requirePermission` **redirects** (threer-lab's throws), nav is
+`Sidebar` (threer-lab uses `TopNav`), billed party is `Student` (threer-lab:
+`Client`). When porting a module in, adopt THIS repo's auth calls, nav
+component, and billed-party model.
+
+## Adding a new module (checklist)
+
+1. Add the flag to `src/config/features.ts` (+ `REQUIRES` entry if needed).
+2. Routes live in one segment folder with a `requireFeature` guard `layout.tsx`.
+3. One actions file per module.
+4. Prisma models grouped per module; seed block gated by the flag.
+5. Permissions tagged with `feature:` in `prisma/seed.ts`.
+6. Nav/settings entries carry a `feature:` tag; dashboard card wrapped in a flag check.
+7. Update this manifest.

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { formatRM, formatDateShort } from "@/lib/format";
 import { getOrgSettings } from "@/lib/org";
+import { FEATURES } from "@/config/features";
 
 export default async function TodayPage() {
   const user = await requireUser();
@@ -15,30 +16,44 @@ export default async function TodayPage() {
   const attentionWindowMs = org.attentionDays * 24 * 60 * 60 * 1000;
   const windowEnd = new Date(+now + attentionWindowMs);
 
+  // Each query runs only when its module is enabled; disabled modules get
+  // inert empty results so the maths below stays unconditional.
   const [studentCount, invoices6mo, recent, unpaidAgg, unpaidCount, attention] =
     await Promise.all([
-      prisma.student.count({ where: { active: true } }),
-      prisma.invoice.findMany({
-        where: { issueDate: { gte: sixMonthsAgo } },
-        select: { issueDate: true, status: true, items: { select: { amount: true } } },
-      }),
-      prisma.invoice.findMany({
-        take: 6,
-        orderBy: { createdAt: "desc" },
-        include: { student: true, items: true },
-      }),
-      prisma.invoiceItem.aggregate({
-        _sum: { amount: true },
-        where: { invoice: { status: { not: "PAID" } } },
-      }),
-      prisma.invoice.count({ where: { status: { not: "PAID" } } }),
+      FEATURES.students
+        ? prisma.student.count({ where: { active: true } })
+        : Promise.resolve(0),
+      FEATURES.invoicing
+        ? prisma.invoice.findMany({
+            where: { issueDate: { gte: sixMonthsAgo } },
+            select: { issueDate: true, status: true, items: { select: { amount: true } } },
+          })
+        : Promise.resolve([]),
+      FEATURES.invoicing
+        ? prisma.invoice.findMany({
+            take: 6,
+            orderBy: { createdAt: "desc" },
+            include: { student: true, items: true },
+          })
+        : Promise.resolve([]),
+      FEATURES.invoicing
+        ? prisma.invoiceItem.aggregate({
+            _sum: { amount: true },
+            where: { invoice: { status: { not: "PAID" } } },
+          })
+        : Promise.resolve({ _sum: { amount: null } }),
+      FEATURES.invoicing
+        ? prisma.invoice.count({ where: { status: { not: "PAID" } } })
+        : Promise.resolve(0),
       // Needs attention — SENT invoices due within the configured window (or already overdue)
-      prisma.invoice.findMany({
-        where: { status: "SENT", dueDate: { lte: windowEnd, not: null } },
-        orderBy: { dueDate: "asc" },
-        take: 5,
-        include: { student: true, items: { select: { amount: true } } },
-      }),
+      FEATURES.invoicing
+        ? prisma.invoice.findMany({
+            where: { status: "SENT", dueDate: { lte: windowEnd, not: null } },
+            orderBy: { dueDate: "asc" },
+            take: 5,
+            include: { student: true, items: { select: { amount: true } } },
+          })
+        : Promise.resolve([]),
     ]);
 
   const monthInvoices = invoices6mo.filter((i) => new Date(i.issueDate) >= monthStart);
@@ -85,8 +100,10 @@ export default async function TodayPage() {
       <div className="space-y-4">
 
         {/* ROW 1: Revenue (2/4) · Unpaid (1/4) · Students (1/4) */}
+        {(FEATURES.invoicing || FEATURES.students) && (
         <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr_1fr] gap-4">
           {/* Revenue */}
+          {FEATURES.invoicing && (
           <BentoCard href="/invoices">
             <div className="flex items-start justify-between">
               <div>
@@ -103,8 +120,10 @@ export default async function TodayPage() {
               <Sparkline data={sparkData} />
             </div>
           </BentoCard>
+          )}
 
           {/* Unpaid */}
+          {FEATURES.invoicing && (
           <BentoCard href="/invoices?status=sent">
             <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Unpaid</div>
             <div className="mt-2 text-[28px] font-semibold tracking-tight leading-none text-[var(--warning)]">
@@ -112,16 +131,21 @@ export default async function TodayPage() {
             </div>
             <div className="mt-1.5 text-xs text-[var(--muted)]">{formatRM(unpaidTotal)} outstanding</div>
           </BentoCard>
+          )}
 
           {/* Students */}
+          {FEATURES.students && (
           <BentoCard href="/students">
             <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Students</div>
             <div className="mt-2 text-[28px] font-semibold tracking-tight leading-none">{studentCount}</div>
             <div className="mt-1.5 text-xs text-[var(--muted)]">active</div>
           </BentoCard>
+          )}
         </div>
+        )}
 
         {/* ROW 2: New Invoice CTA (1/4) · Recent Activity (3/4) */}
+        {FEATURES.invoicing && (
         <div className="grid grid-cols-1 md:grid-cols-[1fr_3fr] gap-4">
           {/* + New Invoice CTA */}
           <Link
@@ -188,9 +212,11 @@ export default async function TodayPage() {
             </ul>
           )}
         </BentoCard>
-        </div>{/* end row 2 grid */}
+        </div>
+        )}{/* end row 2 grid */}
 
         {/* ROW 3: Needs Attention — full width */}
+        {FEATURES.invoicing && (
         <BentoCard>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
@@ -255,6 +281,7 @@ export default async function TodayPage() {
             </ul>
           )}
         </BentoCard>
+        )}
 
       </div>{/* end space-y-4 */}
     </div>
