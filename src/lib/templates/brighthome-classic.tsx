@@ -554,7 +554,7 @@ function LogoBlock({ logoUrl }: { logoUrl: string }) {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       role="img"
-      aria-label="Bright Home sheep mascot"
+      aria-label="Sheep mascot placeholder logo"
       style={{ flexShrink: 0 }}
     >
       {/* Legs */}
@@ -614,8 +614,10 @@ function hexToLightBg(hex: string): string {
 }
 
 export const brightHomeClassic: TemplateDefinition = {
+  // `key` is persisted on every Invoice.templateKey and OrgSettings.defaultTemplate
+  // — do not rename it. The display `name` is what users see, so it stays neutral.
   key: "brighthome-classic",
-  name: "Bright Home Classic",
+  name: "Classic",
   description:
     "Modern 2026 A4 layout. Dark table header, large doc title, accent bill-to block. Invoice shows bank grid; Receipt shows PAID stamp and payment confirmation.",
   Component: BrightHomeClassic,
