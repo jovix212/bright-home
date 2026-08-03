@@ -1,6 +1,54 @@
 import { prisma } from "./db";
 import type { InvoiceRenderData, OrgRenderData, RenderMode } from "./templates/types";
 
+/** Maps an OrgSettings row onto the shape templates render from. */
+export function toOrgRenderData(org: {
+  name: string; tagline: string; phone: string; email: string; address: string;
+  bankName: string; bankAccountName: string; bankAccountNumber: string;
+  primaryColor: string; logoUrl: string | null; attentionDays: number;
+}): OrgRenderData {
+  return {
+    name: org.name,
+    tagline: org.tagline,
+    phone: org.phone,
+    email: org.email,
+    address: org.address,
+    bankName: org.bankName,
+    bankAccountName: org.bankAccountName,
+    bankAccountNumber: org.bankAccountNumber,
+    primaryColor: org.primaryColor,
+    logoUrl: org.logoUrl ?? "",
+    paymentTermDays: org.attentionDays,
+  };
+}
+
+/**
+ * A fixed, obviously-fictional invoice used to preview branding changes in
+ * Settings without needing a real invoice to exist. Amounts are chosen to
+ * exercise the layout: a plain line, a labelled unit price, and a quantity
+ * greater than one.
+ */
+export function sampleInvoice(): InvoiceRenderData {
+  const issueDate = new Date();
+  const items = [
+    { description: "Daycare Fee", unitPriceLabel: "RM 650", unitPrice: 650, quantity: 1, amount: 650 },
+    { description: "Material Fee", unitPriceLabel: "RM 650/12", unitPrice: 54, quantity: 1, amount: 54 },
+    { description: "Extra Class (per session)", unitPriceLabel: null, unitPrice: 40, quantity: 3, amount: 120 },
+  ];
+  return {
+    number: 1234,
+    issueDate,
+    status: "SENT",
+    paidAt: null,
+    studentName: "Sample Student",
+    parentName: "Sample Parent",
+    parentPhone: "011-1100 0000",
+    notes: "This is a preview. No such invoice exists.",
+    items,
+    total: items.reduce((s, i) => s + i.amount, 0),
+  };
+}
+
 export async function loadRenderData(invoiceId: string): Promise<{
   org: OrgRenderData;
   invoice: InvoiceRenderData;

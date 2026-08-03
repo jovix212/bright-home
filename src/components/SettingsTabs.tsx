@@ -7,7 +7,7 @@ import { FEATURES, type ModuleKey } from "@/config/features";
 const tabs = ([
   { href: "/settings/org", label: "Organisation" },
   { href: "/settings/presets", label: "Line Items", feature: "invoicing" },
-  { href: "/settings/templates", label: "Templates", feature: "invoicing" },
+  { href: "/settings/preview", label: "Document Preview", feature: "invoicing" },
 ] as { href: string; label: string; feature?: ModuleKey }[]).filter(
   (tab) => !tab.feature || FEATURES[tab.feature],
 );

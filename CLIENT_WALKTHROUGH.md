@@ -199,19 +199,21 @@ The daycare's own details — what appears on every invoice and receipt.
 
 ---
 
-## 11. Settings — Templates
+## 11. Settings — Document Preview
 
-**`/settings/templates`**
+**`/settings/preview`**
 
-![Templates settings](docs/screenshots/settings-templates.png)
+A live preview of the invoice and receipt, drawn with the current organisation
+details and sample data.
 
-Pick the visual template used to render invoices and receipts.
+- Toggle between **Invoice** and **Receipt** to see both states of the same record.
+- Zoom controls; the preview matches the printed page exactly.
+- Change a logo, brand colour or bank account on the Organisation tab and it shows
+  here immediately — no need to create a real invoice to check.
 
-- Several templates available out of the box (clean / classic / minimal).
-- Click to preview, click "Set as default" to lock it in.
-- The chosen template is what parents see and what prints.
-
-> **Why it matters:** Lets the daycare match the document style to their brand without anyone touching code.
+> **Why it matters:** Branding changes are made on one screen but only ever seen on
+> a document. This closes that loop, so nobody has to issue a throwaway invoice just
+> to check what a logo looks like.
 
 ---
 

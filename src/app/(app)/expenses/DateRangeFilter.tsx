@@ -52,7 +52,16 @@ export function DateRangeFilter({
   const toCode = toDDMMYY(toVal || todayISO());
   const fileLabel = `${fromCode}_${toCode}`;
 
-  const exportUrl = `/api/expenses/export?from=${fromVal}&to=${toVal}&label=${fileLabel}`;
+  // Carry the active search through, so the spreadsheet contains exactly the
+  // rows the table is showing rather than the whole ledger.
+  const exportParams = new URLSearchParams();
+  if (fromVal) exportParams.set("from", fromVal);
+  if (toVal) exportParams.set("to", toVal);
+  const activeQuery = searchParams.get("q") ?? "";
+  if (activeQuery) exportParams.set("q", activeQuery);
+  exportParams.set("label", fileLabel);
+
+  const exportUrl = `/api/expenses/export?${exportParams.toString()}`;
   const hasFilter = !!(fromVal || toVal);
 
   return (

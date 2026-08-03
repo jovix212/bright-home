@@ -22,6 +22,7 @@ import "dotenv/config";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaNeon } from "@prisma/adapter-neon";
 import { FEATURES } from "../src/config/features";
+import { formatRM } from "../src/lib/format";
 
 const prisma = new PrismaClient({
   adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL! }),
@@ -201,7 +202,7 @@ async function main() {
       }[] = [
         {
           description: spec.plan,
-          unitPriceLabel: `RM${spec.fee}`,
+          unitPriceLabel: formatRM(spec.fee),
           unitPrice: spec.fee,
           quantity: 1,
           amount: spec.fee,
@@ -211,10 +212,10 @@ async function main() {
 
       // First invoice for a family carries registration + deposit.
       if (spec.joinedMonthsAgo === monthsAgo) {
-        items.push({ description: "Registration Fee", unitPriceLabel: "RM50", unitPrice: 50, quantity: 1, amount: 50, sortOrder: 2 });
-        items.push({ description: "Deposit", unitPriceLabel: `RM${spec.fee}`, unitPrice: spec.fee, quantity: 1, amount: spec.fee, sortOrder: 3 });
+        items.push({ description: "Registration Fee", unitPriceLabel: formatRM(50), unitPrice: 50, quantity: 1, amount: 50, sortOrder: 2 });
+        items.push({ description: "Deposit", unitPriceLabel: formatRM(spec.fee), unitPrice: spec.fee, quantity: 1, amount: spec.fee, sortOrder: 3 });
       } else if (rnd() < 0.3) {
-        items.push({ description: "Material Fee", unitPriceLabel: "RM650/12", unitPrice: 54, quantity: 1, amount: 54, sortOrder: 2 });
+        items.push({ description: "Material Fee", unitPriceLabel: "RM 650/12", unitPrice: 54, quantity: 1, amount: 54, sortOrder: 2 });
       }
 
       await prisma.invoice.create({

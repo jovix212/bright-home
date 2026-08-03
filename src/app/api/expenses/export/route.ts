@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { getOrgSettings, appIdentity } from "@/lib/org";
@@ -14,16 +15,26 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const from = searchParams.get("from");
   const to = searchParams.get("to");
+  const q = (searchParams.get("q") ?? "").trim();
 
-  const where: { date?: { gte?: Date; lte?: Date } } = {};
+  // Must mirror the filter on the expenses page exactly — an export that
+  // silently returns more rows than the screen shows is worse than no export.
+  const where: Prisma.ExpenseWhereInput = {};
   if (from || to) {
-    where.date = {};
-    if (from) where.date.gte = new Date(from);
+    const dateFilter: { gte?: Date; lte?: Date } = {};
+    if (from) dateFilter.gte = new Date(from);
     if (to) {
       const toDate = new Date(to);
       toDate.setHours(23, 59, 59, 999);
-      where.date.lte = toDate;
+      dateFilter.lte = toDate;
     }
+    where.date = dateFilter;
+  }
+  if (q) {
+    where.OR = [
+      { vendor: { contains: q, mode: "insensitive" } },
+      { category: { contains: q, mode: "insensitive" } },
+    ];
   }
 
   const expenses = await prisma.expense.findMany({

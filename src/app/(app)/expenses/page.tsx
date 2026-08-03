@@ -8,13 +8,10 @@ import { CreatorChip } from "@/components/CreatorChip";
 import { SearchInput } from "@/components/SearchInput";
 import { Pagination } from "@/components/Pagination";
 import { loadCreators } from "@/lib/users";
+import { formatRM } from "@/lib/format";
 import { DateRangeFilter } from "./DateRangeFilter";
 
 const PER_PAGE = 25;
-
-function formatCurrency(amount: number) {
-  return `RM ${amount.toFixed(2)}`;
-}
 
 function formatDate(d: Date) {
   return new Date(d).toLocaleDateString("en-MY", { day: "2-digit", month: "short", year: "numeric" });
@@ -108,7 +105,7 @@ export default async function ExpensesPage({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
           <div className="rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] p-4">
             <p className="text-xs text-[var(--muted)] mb-1">{isFiltered ? "Filtered total" : "This month"}</p>
-            <p className="text-lg font-semibold text-[var(--foreground)]">{formatCurrency(summaryTotal)}</p>
+            <p className="text-lg font-semibold text-[var(--foreground)]">{formatRM(summaryTotal)}</p>
           </div>
           <div className="rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] p-4">
             <p className="text-xs text-[var(--muted)] mb-1">Transactions</p>
@@ -117,7 +114,7 @@ export default async function ExpensesPage({
           {topCategories.map(([cat, total]) => (
             <div key={cat} className="rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] p-4">
               <p className="text-xs text-[var(--muted)] mb-1 truncate">{cat}</p>
-              <p className="text-lg font-semibold text-[var(--foreground)]">{formatCurrency(total)}</p>
+              <p className="text-lg font-semibold text-[var(--foreground)]">{formatRM(total)}</p>
             </div>
           ))}
         </div>
@@ -179,7 +176,7 @@ export default async function ExpensesPage({
                       {e.description ?? "—"}
                     </td>
                     <td className="px-5 py-3.5 text-right font-semibold text-[var(--foreground)] whitespace-nowrap">
-                      {formatCurrency(e.amount)}
+                      {formatRM(e.amount)}
                     </td>
                   </tr>
                 ))}
@@ -190,7 +187,7 @@ export default async function ExpensesPage({
                     Total ({total} {total === 1 ? "record" : "records"})
                   </td>
                   <td className="px-5 py-3 text-right font-bold text-[var(--foreground)]">
-                    {formatCurrency(totalAmount)}
+                    {formatRM(totalAmount)}
                   </td>
                 </tr>
               </tfoot>

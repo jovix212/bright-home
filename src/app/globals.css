@@ -21,6 +21,42 @@
   --warning:           #f59e0b;
   --danger:            #ef4444;
   --info:              #3b82f6;
+
+  color-scheme: light;
+}
+
+/*
+  Dark palette.
+
+  Applied by an explicit [data-theme="dark"] on <html>, never by a bare
+  prefers-color-scheme rule — the theme is a user choice persisted in
+  localStorage, and ThemeScript resolves "system" to a concrete attribute
+  before first paint. A media query here would fight that.
+
+  Surfaces are warm-neutral rather than pure grey so the brand teal doesn't
+  read as cold, and the brand itself is lifted slightly to hold contrast
+  against a dark background.
+*/
+:root[data-theme="dark"] {
+  --background:        #16161a;
+  --surface:           #1e1e23;
+  --surface-soft:      #27272e;
+  --foreground:        #f2f2f0;
+  --muted:             #a1a1aa;
+  --muted-soft:        #71717a;
+  --border:            #2e2e36;
+  --border-strong:     #3f3f47;
+
+  --brand:             #35d3b6;
+  --brand-dark:        #6ee7d0;   /* hover goes lighter in dark mode, not darker */
+  --brand-soft:        #1d3a36;
+
+  --success:           #34d399;
+  --warning:           #fbbf24;
+  --danger:            #f87171;
+  --info:              #60a5fa;
+
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -64,6 +100,15 @@ body {
   @page {
     size: A4 portrait;
     margin: 0;
+  }
+  /* A printed invoice is paper, not UI — it stays light even in night mode.
+     The template itself uses inline colours, so this only has to guarantee the
+     page behind it is white. */
+  :root, :root[data-theme="dark"] {
+    color-scheme: light;
+  }
+  .bh-print-area {
+    background: #fff !important;
   }
   body * {
     visibility: hidden;

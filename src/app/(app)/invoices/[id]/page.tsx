@@ -184,7 +184,7 @@ function shareWhatsAppLink(data: NonNullable<Awaited<ReturnType<typeof loadRende
   const docLabel = data.mode === "receipt" ? "Receipt" : "Invoice";
   const phone = data.invoice.parentPhone.replace(/\D/g, "");
   const msg = encodeURIComponent(
-    `Hi ${data.invoice.parentName}, here's ${docLabel} #${data.invoice.number} for ${data.invoice.studentName}. Total: RM${data.invoice.total}. Thank you!`,
+    `Hi ${data.invoice.parentName}, here's ${docLabel} #${data.invoice.number} for ${data.invoice.studentName}. Total: ${formatRM(data.invoice.total)}. Thank you!`,
   );
   const intl = phone.startsWith("0") ? `60${phone.slice(1)}` : phone;
   return `https://wa.me/${intl}?text=${msg}`;

@@ -70,11 +70,11 @@ async function main() {
   if (presetCount === 0) {
     await prisma.lineItemPreset.createMany({
       data: [
-        { description: "Daycare Fee",     defaultPrice: 650, priceLabel: "RM650",      sortOrder: 1 },
-        { description: "Material Fee",    defaultPrice: 54,  priceLabel: "RM650/12",   sortOrder: 2 },
-        { description: "Registration Fee", defaultPrice: 50,  priceLabel: "RM50",      sortOrder: 3 },
-        { description: "Deposit",          defaultPrice: 650, priceLabel: "RM650",     sortOrder: 4 },
-        { description: "Tuition Fee",      defaultPrice: 700, priceLabel: "RM700",     sortOrder: 5 },
+        { description: "Daycare Fee",     defaultPrice: 650, priceLabel: "RM 650",      sortOrder: 1 },
+        { description: "Material Fee",    defaultPrice: 54,  priceLabel: "RM 650/12",   sortOrder: 2 },
+        { description: "Registration Fee", defaultPrice: 50,  priceLabel: "RM 50",      sortOrder: 3 },
+        { description: "Deposit",          defaultPrice: 650, priceLabel: "RM 650",     sortOrder: 4 },
+        { description: "Tuition Fee",      defaultPrice: 700, priceLabel: "RM 700",     sortOrder: 5 },
       ],
     });
     console.log("Seeded 5 line item presets");

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { FEATURES, type ModuleKey } from "@/config/features";
 import { APP_DESCRIPTOR } from "@/config/app";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 // ── Nav data ────────────────────────────────────────────────────────────────
 // `feature` ties a nav entry to its module flag; entries without one are
@@ -23,7 +24,7 @@ const settingsNav = ([
   { href: "/settings/org",                label: "Organisation",       icon: "org"                             },
   { href: "/settings/presets",            label: "Line Items",         icon: "listitems", feature: "invoicing" },
   { href: "/settings/expense-categories", label: "Expense Categories", icon: "tags",      feature: "expenses"  },
-  { href: "/settings/templates",          label: "Templates",          icon: "templates", feature: "invoicing" },
+  { href: "/settings/preview",            label: "Document Preview",   icon: "templates", feature: "invoicing" },
 ] as { href: string; label: string; icon: string; feature?: ModuleKey }[]).filter(
   (item) => !item.feature || FEATURES[item.feature],
 );
@@ -182,6 +183,11 @@ export function Sidebar({
           </>
         )}
       </nav>
+
+      {/* ── Theme toggle ── */}
+      <div style={{ borderTop: "1px solid var(--border)", padding: "8px" }}>
+        <ThemeToggle expanded={expanded} />
+      </div>
 
       {/* ── User footer ── */}
       <div style={{

@@ -1,5 +1,9 @@
+// The single currency formatter for the whole app — screens and printed
+// documents alike. Do not add a local variant in a page: two competing
+// formatters is exactly how this drifted into "RM650" here and "RM 650.00"
+// there. Whole ringgit print without decimals; anything else gets two.
 export function formatRM(amount: number): string {
-  return `RM${amount.toLocaleString("en-MY", {
+  return `RM ${amount.toLocaleString("en-MY", {
     minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
   })}`;

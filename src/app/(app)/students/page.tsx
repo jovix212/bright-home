@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
 import { SearchInput } from "@/components/SearchInput";
 import { Pagination } from "@/components/Pagination";
+import { ExportButton } from "@/components/ExportButton";
 
 const PER_PAGE = 25;
 
@@ -34,6 +35,14 @@ export default async function StudentsPage({
   ]);
   const totalPages = Math.ceil(total / PER_PAGE);
 
+  // Export mirrors the active search; the label becomes part of the filename.
+  const exportParams = new URLSearchParams();
+  if (searchQuery) {
+    exportParams.set("q", searchQuery);
+    exportParams.set("label", searchQuery.slice(0, 20));
+  }
+  const exportQuery = exportParams.toString() ? `?${exportParams.toString()}` : "";
+
   return (
     <>
       <PageHeader
@@ -48,11 +57,19 @@ export default async function StudentsPage({
       />
 
       <div className="px-4 md:px-10 pb-12 max-w-5xl mx-auto">
-        {/* Search */}
-        <div className="mb-5 max-w-xs">
-          <Suspense>
-            <SearchInput placeholder="Search student name…" />
-          </Suspense>
+        {/* Search + export */}
+        <div className="mb-5 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="w-full sm:max-w-xs">
+            <Suspense>
+              <SearchInput placeholder="Search student name…" />
+            </Suspense>
+          </div>
+          <div className="sm:flex-1" />
+          <ExportButton
+            href={`/api/students/export${exportQuery}`}
+            label="Export Excel"
+            disabled={total === 0}
+          />
         </div>
 
         {students.length === 0 ? (

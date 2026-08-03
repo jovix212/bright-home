@@ -69,7 +69,7 @@ instance, so it cannot flatten a real client's database by accident.
 
 - **Routes:** `src/app/(app)/invoices/` (list, new, [id], [id]/print),
   `src/app/(app)/settings/(invoice)/presets/`,
-  `src/app/(app)/settings/(invoice)/templates/`
+  `src/app/(app)/settings/(invoice)/preview/`
 - **Actions:** `src/app/actions/invoices.ts`, `src/app/actions/presets.ts`
 - **Lib:** `src/lib/render-invoice.ts`, `src/lib/templates/` (PDF via the
   print page + browser print CSS — **no puppeteer**; that dependency was

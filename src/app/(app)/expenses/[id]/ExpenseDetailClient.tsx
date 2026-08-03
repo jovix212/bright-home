@@ -6,6 +6,7 @@ import { updateExpense, deleteExpense } from "@/app/actions/expenses";
 import { ConfirmSubmit } from "@/components/ConfirmDialog";
 import { CreatorChip } from "@/components/CreatorChip";
 import type { CreatorBadge } from "@/components/CreatorChip";
+import { formatRM } from "@/lib/format";
 
 type Expense = {
   id: string;
@@ -25,10 +26,6 @@ type Expense = {
 };
 
 type Category = { id: string; name: string };
-
-function formatCurrency(amount: number) {
-  return `RM ${amount.toFixed(2)}`;
-}
 
 function formatDate(d: Date) {
   return new Date(d).toLocaleDateString("en-MY", { day: "2-digit", month: "long", year: "numeric" });
@@ -82,7 +79,7 @@ export function ExpenseDetailClient({
                 <p className="text-sm text-[var(--muted)] mt-0.5">{formatDate(expense.date)}</p>
               </div>
               <div className="text-right shrink-0">
-                <p className="text-2xl font-bold text-[var(--foreground)]">{formatCurrency(expense.amount)}</p>
+                <p className="text-2xl font-bold text-[var(--foreground)]">{formatRM(expense.amount)}</p>
                 <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--brand-soft)] text-[var(--brand-dark)] font-medium">
                   {expense.category}
                 </span>
