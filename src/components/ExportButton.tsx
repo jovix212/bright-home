@@ -16,8 +16,9 @@ export function ExportButton({
   label?: string;
   disabled?: boolean;
 }) {
+  // h-10 keeps this level with the search box and any filter controls beside it.
   const base =
-    "inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-xl ring-1 ring-[var(--border)] transition shrink-0";
+    "inline-flex items-center gap-1.5 h-10 px-4 text-sm font-medium rounded-xl ring-1 ring-[var(--border)] transition shrink-0";
 
   const icon = (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

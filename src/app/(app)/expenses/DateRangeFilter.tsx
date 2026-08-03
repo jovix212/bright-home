@@ -67,8 +67,8 @@ export function DateRangeFilter({
   const hasFilter = !!(fromVal || toVal);
 
   return (
-    <div className="flex flex-wrap items-center gap-2 mb-6">
-      <div className="flex items-center gap-2 rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] px-3 py-2">
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-2 h-10 rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] px-3">
         <label className="text-xs text-[var(--muted)] shrink-0">From</label>
         <input
           type="date"
@@ -88,7 +88,7 @@ export function DateRangeFilter({
 
       <button
         onClick={applyFilter}
-        className="px-3 py-2 text-sm font-medium rounded-xl bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white transition"
+        className="h-10 px-4 text-sm font-medium rounded-xl bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white transition shrink-0"
       >
         Filter
       </button>
@@ -96,7 +96,7 @@ export function DateRangeFilter({
       {hasFilter && (
         <button
           onClick={clearFilter}
-          className="px-3 py-2 text-sm text-[var(--muted)] hover:text-[var(--foreground)] rounded-xl ring-1 ring-[var(--border)] transition"
+          className="h-10 px-4 text-sm text-[var(--muted)] hover:text-[var(--foreground)] rounded-xl ring-1 ring-[var(--border)] transition shrink-0"
         >
           Clear
         </button>
@@ -108,7 +108,7 @@ export function DateRangeFilter({
       <a
         href={exportUrl}
         download
-        className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-soft)] text-[var(--foreground)] transition"
+        className="flex items-center gap-1.5 h-10 px-4 text-sm font-medium rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-soft)] text-[var(--foreground)] transition shrink-0"
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>

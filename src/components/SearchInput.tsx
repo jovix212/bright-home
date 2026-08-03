@@ -26,13 +26,18 @@ export function SearchInput({ placeholder = "Search…" }: { placeholder?: strin
   }, [value, searchParams, router]);
 
   return (
+    // h-10 matches every other control on a filter row (date range, Filter,
+    // Export). Without a fixed height these line up by content, and a native
+    // date input is intrinsically taller than a text input, so the row
+    // staggers. Radius and ring treatment are shared for the same reason.
     <input
       type="text"
       placeholder={placeholder}
       value={value}
       onChange={(e) => setValue(e.target.value)}
-      className="w-full px-3 py-2 rounded-lg border border-border focus:border-brand
-                 focus:outline-none focus:ring-2 focus:ring-brand/20 text-sm transition"
+      className="w-full h-10 px-3 rounded-xl bg-[var(--surface)] text-[var(--foreground)]
+                 ring-1 ring-[var(--border)] focus:ring-2 focus:ring-brand
+                 focus:outline-none text-sm transition"
     />
   );
 }
