@@ -24,6 +24,7 @@ export default async function ExpensesPage({
 }) {
   const user = await requireUser();
   const canCreate = await hasPermission(user, "expense.create");
+  const canExport = await hasPermission(user, "data.export");
   const { from, to, q, page } = await searchParams;
   const searchQuery = (q ?? "").trim();
   const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
@@ -128,7 +129,7 @@ export default async function ExpensesPage({
           </div>
           <div className="flex-1 min-w-0">
             <Suspense>
-              <DateRangeFilter from={from ?? ""} to={to ?? ""} />
+              <DateRangeFilter from={from ?? ""} to={to ?? ""} canExport={canExport} />
             </Suspense>
           </div>
         </div>

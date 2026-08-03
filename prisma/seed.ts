@@ -17,10 +17,20 @@ function hashPassword(password: string): string {
 // `feature` ties a permission to its pick-and-plug module (src/config/features.ts);
 // permissions without one are Foundation and always seed.
 const ALL_PERMISSIONS = [
+  // Invoicing
+  { key: "invoice.create", label: "Create Invoices",       description: "Issue new invoices for one or many students", category: "invoicing", sortOrder: 1, feature: "invoicing" },
+  { key: "invoice.status", label: "Mark Sent / Paid",      description: "Move invoices through sent and paid, and reopen them", category: "invoicing", sortOrder: 2, feature: "invoicing" },
+  { key: "invoice.delete", label: "Delete Invoices",       description: "Permanently delete an invoice",     category: "invoicing", sortOrder: 3, feature: "invoicing" },
+  // Students
+  { key: "student.create", label: "Add Students",          description: "Enrol new students",                category: "students", sortOrder: 1, feature: "students" },
+  { key: "student.edit",   label: "Edit Students",         description: "Change student and parent details", category: "students", sortOrder: 2, feature: "students" },
+  { key: "student.delete", label: "Delete Students",       description: "Remove a student record",           category: "students", sortOrder: 3, feature: "students" },
   // Expenses
   { key: "expense.create", label: "Record Expenses",       description: "Create new expense entries",        category: "expenses", sortOrder: 1, feature: "expenses" },
   { key: "expense.edit",   label: "Edit Expenses",         description: "Edit existing expense entries",     category: "expenses", sortOrder: 2, feature: "expenses" },
   { key: "expense.delete", label: "Delete Expenses",       description: "Delete expense entries",            category: "expenses", sortOrder: 3, feature: "expenses" },
+  // Reports
+  { key: "data.export",    label: "Export to Excel",       description: "Download student, invoice and expense spreadsheets", category: "reports", sortOrder: 1 },
   // Settings
   { key: "preset.manage",  label: "Manage Presets & Categories", description: "Add/edit/delete line item presets and expense categories", category: "settings", sortOrder: 1, feature: "invoicing" },
   // Users — admin only (not editable for STAFF)
@@ -56,13 +66,37 @@ async function main() {
   }
 
   // Permissions
+  //
+  // `feature` is registry metadata for the pick-and-plug filter above, not a
+  // Permission column — spreading the whole object into `create` makes Prisma
+  // reject the call, so the columns are listed explicitly.
   for (const perm of DEFAULT_PERMISSIONS) {
+    const row = {
+      key: perm.key,
+      label: perm.label,
+      description: perm.description,
+      category: perm.category,
+      sortOrder: perm.sortOrder,
+      adminOnly: "adminOnly" in perm ? Boolean(perm.adminOnly) : false,
+    };
     await prisma.permission.upsert({
-      where: { key: perm.key },
-      update: { label: perm.label, description: perm.description, category: perm.category, sortOrder: perm.sortOrder },
-      create: perm,
+      where: { key: row.key },
+      update: {
+        label: row.label,
+        description: row.description,
+        category: row.category,
+        sortOrder: row.sortOrder,
+        adminOnly: row.adminOnly,
+      },
+      create: row,
     });
   }
+
+  // Drop permissions that no longer exist in the registry, so a build that
+  // switched a module off doesn't leave orphan checkboxes on the admin screen.
+  const known = DEFAULT_PERMISSIONS.map((p) => p.key);
+  const removed = await prisma.permission.deleteMany({ where: { key: { notIn: known } } });
+  if (removed.count) console.log(`Removed ${removed.count} stale permissions`);
   console.log(`Seeded ${DEFAULT_PERMISSIONS.length} permissions`);
 
   // Line item presets (invoicing module only)

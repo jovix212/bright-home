@@ -70,15 +70,15 @@ instance, so it cannot flatten a real client's database by accident.
 - **Routes:** `src/app/(app)/invoices/` (list, new, [id], [id]/print),
   `src/app/(app)/settings/(invoice)/presets/`,
   `src/app/(app)/settings/(invoice)/preview/`
+- **API:** `src/app/api/invoices/export/` (Excel)
 - **Actions:** `src/app/actions/invoices.ts`, `src/app/actions/presets.ts`
 - **Lib:** `src/lib/render-invoice.ts`, `src/lib/templates/` (PDF via the
   print page + browser print CSS — **no puppeteer**; that dependency was
   removed as unused)
 - **Models:** `Invoice`, `InvoiceItem`, `LineItemPreset` (+ `Student` via
   dependency)
-- **Permissions:** `preset.manage` (invoice CRUD is role-based here — the
-  OWNER role covers it; the per-action `invoice.*` keys exist only in
-  threer-lab)
+- **Permissions:** `invoice.create`, `invoice.status` (sent/paid/reopen),
+  `invoice.delete`, `preset.manage`, plus the shared `data.export`
 - **Seeds:** line-item presets block
 - **Dashboard:** revenue/unpaid cards, quick action, recent activity,
   needs-attention rows
@@ -92,7 +92,7 @@ instance, so it cannot flatten a real client's database by accident.
 - **API:** `src/app/api/expenses/export/` (Excel)
 - **Actions:** `src/app/actions/expenses.ts`
 - **Models:** `Expense`, `ExpenseCategory`
-- **Permissions:** `expense.*`
+- **Permissions:** `expense.*`, plus the shared `data.export`
 - **Seeds:** expense categories block
 - **Note:** threer-lab is the catalog reference for this module (receipt
   photos + blob storage live there); this fork's copy has no photo upload.
@@ -100,9 +100,11 @@ instance, so it cannot flatten a real client's database by accident.
 ### Student Records — flag `students`
 
 - **Routes:** `src/app/(app)/students/` (list, new, [id])
+- **API:** `src/app/api/students/export/` (Excel)
 - **Actions:** `src/app/actions/students.ts`
 - **Models:** `Student`
-- **Permissions:** none of its own (role-guarded)
+- **Permissions:** `student.create`, `student.edit`, `student.delete`, plus the
+  shared `data.export`
 - **Seeds:** sample students block
 - **Note:** the student detail page lists linked invoices — that section
   assumes `invoicing`; strip it for a records-only build.

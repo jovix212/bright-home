@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { setFlash } from "@/lib/flash";
 import { ActionState, actionError, toFieldErrors } from "@/lib/forms";
 
@@ -24,7 +24,7 @@ export async function createPreset(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  await requireUser();
+  await requirePermission("preset.manage");
   const parsed = presetSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return toFieldErrors(parsed.error);
   const d = parsed.data;
@@ -48,7 +48,7 @@ export async function updatePreset(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  await requireUser();
+  await requirePermission("preset.manage");
   const parsed = updatePresetSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return toFieldErrors(parsed.error);
   const d = parsed.data;
@@ -72,7 +72,7 @@ export async function updatePreset(
 }
 
 export async function deletePreset(formData: FormData) {
-  await requireUser();
+  await requirePermission("preset.manage");
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Preset id required.");
   await prisma.lineItemPreset.delete({ where: { id } });

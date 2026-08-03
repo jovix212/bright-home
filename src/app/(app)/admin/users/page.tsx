@@ -16,7 +16,18 @@ export default async function UsersPage() {
   ]);
 
   const staffPermIds = new Set(staffPerms.map((rp) => rp.permissionId));
-  const categories = Array.from(new Set(allPermissions.map((p) => p.category)));
+
+  // Group in workflow order rather than alphabetically — the list reads as the
+  // day's work (bill, enrol, spend, report, configure). Anything not listed
+  // still shows, appended at the end, so a new permission can never go missing.
+  const CATEGORY_ORDER = ["invoicing", "students", "expenses", "reports", "settings", "admin"];
+  const categories = Array.from(new Set(allPermissions.map((p) => p.category))).sort(
+    (a, b) => {
+      const ia = CATEGORY_ORDER.indexOf(a);
+      const ib = CATEGORY_ORDER.indexOf(b);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    },
+  );
 
   return (
     <>

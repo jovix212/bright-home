@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, hasPermission } from "@/lib/auth";
 import { getOrgSettings, appIdentity } from "@/lib/org";
 import { featureDisabledResponse } from "@/config/feature-guards";
 
@@ -11,6 +11,11 @@ export async function GET(req: NextRequest) {
   if (off) return off;
   const user = await getCurrentUser();
   if (!user) return new NextResponse("Unauthorized", { status: 401 });
+  // A spreadsheet is the whole dataset in one file — gate it like any other
+  // bulk read, not just behind "is signed in".
+  if (!(await hasPermission(user, "data.export"))) {
+    return new NextResponse("Forbidden", { status: 403 });
+  }
 
   const { searchParams } = new URL(req.url);
   const from = searchParams.get("from");

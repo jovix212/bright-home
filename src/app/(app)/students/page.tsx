@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { SearchInput } from "@/components/SearchInput";
 import { Pagination } from "@/components/Pagination";
 import { ExportButton } from "@/components/ExportButton";
+import { requireUser, hasPermission } from "@/lib/auth";
 
 const PER_PAGE = 25;
 
@@ -14,6 +15,9 @@ export default async function StudentsPage({
 }: {
   searchParams: Promise<{ q?: string; page?: string }>;
 }) {
+  const user = await requireUser();
+  const canExport = await hasPermission(user, "data.export");
+  const canCreate = await hasPermission(user, "student.create");
   const { q, page } = await searchParams;
   const searchQuery = (q ?? "").trim();
   const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
@@ -49,10 +53,12 @@ export default async function StudentsPage({
         title="Students"
         subtitle={`${activeCount} active · ${total} total${searchQuery ? " matching" : ""}`}
         actions={
-          <Link href="/students/new"
-            className="px-4 py-2 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white text-sm font-medium transition">
-            + Add student
-          </Link>
+          canCreate ? (
+            <Link href="/students/new"
+              className="px-4 py-2 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white text-sm font-medium transition">
+              + Add student
+            </Link>
+          ) : undefined
         }
       />
 
@@ -65,11 +71,12 @@ export default async function StudentsPage({
             </Suspense>
           </div>
           <div className="sm:flex-1" />
-          <ExportButton
-            href={`/api/students/export${exportQuery}`}
-            label="Export Excel"
-            disabled={total === 0}
-          />
+          {canExport && (
+            <ExportButton
+              href={`/api/students/export${exportQuery}`}
+              disabled={total === 0}
+            />
+          )}
         </div>
 
         {students.length === 0 ? (

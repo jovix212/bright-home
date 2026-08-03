@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
 import { SearchInput } from "@/components/SearchInput";
 import { Pagination } from "@/components/Pagination";
+import { ExportButton } from "@/components/ExportButton";
+import { requireUser, hasPermission } from "@/lib/auth";
 import { formatRM, formatDateShort, statusLabel } from "@/lib/format";
 
 const PER_PAGE = 25;
@@ -13,6 +15,9 @@ export default async function InvoicesPage({
 }: {
   searchParams: Promise<{ status?: string; q?: string; page?: string }>;
 }) {
+  const user = await requireUser();
+  const canExport = await hasPermission(user, "data.export");
+  const canCreate = await hasPermission(user, "invoice.create");
   const params = await searchParams;
   const statusFilter = params.status ?? "all";
   const searchQuery = (params.q ?? "").trim();
@@ -50,6 +55,14 @@ export default async function InvoicesPage({
   ]);
   const totalPages = Math.ceil(total / PER_PAGE);
 
+  // Export carries the active status tab and search, so the spreadsheet holds
+  // exactly the rows on screen.
+  const exportParams = new URLSearchParams();
+  if (statusFilter !== "all") exportParams.set("status", statusFilter);
+  if (searchQuery) exportParams.set("q", searchQuery);
+  exportParams.set("label", statusFilter === "all" ? "All" : statusLabel(statusFilter.toUpperCase()));
+  const exportQuery = `?${exportParams.toString()}`;
+
   const countMap: Record<string, number> = { all: 0 };
   for (const c of counts) {
     countMap[c.status.toLowerCase()] = c._count;
@@ -69,10 +82,12 @@ export default async function InvoicesPage({
         title="Invoices & Receipts"
         subtitle="All invoices. Once marked paid, they become receipts."
         actions={
-          <Link href="/invoices/new"
-            className="px-4 py-2 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white text-sm font-medium transition">
-            + New Invoice
-          </Link>
+          canCreate ? (
+            <Link href="/invoices/new"
+              className="px-4 py-2 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white text-sm font-medium transition">
+              + New Invoice
+            </Link>
+          ) : undefined
         }
       />
 
@@ -106,13 +121,16 @@ export default async function InvoicesPage({
           <div className="flex-1 min-w-[220px] sm:max-w-xs sm:ml-auto">
             <SearchInput placeholder="Search student name or invoice #…" />
           </div>
+          {canExport && (
+            <ExportButton href={`/api/invoices/export${exportQuery}`} disabled={total === 0} />
+          )}
         </div>
 
         {/* List */}
         {invoices.length === 0 ? (
           <div className="rounded-2xl border border-border bg-[var(--surface)] p-12 text-center text-sm text-[var(--muted)]">
-            No invoices found.{" "}
-            <Link href="/invoices/new" className="text-[var(--brand-dark)] underline">Create one</Link>.
+            No invoices found.{canCreate && <>{" "}
+            <Link href="/invoices/new" className="text-[var(--brand-dark)] underline">Create one</Link>.</>}
           </div>
         ) : (
           <div className="rounded-2xl border border-border bg-[var(--surface)] overflow-hidden">

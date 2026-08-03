@@ -6,9 +6,11 @@ import { useState } from "react";
 export function DateRangeFilter({
   from,
   to,
+  canExport = true,
 }: {
   from: string;
   to: string;
+  canExport?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -102,6 +104,7 @@ export function DateRangeFilter({
 
       <div className="flex-1" />
 
+      {canExport && (
       <a
         href={exportUrl}
         download
@@ -114,6 +117,7 @@ export function DateRangeFilter({
         </svg>
         Export Excel
       </a>
+      )}
     </div>
   );
 }

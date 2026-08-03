@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { requireUser, requirePermission } from "@/lib/auth";
 import { setFlash } from "@/lib/flash";
 import { ActionState, actionError, toFieldErrors } from "@/lib/forms";
 
@@ -53,7 +53,7 @@ export async function createInvoice(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  const user = await requireUser();
+  const user = await requirePermission("invoice.create");
   const studentIds = formData.getAll("studentId").map(String).filter(Boolean);
   const parsed = invoiceSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return toFieldErrors(parsed.error);
@@ -101,7 +101,7 @@ export async function createInvoice(
 }
 
 export async function markInvoiceSent(formData: FormData) {
-  await requireUser();
+  await requirePermission("invoice.status");
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Invoice id required.");
   await prisma.invoice.update({ where: { id }, data: { status: "SENT" } });
@@ -111,7 +111,7 @@ export async function markInvoiceSent(formData: FormData) {
 }
 
 export async function markInvoicePaid(formData: FormData) {
-  await requireUser();
+  await requirePermission("invoice.status");
   const id = String(formData.get("id") ?? "");
   const paymentMethod = String(formData.get("paymentMethod") ?? "").trim() || null;
   const paymentProofUrl = String(formData.get("paymentProofUrl") ?? "").trim() || null;
@@ -132,7 +132,7 @@ export async function markInvoicePaid(formData: FormData) {
 }
 
 export async function reopenInvoice(formData: FormData) {
-  await requireUser();
+  await requirePermission("invoice.status");
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Invoice id required.");
   await prisma.invoice.update({
@@ -145,7 +145,7 @@ export async function reopenInvoice(formData: FormData) {
 }
 
 export async function deleteInvoice(formData: FormData) {
-  await requireUser();
+  await requirePermission("invoice.delete");
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Invoice id required.");
   await prisma.invoice.delete({ where: { id } });
