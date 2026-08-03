@@ -1,4 +1,4 @@
-# Bright Home Invoice System — Screen Walkthrough
+# 3R Technical Demo Portal — Screen Walkthrough
 
 A quick visual tour of every screen in the prototype. Read top to bottom and you'll have seen the whole system.
 

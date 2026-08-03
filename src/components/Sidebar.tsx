@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { FEATURES, type ModuleKey } from "@/config/features";
+import { APP_DESCRIPTOR } from "@/config/app";
 
 // ── Nav data ────────────────────────────────────────────────────────────────
 // `feature` ties a nav entry to its module flag; entries without one are
@@ -137,7 +138,7 @@ export function Sidebar({
             {appName}
           </div>
           <div style={{ fontSize: 10, color: "var(--muted-soft)", whiteSpace: "nowrap", lineHeight: 1.2 }}>
-            Management System
+            {APP_DESCRIPTOR}
           </div>
         </div>
       </div>

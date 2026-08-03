@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { getOrgSettings, appIdentity } from "@/lib/org";
+import { APP_DESCRIPTOR } from "@/config/app";
 import { LoginForm } from "./LoginForm";
 
 export default async function LoginPage() {
@@ -17,7 +18,7 @@ export default async function LoginPage() {
             {appInitials}
           </div>
           <h1 className="mt-4 text-xl font-semibold text-zinc-900">{appName}</h1>
-          <p className="text-sm text-zinc-500">Invoice System</p>
+          <p className="text-sm text-zinc-500">{APP_DESCRIPTOR}</p>
         </div>
         <LoginForm />
       </div>

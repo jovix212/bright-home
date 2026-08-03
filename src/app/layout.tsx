@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { APP_DESCRIPTOR } from "@/config/app";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -17,7 +18,7 @@ const geistMono = Geist_Mono({
 // Doing the DB read here instead would drag `/_not-found` into a database
 // query and break the build wherever DATABASE_URL is absent.
 export const metadata: Metadata = {
-  title: "Invoice System",
+  title: APP_DESCRIPTOR,
 };
 
 export default function RootLayout({
