@@ -121,8 +121,8 @@ async function main() {
       data: [
         { name: "Utilities",       sortOrder: 1 },
         { name: "Supplies",        sortOrder: 2 },
-        { name: "Rent",            sortOrder: 3 },
-        { name: "Salaries",        sortOrder: 4 },
+        { name: "Premises",        sortOrder: 3 },
+        { name: "Staff Costs",     sortOrder: 4 },
         { name: "Food & Catering", sortOrder: 5 },
         { name: "Maintenance",     sortOrder: 6 },
         { name: "Transport",       sortOrder: 7 },

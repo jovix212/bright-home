@@ -66,8 +66,8 @@ const STUDENTS = [
 ];
 
 const EXPENSE_TEMPLATES = [
-  { category: "Rent",            vendor: "Puchong Property Mgmt", amount: 3200, description: "Monthly centre rental" },
-  { category: "Salaries",        vendor: "Payroll",               amount: 6800, description: "Teaching staff payroll" },
+  { category: "Premises",        vendor: "Puchong Property Mgmt", amount: 3200, description: "Monthly centre rental" },
+  { category: "Staff Costs",     vendor: "Payroll",               amount: 6800, description: "Teaching staff payroll" },
   { category: "Utilities",       vendor: "Tenaga Nasional",       amount: 420,  description: "Electricity" },
   { category: "Utilities",       vendor: "Air Selangor",          amount: 95,   description: "Water" },
   { category: "Food & Catering", vendor: "Segar Fresh Mart",      amount: 1150, description: "Meals and snacks" },
