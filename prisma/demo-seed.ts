@@ -65,16 +65,25 @@ const STUDENTS = [
   { name: "Daniel Chong",     parent: "Mr. Chong",    fee: 650, plan: "Daycare Fee",  joinedMonthsAgo: 0 },
 ];
 
+// Sized against the revenue this seed generates: 12 students at RM450-700 bill
+// roughly RM8,200 a month, so a full month of costs lands near RM6,300 and the
+// centre runs a modest profit. A demo dashboard reporting a loss invites the
+// wrong question from a prospect.
+//
+// `variable` costs scale with how many students were enrolled that month —
+// fewer children means fewer staff hours, less food, a shorter van route. Fixed
+// costs (rent, utilities, maintenance) do not move, which is why the earliest
+// months are lean rather than loss-making.
 const EXPENSE_TEMPLATES = [
-  { category: "Premises",        vendor: "Puchong Property Mgmt", amount: 3200, description: "Monthly centre rental" },
-  { category: "Staff Costs",     vendor: "Payroll",               amount: 6800, description: "Teaching staff payroll" },
-  { category: "Utilities",       vendor: "Tenaga Nasional",       amount: 420,  description: "Electricity" },
-  { category: "Utilities",       vendor: "Air Selangor",          amount: 95,   description: "Water" },
-  { category: "Food & Catering", vendor: "Segar Fresh Mart",      amount: 1150, description: "Meals and snacks" },
-  { category: "Supplies",        vendor: "Popular Bookstore",     amount: 340,  description: "Craft and learning materials" },
-  { category: "Transport",       vendor: "Van Service",           amount: 780,  description: "Daily pickup route" },
-  { category: "Maintenance",     vendor: "CoolAir Servicing",     amount: 260,  description: "Aircond servicing" },
-  { category: "Miscellaneous",   vendor: "Assorted",              amount: 130,  description: "Sundry expenses" },
+  { category: "Premises",        vendor: "Puchong Property Mgmt", amount: 1800, description: "Monthly centre rental",         variable: false },
+  { category: "Staff Costs",     vendor: "Payroll",               amount: 2800, description: "Teaching staff payroll",        variable: true  },
+  { category: "Utilities",       vendor: "Tenaga Nasional",       amount: 320,  description: "Electricity",                   variable: false },
+  { category: "Utilities",       vendor: "Air Selangor",          amount: 85,   description: "Water",                         variable: false },
+  { category: "Food & Catering", vendor: "Segar Fresh Mart",      amount: 780,  description: "Meals and snacks",              variable: true  },
+  { category: "Supplies",        vendor: "Popular Bookstore",     amount: 190,  description: "Craft and learning materials",  variable: true  },
+  { category: "Transport",       vendor: "Van Service",           amount: 350,  description: "Daily pickup route",            variable: true  },
+  { category: "Maintenance",     vendor: "CoolAir Servicing",     amount: 145,  description: "Aircond servicing",             variable: false },
+  { category: "Miscellaneous",   vendor: "Assorted",              amount: 95,   description: "Sundry expenses",               variable: false },
 ];
 
 // Deterministic PRNG — the same demo data every run, so a rehearsed walkthrough
@@ -252,6 +261,10 @@ async function main() {
       // those instead of the full month — otherwise a reset early in the month
       // leaves the "This month" tile reading RM 0.00.
       const lastDay = monthsAgo === 0 ? now.getDate() : 28;
+      // Variable costs track enrolment that month, so the early months are lean
+      // rather than showing a full centre's running costs against four students.
+      const enrolled = created.filter((c) => c.spec.joinedMonthsAgo >= monthsAgo).length;
+      const load = Math.max(0.45, enrolled / created.length);
       for (const t of EXPENSE_TEMPLATES) {
         const date = new Date(base);
         date.setDate(1 + Math.floor(rnd() * lastDay));
@@ -263,7 +276,7 @@ async function main() {
             vendor: t.vendor,
             description: t.description,
             // ±8% so monthly totals aren't suspiciously identical.
-            amount: Math.round(t.amount * (0.92 + rnd() * 0.16) * 100) / 100,
+            amount: Math.round(t.amount * (t.variable ? load : 1) * (0.92 + rnd() * 0.16) * 100) / 100,
             paymentMethod: rnd() < 0.7 ? "Bank Transfer" : "Cash",
           },
         });

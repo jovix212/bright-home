@@ -18,7 +18,7 @@ export default async function TodayPage() {
 
   // Each query runs only when its module is enabled; disabled modules get
   // inert empty results so the maths below stays unconditional.
-  const [studentCount, invoices6mo, recent, unpaidAgg, unpaidCount, attention] =
+  const [studentCount, invoices6mo, recent, unpaidAgg, unpaidCount, attention, spendAgg, spendByCategory] =
     await Promise.all([
       FEATURES.students
         ? prisma.student.count({ where: { active: true } })
@@ -54,6 +54,21 @@ export default async function TodayPage() {
             include: { student: true, items: { select: { amount: true } } },
           })
         : Promise.resolve([]),
+      // Money out, same month window as the revenue card beside it.
+      FEATURES.expenses
+        ? prisma.expense.aggregate({
+            _sum: { amount: true },
+            _count: true,
+            where: { date: { gte: monthStart } },
+          })
+        : Promise.resolve({ _sum: { amount: null }, _count: 0 }),
+      FEATURES.expenses
+        ? prisma.expense.groupBy({
+            by: ["category"],
+            where: { date: { gte: monthStart } },
+            _sum: { amount: true },
+          })
+        : Promise.resolve([] as { category: string; _sum: { amount: number | null } }[]),
     ]);
 
   const monthInvoices = invoices6mo.filter((i) => new Date(i.issueDate) >= monthStart);
@@ -63,6 +78,16 @@ export default async function TodayPage() {
   );
 
   const unpaidTotal = unpaidAgg._sum.amount ?? 0;
+
+  const spentThisMonth = spendAgg._sum.amount ?? 0;
+  const spendCount = spendAgg._count;
+  // Billed this month minus spent this month. Deliberately billed rather than
+  // collected, so it reconciles with the Revenue card directly above it — the
+  // card labels this explicitly rather than calling it "profit".
+  const netThisMonth = totalThisMonth - spentThisMonth;
+  const topCost = [...spendByCategory]
+    .map((g) => [g.category, g._sum.amount ?? 0] as [string, number])
+    .sort((a, b) => b[1] - a[1])[0];
 
   // Last 6 months revenue trend (sparkline data)
   const sparkData: number[] = [];
@@ -141,6 +166,46 @@ export default async function TodayPage() {
             <div className="mt-1.5 text-xs text-[var(--muted)]">active</div>
           </BentoCard>
           )}
+        </div>
+        )}
+
+        {/* ROW 1b: money out — same grid template as row 1 so columns align */}
+        {FEATURES.expenses && (
+        <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr_1fr] gap-4">
+          <BentoCard href="/expenses">
+            <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">
+              Spent this month
+            </div>
+            <div className="mt-2 text-[34px] font-semibold tracking-tight leading-none">
+              {formatRM(spentThisMonth)}
+            </div>
+            <div className="mt-1.5 text-xs text-[var(--muted)]">
+              {spendCount} expense{spendCount === 1 ? "" : "s"} this month
+            </div>
+          </BentoCard>
+
+          {FEATURES.invoicing && (
+          <BentoCard>
+            <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Net this month</div>
+            <div
+              className="mt-2 text-[28px] font-semibold tracking-tight leading-none"
+              style={{ color: netThisMonth < 0 ? "var(--danger)" : "var(--success)" }}
+            >
+              {formatRM(netThisMonth)}
+            </div>
+            <div className="mt-1.5 text-xs text-[var(--muted)]">billed − spent</div>
+          </BentoCard>
+          )}
+
+          <BentoCard href="/expenses">
+            <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Biggest cost</div>
+            <div className="mt-2 text-[28px] font-semibold tracking-tight leading-none">
+              {topCost ? formatRM(topCost[1]) : formatRM(0)}
+            </div>
+            <div className="mt-1.5 text-xs text-[var(--muted)] truncate">
+              {topCost ? topCost[0] : "Nothing recorded yet"}
+            </div>
+          </BentoCard>
         </div>
         )}
 
