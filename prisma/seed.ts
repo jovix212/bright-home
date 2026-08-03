@@ -48,7 +48,7 @@ async function main() {
       data: {
         email: ownerEmail,
         password: hashPassword(ownerPassword),
-        name: "Bright Home Owner",
+        name: process.env.OWNER_NAME ?? "Account Owner",
         role: "OWNER",
       },
     });
@@ -98,15 +98,19 @@ async function main() {
     console.log("Seeded 8 expense categories");
   }
 
-  // Sample students (students module only)
+  // Sample students (students module only).
+  //
+  // Fiction only. This seed runs on demo instances shown to prospects, so no
+  // real family names and no dialable numbers — 011-1100 xxxx is inside the
+  // unallocated block reserved for drama/examples.
   const studentCount = FEATURES.students ? await prisma.student.count() : -1;
   if (studentCount === 0) {
     await prisma.student.createMany({
       data: [
-        { name: "Leon Tay Yu Teng", parentName: "Mr. Tay",    parentPhone: "0123717808" },
-        { name: "Aaron Lim",        parentName: "Mrs. Lim",   parentPhone: "0129991111" },
-        { name: "Sophia Chen",      parentName: "Mr. Chen",   parentPhone: "0188882222" },
-        { name: "Aini Hamzah",      parentName: "Mrs. Hamzah", parentPhone: "0177773333" },
+        { name: "Amir Danial",   parentName: "Mr. Rahman", parentPhone: "011-1100 0001" },
+        { name: "Chloe Wong",    parentName: "Mrs. Wong",  parentPhone: "011-1100 0002" },
+        { name: "Sofia Iskandar", parentName: "Mr. Iskandar", parentPhone: "011-1100 0003" },
+        { name: "Ravi Kumar",    parentName: "Mrs. Kumar", parentPhone: "011-1100 0004" },
       ],
     });
     console.log("Seeded 4 sample students");

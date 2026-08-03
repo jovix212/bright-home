@@ -42,6 +42,7 @@ export default async function InvoicePrintPage({
           total={formatRM(data.invoice.total)}
           parentName={data.invoice.parentName}
           studentName={data.invoice.studentName}
+          orgName={data.org.name}
         />
       </div>
       <div style={{ display: "flex", justifyContent: "center" }}>

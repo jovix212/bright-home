@@ -36,10 +36,14 @@ const adminNav = [
 export function Sidebar({
   userName,
   userRole,
+  appName,
+  appInitials,
   logoutAction,
 }: {
   userName: string;
   userRole: string;
+  appName: string;
+  appInitials: string;
   logoutAction: () => Promise<void>;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -126,11 +130,11 @@ export function Sidebar({
           display: "flex", alignItems: "center", justifyContent: "center",
           color: "white", fontWeight: 700, fontSize: 12, flexShrink: 0,
         }}>
-          BH
+          {appInitials}
         </div>
         <div style={{ opacity: expanded ? 1 : 0, transition: "opacity 0.15s ease", overflow: "hidden" }}>
           <div style={{ fontSize: 14, fontWeight: 600, color: "var(--foreground)", whiteSpace: "nowrap", lineHeight: 1.2 }}>
-            Bright Home
+            {appName}
           </div>
           <div style={{ fontSize: 10, color: "var(--muted-soft)", whiteSpace: "nowrap", lineHeight: 1.2 }}>
             Management System

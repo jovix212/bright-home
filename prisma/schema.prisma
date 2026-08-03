@@ -14,19 +14,28 @@ datasource db {
   provider = "postgresql"
 }
 
+// Every field here is per-instance data, not product data. Defaults must stay
+// generic: a fresh instance is a blank slate the owner fills in via
+// Settings → Organisation. Never bake a real client's details in as defaults —
+// getOrgSettings() self-heals from them, so any new deployment would boot up
+// wearing that client's identity (including their bank account).
 model OrgSettings {
   id                Int      @id @default(1)
-  name              String   @default("Bright Home")
-  tagline           String   @default("Daycare Center")
-  phone             String   @default("012-6034051")
-  email             String   @default("brightlittlesoul3000@gmail.com")
-  address           String   @default("4 Jalan Puteri 12/16, Bandar Puteri Puchong")
-  bankName          String   @default("MAYBANK")
-  bankAccountName   String   @default("BRIGHT LITTLE SOUL HUB")
-  bankAccountNumber String   @default("564249485531")
+  name              String   @default("")
+  tagline           String   @default("")
+  phone             String   @default("")
+  email             String   @default("")
+  address           String   @default("")
+  bankName          String   @default("")
+  bankAccountName   String   @default("")
+  bankAccountNumber String   @default("")
+  // Sidebar / app chrome. Blank falls back to `name` (see lib/org.ts
+  // appIdentity) so existing instances need no data entry.
+  appName           String   @default("")
+  appInitials       String   @default("")
   primaryColor      String   @default("#2EBFA5")
   defaultTemplate   String   @default("brighthome-classic")
-  invoiceCounter    Int      @default(459)
+  invoiceCounter    Int      @default(0)
   logoUrl           String   @default("")
   attentionDays     Int      @default(7)
   updatedAt         DateTime @updatedAt
