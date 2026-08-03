@@ -17,6 +17,18 @@ function formatDate(d: Date) {
   return new Date(d).toLocaleDateString("en-MY", { day: "2-digit", month: "short", year: "numeric" });
 }
 
+// `sub` renders in a reserved slot so cards with and without one stay the same
+// height across the row.
+function SummaryCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] p-4">
+      <p className="text-xs text-[var(--muted)] mb-1 truncate">{label}</p>
+      <p className="text-lg font-semibold text-[var(--foreground)]">{value}</p>
+      <p className="text-xs text-[var(--muted-soft)] mt-0.5 truncate min-h-[1rem]">{sub ?? ""}</p>
+    </div>
+  );
+}
+
 export default async function ExpensesPage({
   searchParams,
 }: {
@@ -66,9 +78,12 @@ export default async function ExpensesPage({
     ]),
     prisma.expense.aggregate({ _sum: { amount: true }, where }),
     prisma.expense.aggregate({ _sum: { amount: true }, _count: true, where: summaryWhere }),
+    // summaryWhere, not where — these cards sit beside the headline total and
+    // must cover the same period. Using `where` made an unfiltered page show a
+    // this-month total next to all-time category figures.
     prisma.expense.groupBy({
       by: ["category"],
-      where,
+      where: summaryWhere,
       _sum: { amount: true },
       orderBy: { category: "asc" },
     }),
@@ -102,21 +117,26 @@ export default async function ExpensesPage({
       />
 
       <div className="px-4 md:px-10 pb-12 max-w-5xl mx-auto">
-        {/* Summary cards */}
+        {/* Summary cards — all four cover the same period as the headline. */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-          <div className="rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] p-4">
-            <p className="text-xs text-[var(--muted)] mb-1">{isFiltered ? "Filtered total" : "This month"}</p>
-            <p className="text-lg font-semibold text-[var(--foreground)]">{formatRM(summaryTotal)}</p>
-          </div>
-          <div className="rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] p-4">
-            <p className="text-xs text-[var(--muted)] mb-1">Transactions</p>
-            <p className="text-lg font-semibold text-[var(--foreground)]">{summaryCount}</p>
-          </div>
-          {topCategories.map(([cat, total]) => (
-            <div key={cat} className="rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] p-4">
-              <p className="text-xs text-[var(--muted)] mb-1 truncate">{cat}</p>
-              <p className="text-lg font-semibold text-[var(--foreground)]">{formatRM(total)}</p>
-            </div>
+          <SummaryCard
+            label={isFiltered ? "Total in filter" : "Spent this month"}
+            value={formatRM(summaryTotal)}
+          />
+          <SummaryCard
+            label={isFiltered ? "Expenses in filter" : "Expenses this month"}
+            value={String(summaryCount)}
+          />
+          {/* A bare "Salaries" heading reads as a fixed metric rather than
+              "whatever you spent most on in this period", so the card is
+              labelled by its rank and names the category underneath. */}
+          {topCategories.map(([cat, total], i) => (
+            <SummaryCard
+              key={cat}
+              label={i === 0 ? "Biggest category" : "2nd biggest"}
+              value={formatRM(total)}
+              sub={cat}
+            />
           ))}
         </div>
 
