@@ -127,3 +127,16 @@ component, and billed-party model.
 5. Permissions tagged with `feature:` in `prisma/seed.ts`.
 6. Nav/settings entries carry a `feature:` tag; dashboard card wrapped in a flag check.
 7. Update this manifest.
+
+## Deployment region (all builds)
+
+`vercel.json` pins functions to **`sin1`** (Singapore). The Neon database lives
+in `ap-southeast-1`, so this keeps the app and its database in the same region.
+
+This matters more than it looks. A page render issues roughly a dozen sequential
+database round trips. Co-located that is ~20 ms each; from Vercel's `iad1`
+default (Washington DC) it is ~230 ms each, which turns a 200 ms page into two
+seconds. bright-home ran on `iad1` until Aug 2026 for exactly that reason.
+
+**Check this on every new client build.** Vercel's account default is not
+`sin1`, and the setting only takes effect on the next deployment.
