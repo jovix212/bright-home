@@ -55,6 +55,14 @@ prospects:
 Standing up a demo instance is therefore: deploy → seed → fill in Settings →
 Organisation. No code edit, no branch.
 
+**Demo data:** `npm run db:demo-reset` (`prisma/demo-seed.ts`) restores a
+presentable sales-demo state — fictional centre, 12 students, six months of
+billing with a rising revenue curve, live overdue and due-soon rows, and
+expenses across every category. Run it before each demo so the instance is
+never dirty from the last one. It is **destructive** (wipes invoices, students
+and expenses) and refuses to run unless the target's org name looks like a demo
+instance, so it cannot flatten a real client's database by accident.
+
 ## Module inventory
 
 ### Invoicing & Receipts (+ branded PDF) — flag `invoicing`

@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "db:seed": "tsx prisma/seed.ts",
+    "db:demo-reset": "tsx prisma/demo-seed.ts",
     "db:reset": "prisma migrate dev && tsx prisma/seed.ts"
   },
   "dependencies": {
