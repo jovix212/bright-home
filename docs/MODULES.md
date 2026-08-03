@@ -35,7 +35,25 @@ shared UI kit (`src/components/`), shared libs (`db.ts`, `flash.ts`,
 `format.ts`, `forms.ts`, `users.ts`).
 
 Foundation env vars: `DATABASE_URL`, `SESSION_SECRET` (+ optional
-`OWNER_EMAIL`/`OWNER_PASSWORD` for seeding).
+`OWNER_EMAIL`/`OWNER_PASSWORD`/`OWNER_NAME` for seeding).
+
+**Rebranding is data, not code.** Every client-identifying string — business
+name, address, phone, email, bank details, sidebar name and badge initials —
+lives in `OrgSettings` and is editable at Settings → Organisation. `appName` /
+`appInitials` drive the app chrome (sidebar, login screen) and fall back to
+`name` when blank, so an instance only needs the business name filled in.
+
+Two rules follow, and both matter because these instances get shown to
+prospects:
+
+1. **Never hardcode a client's identity in a component.** If a client name
+   needs to appear on screen, read it from `OrgSettings`.
+2. **Never put a real client's values in a schema `@default` or in the
+   `getOrgSettings()` upsert.** That function self-heals a missing row, so any
+   fresh deployment would boot up wearing whoever's details are baked in.
+
+Standing up a demo instance is therefore: deploy → seed → fill in Settings →
+Organisation. No code edit, no branch.
 
 ## Module inventory
 

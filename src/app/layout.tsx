@@ -12,9 +12,12 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// Deliberately static and client-neutral. The branded title is set by the
+// layouts that already load OrgSettings (see (app)/layout.tsx and login/page).
+// Doing the DB read here instead would drag `/_not-found` into a database
+// query and break the build wherever DATABASE_URL is absent.
 export const metadata: Metadata = {
-  title: "Bright Home — Invoice System",
-  description: "Invoice & receipt management for Bright Home Daycare.",
+  title: "Invoice System",
 };
 
 export default function RootLayout({

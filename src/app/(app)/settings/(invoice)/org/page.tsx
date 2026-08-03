@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { setFlash } from "@/lib/flash";
-import { getOrgSettings } from "@/lib/org";
+import { getOrgSettings, appIdentity } from "@/lib/org";
 
 async function saveOrgSettings(formData: FormData) {
   "use server";
@@ -30,6 +30,9 @@ async function saveOrgSettings(formData: FormData) {
       bankName:          String(formData.get("bankName")          ?? "").trim() || undefined,
       bankAccountName:   String(formData.get("bankAccountName")   ?? "").trim() || undefined,
       bankAccountNumber: String(formData.get("bankAccountNumber") ?? "").trim() || undefined,
+      // Blank is meaningful here: it re-enables the fallback to `name`.
+      appName:           String(formData.get("appName")           ?? "").trim(),
+      appInitials:       String(formData.get("appInitials")       ?? "").trim().slice(0, 2),
       primaryColor:      String(formData.get("primaryColor")      ?? "#2EBFA5"),
       attentionDays:     Number(formData.get("attentionDays"))    || 7,
       ...(logoUrl ? { logoUrl } : {}),
@@ -37,13 +40,15 @@ async function saveOrgSettings(formData: FormData) {
   });
 
   await setFlash("Organisation settings saved");
-  revalidatePath("/settings/org");
-  revalidatePath("/invoices");
+  // "layout" scope — the sidebar reads these values from the app layout, so a
+  // page-scoped revalidate would leave the old name showing until a full reload.
+  revalidatePath("/", "layout");
 }
 
 export default async function OrgSettingsPage() {
   await requireAdmin();
   const org = await getOrgSettings();
+  const identity = appIdentity(org);
   const hasLogo = org.logoUrl && org.logoUrl.length > 0;
 
   return (
@@ -99,6 +104,32 @@ export default async function OrgSettingsPage() {
           <Field label="Email"          name="email"   type="email" defaultValue={org.email} />
         </div>
         <Field label="Address" name="address" defaultValue={org.address} />
+      </Section>
+
+      {/* ── App branding (sidebar) ── */}
+      <Section
+        title="App Branding"
+        subtitle="Shown in the sidebar of this app. Leave blank to follow the business name above."
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Field
+            label="App name"
+            name="appName"
+            defaultValue={org.appName}
+            placeholder={identity.appName}
+          />
+          <Field
+            label="Badge initials (max 2)"
+            name="appInitials"
+            defaultValue={org.appInitials}
+            placeholder={identity.appInitials}
+          />
+        </div>
+        <p className="text-xs text-[var(--muted)]">
+          Currently showing{" "}
+          <strong className="text-[var(--foreground)]">{identity.appInitials}</strong> /{" "}
+          <strong className="text-[var(--foreground)]">{identity.appName}</strong> in the sidebar.
+        </p>
       </Section>
 
       {/* ── Bank details ── */}

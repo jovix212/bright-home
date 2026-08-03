@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { getOrgSettings, appIdentity } from "@/lib/org";
 import { featureDisabledResponse } from "@/config/feature-guards";
 
 export async function GET(req: NextRequest) {
@@ -81,7 +82,10 @@ export async function GET(req: NextRequest) {
 
   // Sanitize: the label lands in the Content-Disposition header.
   const label = (searchParams.get("label") || "All").replace(/[^\w.-]+/g, "_");
-  const filename = `BrightHome_Expenses_${label}.xlsx`;
+  // Filename follows this instance's own branding, not a hardcoded client name.
+  const org = await getOrgSettings();
+  const prefix = (appIdentity(org).appName.replace(/[^\w.-]+/g, "_") || "Expenses").slice(0, 40);
+  const filename = `${prefix}_Expenses_${label}.xlsx`;
 
   return new NextResponse(buf, {
     headers: {

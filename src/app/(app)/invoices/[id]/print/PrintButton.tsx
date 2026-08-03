@@ -1,19 +1,21 @@
 "use client";
 
-export function PrintButton({ phone, docLabel, number, total, parentName, studentName }: {
+export function PrintButton({ phone, docLabel, number, total, parentName, studentName, orgName }: {
   phone?: string;
   docLabel?: string;
   number?: number;
   total?: string;
   parentName?: string;
   studentName?: string;
+  orgName?: string;
 }) {
   function handleWhatsApp() {
     if (!phone) return;
     const intl = phone.replace(/\D/g, "");
     const wa = intl.startsWith("0") ? `60${intl.slice(1)}` : intl;
+    const signOff = orgName?.trim() ? `\n\nThank you,\n${orgName.trim()}` : "\n\nThank you";
     const msg = encodeURIComponent(
-      `Hi ${parentName ?? ""},\n\nPlease find attached your ${docLabel ?? "Invoice"} #${number} for ${studentName ?? ""}.\nTotal: ${total}\n\nThank you,\nBright Home`
+      `Hi ${parentName ?? ""},\n\nPlease find attached your ${docLabel ?? "Invoice"} #${number} for ${studentName ?? ""}.\nTotal: ${total}${signOff}`
     );
     window.open(`https://wa.me/${wa}?text=${msg}`, "_blank");
   }
