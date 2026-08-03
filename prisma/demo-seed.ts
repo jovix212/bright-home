@@ -1,0 +1,283 @@
+// ── Demo reset ───────────────────────────────────────────────────────────────
+//
+// Restores a demo instance to a known, presentable state: fictional centre,
+// twelve students, six months of billing history with a believable revenue
+// curve, live "needs attention" rows, and expenses across every category.
+//
+//   npm run db:demo-reset
+//
+// DESTRUCTIVE: wipes every invoice, student and expense in the target database.
+// Users, permissions, line-item presets and expense categories are preserved.
+//
+// SAFETY: refuses to run unless the target already looks like a demo instance
+// (see assertSafeTarget). Point it at a real client's database and it aborts
+// instead of deleting their billing history. `DEMO_RESET_FORCE=1` overrides —
+// only ever use that on a database you are certain is disposable.
+//
+// All data is fiction. Phone numbers use the unallocated 011-1100 xxxx block so
+// nothing here can dial a real person, and the email sits on the RFC 2606
+// .example TLD so it can never reach a real inbox.
+
+import "dotenv/config";
+import { PrismaClient } from "../src/generated/prisma/client";
+import { PrismaNeon } from "@prisma/adapter-neon";
+import { FEATURES } from "../src/config/features";
+
+const prisma = new PrismaClient({
+  adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL! }),
+});
+
+// Names any previous demo reset may have left behind. A database carrying one
+// of these (or no org name at all) is considered disposable.
+const KNOWN_DEMO_NAMES = ["", "Sunrise Daycare", "Little Explorers", "Your Business"];
+
+const ORG = {
+  name: "Sunrise Daycare",
+  tagline: "Childcare & Early Learning",
+  phone: "011-1100 0000",
+  email: "hello@sunrisedaycare.example",
+  address: "12 Jalan Contoh, Taman Demo, 47100 Puchong, Selangor",
+  bankName: "MAYBANK",
+  bankAccountName: "SUNRISE DAYCARE SDN BHD",
+  bankAccountNumber: "1234 5678 9012",
+  // Left blank on purpose: the sidebar falls back to `name`, so renaming the
+  // business in Settings rebrands the whole app in one field.
+  appName: "",
+  appInitials: "",
+  attentionDays: 7,
+};
+
+// `joinedMonthsAgo` drives the growth curve on the dashboard sparkline —
+// earlier joiners bill for more months, so revenue climbs month over month.
+const STUDENTS = [
+  { name: "Amir Danial",      parent: "Pn. Salmah",   fee: 650, plan: "Daycare Fee",  joinedMonthsAgo: 5 },
+  { name: "Chloe Wong",       parent: "Mrs. Wong",    fee: 650, plan: "Daycare Fee",  joinedMonthsAgo: 5 },
+  { name: "Sofia Iskandar",   parent: "En. Iskandar", fee: 450, plan: "Daycare Fee",  joinedMonthsAgo: 5 },
+  { name: "Ravi Kumar",       parent: "Mrs. Kumar",   fee: 650, plan: "Daycare Fee",  joinedMonthsAgo: 5 },
+  { name: "Nur Aleeya",       parent: "Pn. Hasnah",   fee: 650, plan: "Daycare Fee",  joinedMonthsAgo: 4 },
+  { name: "Ethan Tan",        parent: "Mr. Tan",      fee: 450, plan: "Daycare Fee",  joinedMonthsAgo: 4 },
+  { name: "Priya Devi",       parent: "Mrs. Devi",    fee: 700, plan: "Tuition Fee",  joinedMonthsAgo: 3 },
+  { name: "Muhammad Haziq",   parent: "En. Zulkifli", fee: 650, plan: "Daycare Fee",  joinedMonthsAgo: 3 },
+  { name: "Olivia Lim",       parent: "Mrs. Lim",     fee: 650, plan: "Daycare Fee",  joinedMonthsAgo: 2 },
+  { name: "Arjun Selvam",     parent: "Mr. Selvam",   fee: 700, plan: "Tuition Fee",  joinedMonthsAgo: 2 },
+  { name: "Nurul Izzah",      parent: "Pn. Rohani",   fee: 450, plan: "Daycare Fee",  joinedMonthsAgo: 1 },
+  { name: "Daniel Chong",     parent: "Mr. Chong",    fee: 650, plan: "Daycare Fee",  joinedMonthsAgo: 0 },
+];
+
+const EXPENSE_TEMPLATES = [
+  { category: "Rent",            vendor: "Puchong Property Mgmt", amount: 3200, description: "Monthly centre rental" },
+  { category: "Salaries",        vendor: "Payroll",               amount: 6800, description: "Teaching staff payroll" },
+  { category: "Utilities",       vendor: "Tenaga Nasional",       amount: 420,  description: "Electricity" },
+  { category: "Utilities",       vendor: "Air Selangor",          amount: 95,   description: "Water" },
+  { category: "Food & Catering", vendor: "Segar Fresh Mart",      amount: 1150, description: "Meals and snacks" },
+  { category: "Supplies",        vendor: "Popular Bookstore",     amount: 340,  description: "Craft and learning materials" },
+  { category: "Transport",       vendor: "Van Service",           amount: 780,  description: "Daily pickup route" },
+  { category: "Maintenance",     vendor: "CoolAir Servicing",     amount: 260,  description: "Aircond servicing" },
+  { category: "Miscellaneous",   vendor: "Assorted",              amount: 130,  description: "Sundry expenses" },
+];
+
+// Deterministic PRNG — the same demo data every run, so a rehearsed walkthrough
+// still matches what is on screen on the day.
+function makeRng(seed: number) {
+  let s = seed;
+  return () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+}
+const rnd = makeRng(20260803);
+
+function monthStart(base: Date, monthsAgo: number) {
+  return new Date(base.getFullYear(), base.getMonth() - monthsAgo, 1);
+}
+
+async function assertSafeTarget() {
+  if (process.env.DEMO_RESET_FORCE === "1") {
+    console.log("⚠  DEMO_RESET_FORCE=1 — skipping the safety check.");
+    return;
+  }
+  const org = await prisma.orgSettings.findUnique({ where: { id: 1 } });
+  const name = (org?.name ?? "").trim();
+  if (!KNOWN_DEMO_NAMES.includes(name)) {
+    const counts = {
+      invoices: await prisma.invoice.count(),
+      students: await prisma.student.count(),
+    };
+    console.error(
+      `\n✕ Refusing to run.\n\n` +
+        `  This database belongs to "${name}" and holds ${counts.invoices} invoice(s) ` +
+        `and ${counts.students} student(s).\n` +
+        `  db:demo-reset deletes all of that.\n\n` +
+        `  If this really is a disposable demo database, re-run with:\n` +
+        `      DEMO_RESET_FORCE=1 npm run db:demo-reset\n`,
+    );
+    process.exit(1);
+  }
+}
+
+async function main() {
+  if (!FEATURES.invoicing || !FEATURES.students) {
+    console.error("✕ demo-reset needs the invoicing and students modules enabled.");
+    process.exit(1);
+  }
+
+  await assertSafeTarget();
+
+  const now = new Date();
+
+  // ── Wipe transactional data (items cascade from invoices) ──
+  await prisma.invoice.deleteMany();
+  await prisma.student.deleteMany();
+  await prisma.expense.deleteMany();
+  console.log("Cleared invoices, students and expenses.");
+
+  // ── Org identity ──
+  await prisma.orgSettings.update({ where: { id: 1 }, data: ORG });
+  console.log(`Org set to "${ORG.name}".`);
+
+  // ── Students ──
+  const created = [];
+  for (let i = 0; i < STUDENTS.length; i++) {
+    const s = STUDENTS[i];
+    created.push({
+      row: await prisma.student.create({
+        data: {
+          name: s.name,
+          parentName: s.parent,
+          parentPhone: `011-1100 ${String(i + 1).padStart(4, "0")}`,
+          active: true,
+        },
+      }),
+      spec: s,
+    });
+  }
+  console.log(`Seeded ${created.length} students.`);
+
+  // ── Six months of billing ──
+  // Older months are fully settled; the last two carry the live states that
+  // make the dashboard interesting (overdue, due-soon, and an unsent draft).
+  let number = 1000;
+  let invoiceCount = 0;
+  const statusTally: Record<string, number> = { DRAFT: 0, SENT: 0, PAID: 0 };
+
+  for (let monthsAgo = 5; monthsAgo >= 0; monthsAgo--) {
+    const issue = monthStart(now, monthsAgo);
+    issue.setDate(2);
+    const due = new Date(issue);
+    due.setDate(issue.getDate() + 14);
+
+    for (const { row, spec } of created) {
+      if (spec.joinedMonthsAgo < monthsAgo) continue; // not enrolled yet
+
+      let status: "DRAFT" | "SENT" | "PAID" = "PAID";
+      let paidAt: Date | null = new Date(issue.getTime() + 5 * 86400000);
+      let dueDate: Date | null = due;
+
+      if (monthsAgo === 1) {
+        // Last month: two families still haven't paid -> shows as overdue.
+        if (statusTally.SENT < 2 && rnd() < 0.35) {
+          status = "SENT";
+          paidAt = null;
+        }
+      } else if (monthsAgo === 0) {
+        // Current month: a spread of states.
+        const r = rnd();
+        if (r < 0.25) {
+          status = "DRAFT";
+          paidAt = null;
+          dueDate = null;
+        } else if (r < 0.7) {
+          status = "SENT";
+          paidAt = null;
+          // Due inside the 7-day attention window so the dashboard lights up.
+          dueDate = new Date(now.getTime() + Math.floor(rnd() * 6 + 1) * 86400000);
+        }
+      }
+
+      const items: {
+        description: string;
+        unitPriceLabel: string | null;
+        unitPrice: number;
+        quantity: number;
+        amount: number;
+        sortOrder: number;
+      }[] = [
+        {
+          description: spec.plan,
+          unitPriceLabel: `RM${spec.fee}`,
+          unitPrice: spec.fee,
+          quantity: 1,
+          amount: spec.fee,
+          sortOrder: 1,
+        },
+      ];
+
+      // First invoice for a family carries registration + deposit.
+      if (spec.joinedMonthsAgo === monthsAgo) {
+        items.push({ description: "Registration Fee", unitPriceLabel: "RM50", unitPrice: 50, quantity: 1, amount: 50, sortOrder: 2 });
+        items.push({ description: "Deposit", unitPriceLabel: `RM${spec.fee}`, unitPrice: spec.fee, quantity: 1, amount: spec.fee, sortOrder: 3 });
+      } else if (rnd() < 0.3) {
+        items.push({ description: "Material Fee", unitPriceLabel: "RM650/12", unitPrice: 54, quantity: 1, amount: 54, sortOrder: 2 });
+      }
+
+      await prisma.invoice.create({
+        data: {
+          number: ++number,
+          studentId: row.id,
+          issueDate: issue,
+          dueDate,
+          status,
+          paidAt,
+          paymentMethod: status === "PAID" ? (rnd() < 0.75 ? "Bank Transfer" : "Cash") : null,
+          templateKey: "brighthome-classic",
+          items: { create: items },
+        },
+      });
+
+      statusTally[status]++;
+      invoiceCount++;
+    }
+  }
+
+  await prisma.orgSettings.update({ where: { id: 1 }, data: { invoiceCounter: number } });
+  console.log(
+    `Seeded ${invoiceCount} invoices across 6 months ` +
+      `(${statusTally.PAID} paid, ${statusTally.SENT} sent, ${statusTally.DRAFT} draft).`,
+  );
+
+  // ── Expenses ──
+  if (FEATURES.expenses) {
+    let expenseCount = 0;
+    for (let monthsAgo = 5; monthsAgo >= 0; monthsAgo--) {
+      const base = monthStart(now, monthsAgo);
+      // In the current month only the elapsed days exist, so spread across
+      // those instead of the full month — otherwise a reset early in the month
+      // leaves the "This month" tile reading RM 0.00.
+      const lastDay = monthsAgo === 0 ? now.getDate() : 28;
+      for (const t of EXPENSE_TEMPLATES) {
+        const date = new Date(base);
+        date.setDate(1 + Math.floor(rnd() * lastDay));
+        if (date > now) continue; // never post an expense in the future
+        await prisma.expense.create({
+          data: {
+            date,
+            category: t.category,
+            vendor: t.vendor,
+            description: t.description,
+            // ±8% so monthly totals aren't suspiciously identical.
+            amount: Math.round(t.amount * (0.92 + rnd() * 0.16) * 100) / 100,
+            paymentMethod: rnd() < 0.7 ? "Bank Transfer" : "Cash",
+          },
+        });
+        expenseCount++;
+      }
+    }
+    console.log(`Seeded ${expenseCount} expenses across ${EXPENSE_TEMPLATES.length} categories.`);
+  }
+
+  console.log("\n✓ Demo reset complete.");
+}
+
+main()
+  .then(() => prisma.$disconnect())
+  .catch((err) => {
+    console.error(err);
+    return prisma.$disconnect().then(() => process.exit(1));
+  });
