@@ -6,6 +6,7 @@ import { getCurrentUser, hasPermission } from "@/lib/auth";
 import { getOrgSettings, appIdentity } from "@/lib/org";
 import { featureDisabledResponse } from "@/config/feature-guards";
 import { statusLabel } from "@/lib/format";
+import { parseDateRange } from "@/lib/date-range";
 
 export async function GET(req: NextRequest) {
   const off = featureDisabledResponse("invoicing");
@@ -33,16 +34,8 @@ export async function GET(req: NextRequest) {
       ...(/^\d+$/.test(q) ? [{ number: parseInt(q, 10) }] : []),
     ];
   }
-  if (from || to) {
-    const dateFilter: { gte?: Date; lte?: Date } = {};
-    if (from) dateFilter.gte = new Date(from);
-    if (to) {
-      const toDate = new Date(to);
-      toDate.setHours(23, 59, 59, 999);
-      dateFilter.lte = toDate;
-    }
-    where.issueDate = dateFilter;
-  }
+  const dateFilter = parseDateRange(from, to);
+  if (dateFilter) where.issueDate = dateFilter;
 
   const invoices = await prisma.invoice.findMany({
     where,

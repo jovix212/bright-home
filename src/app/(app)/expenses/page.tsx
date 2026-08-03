@@ -9,6 +9,7 @@ import { SearchInput } from "@/components/SearchInput";
 import { Pagination } from "@/components/Pagination";
 import { loadCreators } from "@/lib/users";
 import { formatRM } from "@/lib/format";
+import { parseDateRange } from "@/lib/date-range";
 import { DateRangeFilter } from "./DateRangeFilter";
 
 const PER_PAGE = 25;
@@ -42,16 +43,8 @@ export default async function ExpensesPage({
   const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
 
   const where: Prisma.ExpenseWhereInput = {};
-  if (from || to) {
-    const dateFilter: { gte?: Date; lte?: Date } = {};
-    if (from) dateFilter.gte = new Date(from);
-    if (to) {
-      const toDate = new Date(to);
-      toDate.setHours(23, 59, 59, 999);
-      dateFilter.lte = toDate;
-    }
-    where.date = dateFilter;
-  }
+  const dateFilter = parseDateRange(from, to);
+  if (dateFilter) where.date = dateFilter;
 
   if (searchQuery) {
     where.OR = [
@@ -77,7 +70,7 @@ export default async function ExpensesPage({
       prisma.expense.count({ where }),
     ]),
     prisma.expense.aggregate({ _sum: { amount: true }, where }),
-    prisma.expense.aggregate({ _sum: { amount: true }, _count: true, where: summaryWhere }),
+    prisma.expense.aggregate({ _sum: { amount: true }, where: summaryWhere }),
     // summaryWhere, not where — these cards sit beside the headline total and
     // must cover the same period. Using `where` made an unfiltered page show a
     // this-month total next to all-time category figures.
@@ -94,7 +87,6 @@ export default async function ExpensesPage({
 
   const totalAmount = filteredAgg._sum.amount ?? 0;
   const summaryTotal = summaryAgg._sum.amount ?? 0;
-  const summaryCount = summaryAgg._count;
   const topCategories = categoryGroups
     .map((g) => [g.category, g._sum.amount ?? 0] as [string, number])
     .sort((a, b) => b[1] - a[1])
@@ -117,15 +109,13 @@ export default async function ExpensesPage({
       />
 
       <div className="px-4 md:px-10 pb-12 max-w-5xl mx-auto">
-        {/* Summary cards — all four cover the same period as the headline. */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+        {/* Summary cards — all cover the same period as the headline.
+            No record-count card here: the table footer already reports it, and
+            beside three ringgit figures a bare count read as noise. */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
           <SummaryCard
             label={isFiltered ? "Total in filter" : "Spent this month"}
             value={formatRM(summaryTotal)}
-          />
-          <SummaryCard
-            label={isFiltered ? "Expenses in filter" : "Expenses this month"}
-            value={String(summaryCount)}
           />
           {/* A bare "Salaries" heading reads as a fixed metric rather than
               "whatever you spent most on in this period", so the card is

@@ -89,6 +89,19 @@ export default async function TodayPage() {
     .map((g) => [g.category, g._sum.amount ?? 0] as [string, number])
     .sort((a, b) => b[1] - a[1])[0];
 
+  // Clicking a "this month" card should land on the same set of rows it
+  // counted, so both links carry the month as an explicit date range rather
+  // than dropping the user into an unfiltered ledger.
+  const isoDate = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  const monthRange = `from=${isoDate(monthStart)}&to=${isoDate(monthEnd)}`;
+  const spentHref = `/expenses?${monthRange}`;
+  // Biggest cost additionally narrows to that category.
+  const topCostHref = topCost
+    ? `/expenses?${monthRange}&q=${encodeURIComponent(topCost[0])}`
+    : spentHref;
+
   // Last 6 months revenue trend (sparkline data)
   const sparkData: number[] = [];
   for (let i = 5; i >= 0; i--) {
@@ -172,7 +185,7 @@ export default async function TodayPage() {
         {/* ROW 1b: money out — same grid template as row 1 so columns align */}
         {FEATURES.expenses && (
         <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr_1fr] gap-4">
-          <BentoCard href="/expenses">
+          <BentoCard href={spentHref}>
             <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">
               Spent this month
             </div>
@@ -197,7 +210,7 @@ export default async function TodayPage() {
           </BentoCard>
           )}
 
-          <BentoCard href="/expenses">
+          <BentoCard href={topCostHref}>
             <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Biggest cost</div>
             <div className="mt-2 text-[28px] font-semibold tracking-tight leading-none">
               {topCost ? formatRM(topCost[1]) : formatRM(0)}

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser, hasPermission } from "@/lib/auth";
 import { getOrgSettings, appIdentity } from "@/lib/org";
 import { featureDisabledResponse } from "@/config/feature-guards";
+import { parseDateRange } from "@/lib/date-range";
 
 export async function GET(req: NextRequest) {
   const off = featureDisabledResponse("expenses");
@@ -25,16 +26,8 @@ export async function GET(req: NextRequest) {
   // Must mirror the filter on the expenses page exactly — an export that
   // silently returns more rows than the screen shows is worse than no export.
   const where: Prisma.ExpenseWhereInput = {};
-  if (from || to) {
-    const dateFilter: { gte?: Date; lte?: Date } = {};
-    if (from) dateFilter.gte = new Date(from);
-    if (to) {
-      const toDate = new Date(to);
-      toDate.setHours(23, 59, 59, 999);
-      dateFilter.lte = toDate;
-    }
-    where.date = dateFilter;
-  }
+  const dateFilter = parseDateRange(from, to);
+  if (dateFilter) where.date = dateFilter;
   if (q) {
     where.OR = [
       { vendor: { contains: q, mode: "insensitive" } },
