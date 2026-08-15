@@ -2,12 +2,12 @@
 //
 // Restores a demo instance to a known, presentable state: fictional centre,
 // twelve students, six months of billing history with a believable revenue
-// curve, live "needs attention" rows, and expenses across every category.
+// curve, live "needs attention" rows, expenses, and an outreach pipeline.
 //
 //   npm run db:demo-reset
 //
-// DESTRUCTIVE: wipes every invoice, student and expense in the target database.
-// Users, permissions, line-item presets and expense categories are preserved.
+// DESTRUCTIVE: wipes every invoice, student, expense and outreach record in the
+// target database. Users, permissions, presets and option lists are preserved.
 //
 // SAFETY: refuses to run unless the target already looks like a demo instance
 // (see assertSafeTarget). Point it at a real client's database and it aborts
@@ -86,6 +86,33 @@ const EXPENSE_TEMPLATES = [
   { category: "Miscellaneous",   vendor: "Assorted",              amount: 95,   description: "Sundry expenses",               variable: false },
 ];
 
+const OUTREACH_SECTORS = [
+  "Childcare & Education",
+  "Professional Services",
+  "Retail & E-commerce",
+  "Food & Beverage",
+  "Health & Wellness",
+];
+
+const OUTREACH_METHODS = ["WhatsApp", "Email", "Instagram", "Facebook", "Referral", "Website"];
+
+const OUTREACH_PROSPECTS = [
+  { business: "Maple Kids Academy", contact: "Aina", sector: "Childcare & Education", source: "Referral", status: "CONVERTED", daysAgo: 92, remarks: "Started with invoice and student-record modules." },
+  { business: "Northstar Tuition", contact: "Mr. Lee", sector: "Childcare & Education", source: "Email", status: "CONVERTED", daysAgo: 78, remarks: "Requested a phased rollout proposal." },
+  { business: "Fabrikam Wellness", contact: "Nadia", sector: "Health & Wellness", source: "Instagram", status: "APPOINTMENT_DONE", daysAgo: 48, remarks: "Demo completed; follow up on reporting needs." },
+  { business: "Contoso Creative", contact: "Hariz", sector: "Professional Services", source: "WhatsApp", status: "APPOINTMENT_DONE", daysAgo: 36, remarks: "Interested in CRM and quotation workflow." },
+  { business: "Northwind Pantry", contact: "Mei Lin", sector: "Food & Beverage", source: "Facebook", status: "APPOINTMENT_DONE", daysAgo: 29, remarks: "Needs expense tracking for two outlets." },
+  { business: "Adventure Works Studio", contact: "Sarah", sector: "Professional Services", source: "Website", status: "APPOINTMENT_MADE", daysAgo: 18, remarks: "Online demo booked for next week." },
+  { business: "Blue Yonder Learning", contact: "Faiz", sector: "Childcare & Education", source: "Referral", status: "APPOINTMENT_MADE", daysAgo: 14, remarks: "Asked to include staff permissions in the demo." },
+  { business: "Tailspin Boutique", contact: "Amira", sector: "Retail & E-commerce", source: "Instagram", status: "TEXTED", daysAgo: 10, remarks: "Shared the technical demo portal link." },
+  { business: "Woodgrove Cafe", contact: "Daniel", sector: "Food & Beverage", source: "WhatsApp", status: "TEXTED", daysAgo: 8, remarks: "Follow up after the weekend." },
+  { business: "Wide World Imports", contact: "Kumar", sector: "Retail & E-commerce", source: "Email", status: "TEXTED", daysAgo: 5, remarks: "Sent feature catalogue and pricing." },
+  { business: "City Power Fitness", contact: "Izzah", sector: "Health & Wellness", source: "Facebook", status: "NEW", daysAgo: 3, remarks: "Inbound enquiry about member billing." },
+  { business: "Proseware Advisory", contact: "Jason", sector: "Professional Services", source: "Website", status: "NEW", daysAgo: 1, remarks: "New assessment-form submission." },
+  { business: "Lucerne Grocer", contact: "Shalini", sector: "Retail & E-commerce", source: "WhatsApp", status: "CALLED_NOT_INTERESTED", daysAgo: 22, remarks: "Using an existing POS contract until year-end." },
+  { business: "Alpine Early Years", contact: "Mariam", sector: "Childcare & Education", source: "Email", status: "REJECTED", daysAgo: 41, remarks: "Project timing does not fit the current intake." },
+] as const;
+
 // Deterministic PRNG — the same demo data every run, so a rehearsed walkthrough
 // still matches what is on screen on the day.
 function makeRng(seed: number) {
@@ -109,6 +136,7 @@ async function assertSafeTarget() {
     const counts = {
       invoices: await prisma.invoice.count(),
       students: await prisma.student.count(),
+      outreach: FEATURES.outreach ? await prisma.outreach.count() : 0,
     };
     console.error(
       `\n✕ Refusing to run.\n\n` +
@@ -136,7 +164,8 @@ async function main() {
   await prisma.invoice.deleteMany();
   await prisma.student.deleteMany();
   await prisma.expense.deleteMany();
-  console.log("Cleared invoices, students and expenses.");
+  if (FEATURES.outreach) await prisma.outreach.deleteMany();
+  console.log("Cleared invoices, students, expenses and outreach records.");
 
   // ── Org identity ──
   await prisma.orgSettings.update({ where: { id: 1 }, data: ORG });
@@ -284,6 +313,62 @@ async function main() {
       }
     }
     console.log(`Seeded ${expenseCount} expenses across ${EXPENSE_TEMPLATES.length} categories.`);
+  }
+
+  // ── Outreach pipeline ──
+  if (FEATURES.outreach) {
+    if ((await prisma.outreachSector.count()) === 0) {
+      await prisma.outreachSector.createMany({
+        data: OUTREACH_SECTORS.map((name, index) => ({ name, sortOrder: index + 1 })),
+      });
+    }
+    if ((await prisma.outreachContactMethod.count()) === 0) {
+      await prisma.outreachContactMethod.createMany({
+        data: OUTREACH_METHODS.map((name, index) => ({ name, sortOrder: index + 1 })),
+      });
+    }
+
+    const demoUser = await prisma.user.findFirst({
+      where: { active: true },
+      orderBy: { createdAt: "asc" },
+      select: { id: true },
+    });
+
+    for (let index = 0; index < OUTREACH_PROSPECTS.length; index++) {
+      const prospect = OUTREACH_PROSPECTS[index];
+      const date = new Date(now);
+      date.setDate(now.getDate() - prospect.daysAgo);
+      const tracksStatus = !["NEW", "TEXTED"].includes(prospect.status);
+
+      await prisma.outreach.create({
+        data: {
+          businessName: prospect.business,
+          contactName: prospect.contact,
+          phone: `011-1100 ${String(1000 + index)}`,
+          email: `contact${index + 1}@outreach-demo.example`,
+          website: `https://example.com/prospect-${index + 1}`,
+          sector: prospect.sector,
+          source: prospect.source,
+          status: prospect.status,
+          remarks: prospect.remarks,
+          date,
+          contactedById: demoUser?.id,
+          createdById: demoUser?.id,
+          updatedById: demoUser?.id,
+          auditLogs: tracksStatus
+            ? {
+                create: {
+                  oldStatus: "TEXTED",
+                  newStatus: prospect.status,
+                  changedById: demoUser?.id,
+                  createdAt: new Date(date.getTime() + 86400000),
+                },
+              }
+            : undefined,
+        },
+      });
+    }
+    console.log(`Seeded ${OUTREACH_PROSPECTS.length} outreach prospects.`);
   }
 
   console.log("\n✓ Demo reset complete.");

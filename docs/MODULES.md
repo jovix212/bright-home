@@ -12,7 +12,7 @@ for the payment portal and WhatsApp blast.
 `src/config/features.ts` holds one boolean per pickable module. Flipping a
 flag to `false`:
 
-- removes the module from `Sidebar` and `SettingsTabs`
+- removes the module from `Sidebar` and module-specific settings navigation
 - 404s all its routes (guard `layout.tsx` per segment) and API endpoints
 - hides its dashboard sections and skips their queries
 - skips its permission + catalog seed blocks (`prisma/seed.ts`)
@@ -57,11 +57,12 @@ Organisation. No code edit, no branch.
 
 **Demo data:** `npm run db:demo-reset` (`prisma/demo-seed.ts`) restores a
 presentable sales-demo state — fictional centre, 12 students, six months of
-billing with a rising revenue curve, live overdue and due-soon rows, and
-expenses across every category. Run it before each demo so the instance is
-never dirty from the last one. It is **destructive** (wipes invoices, students
-and expenses) and refuses to run unless the target's org name looks like a demo
-instance, so it cannot flatten a real client's database by accident.
+billing with a rising revenue curve, live overdue and due-soon rows, expenses
+across every category, and a populated outreach pipeline. Run it before each
+demo so the instance is never dirty from the last one. It is **destructive**
+(wipes invoices, students, expenses and outreach records) and refuses to run
+unless the target's org name looks like a demo instance, so it cannot flatten a
+real client's database by accident.
 
 ## Module inventory
 
@@ -108,6 +109,27 @@ instance, so it cannot flatten a real client's database by accident.
 - **Seeds:** sample students block
 - **Note:** the student detail page lists linked invoices — that section
   assumes `invoicing`; strip it for a records-only build.
+
+### Sales Outreach CRM — flag `outreach`
+
+- **Routes:** `src/app/(app)/outreach/`,
+  `src/app/(app)/settings/outreach-lists/`
+- **API:** `src/app/api/outreach/export/` (Excel),
+  `src/app/api/outreach/inbound/` (optional webhook)
+- **Actions:** `src/app/actions/outreach.ts`
+- **Lib:** `src/lib/outreach.ts`
+- **Components:** `src/app/(app)/OutreachStatsFilter.tsx` (dashboard filter)
+- **Models:** `Outreach`, `OutreachAuditLog`, `OutreachSector`,
+  `OutreachContactMethod`
+- **Permissions:** `outreach.view`, `outreach.create`, `outreach.edit`,
+  `outreach.delete`, plus the shared `data.export`
+- **Seeds:** sectors, contact methods, and fictional demo prospects
+- **Dashboard:** all-time/date-filtered outreach, appointment and conversion
+  metrics
+- **Env:** `OUTREACH_INBOUND_SECRET` only when the inbound webhook is used
+- **Source:** adapted from the `threer-lab` reference module; Bright Home uses
+  HMAC sessions, `OWNER`, Sidebar navigation, branded export filenames, and the
+  shared local-day date parser.
 
 ## Fork divergences to respect when copying modules
 

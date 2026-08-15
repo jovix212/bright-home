@@ -67,6 +67,7 @@ model RolePermission {
   role         String
   permissionId String
   permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
   @@unique([role, permissionId])
   @@index([role])
 }
@@ -89,6 +90,58 @@ model Expense {
 }
 
 model ExpenseCategory {
+  id        String   @id @default(cuid())
+  name      String
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+// Sales outreach CRM: prospect pipeline, configurable lists, and status history.
+model Outreach {
+  id            String             @id @default(cuid())
+  businessName  String
+  contactName   String?
+  phone         String?
+  email         String?
+  website       String?
+  sector        String
+  source        String
+  status        String             @default("TEXTED")
+  remarks       String?
+  date          DateTime
+  contactedById String?
+  createdById   String?
+  updatedById   String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  auditLogs     OutreachAuditLog[]
+
+  @@index([date])
+  @@index([status])
+}
+
+model OutreachAuditLog {
+  id          String   @id @default(cuid())
+  outreachId  String
+  outreach    Outreach @relation(fields: [outreachId], references: [id], onDelete: Cascade)
+  oldStatus   String
+  newStatus   String
+  changedById String?
+  createdAt   DateTime @default(now())
+
+  @@index([outreachId])
+}
+
+model OutreachSector {
+  id        String   @id @default(cuid())
+  name      String
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model OutreachContactMethod {
   id        String   @id @default(cuid())
   name      String
   active    Boolean  @default(true)

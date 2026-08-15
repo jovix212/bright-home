@@ -243,3 +243,18 @@ A typical month for the Bright Home owner:
 4. **End of year:** All historical invoices and receipts remain searchable per student. Print or PDF anything, any time.
 
 No spreadsheets. No re-typing. No "where did I save that receipt?"
+
+---
+
+## Outreach CRM
+
+**`/outreach`**
+
+The outreach pipeline keeps prospecting activity in the same portal:
+
+- Search and filter prospects by date or status.
+- Track each lead from New through Contacted, Appointment and Converted.
+- Update status directly from the list and retain a status history.
+- Manage reusable sectors and contact methods under Outreach Lists.
+- Export the filtered pipeline to Excel.
+- Optionally receive new website leads through the secured inbound webhook.

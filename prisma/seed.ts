@@ -29,8 +29,13 @@ const ALL_PERMISSIONS = [
   { key: "expense.create", label: "Record Expenses",       description: "Create new expense entries",        category: "expenses", sortOrder: 1, feature: "expenses" },
   { key: "expense.edit",   label: "Edit Expenses",         description: "Edit existing expense entries",     category: "expenses", sortOrder: 2, feature: "expenses" },
   { key: "expense.delete", label: "Delete Expenses",       description: "Delete expense entries",            category: "expenses", sortOrder: 3, feature: "expenses" },
+  // Outreach
+  { key: "outreach.view",   label: "View Outreach",         description: "View the outreach pipeline and prospect details", category: "outreach", sortOrder: 1, feature: "outreach" },
+  { key: "outreach.create", label: "Add Outreach",          description: "Create new prospect records",                  category: "outreach", sortOrder: 2, feature: "outreach" },
+  { key: "outreach.edit",   label: "Edit Outreach",         description: "Edit prospects, statuses and outreach lists", category: "outreach", sortOrder: 3, feature: "outreach" },
+  { key: "outreach.delete", label: "Delete Outreach",       description: "Permanently delete prospect records",         category: "outreach", sortOrder: 4, feature: "outreach" },
   // Reports
-  { key: "data.export",    label: "Export to Excel",       description: "Download student, invoice and expense spreadsheets", category: "reports", sortOrder: 1 },
+  { key: "data.export",    label: "Export to Excel",       description: "Download student, invoice, expense and outreach spreadsheets", category: "reports", sortOrder: 1 },
   // Settings
   { key: "preset.manage",  label: "Manage Presets & Categories", description: "Add/edit/delete line item presets and expense categories", category: "settings", sortOrder: 1, feature: "invoicing" },
   // Users — admin only (not editable for STAFF)
@@ -130,6 +135,36 @@ async function main() {
       ],
     });
     console.log("Seeded 8 expense categories");
+  }
+
+  // Outreach option lists (outreach module only)
+  const sectorCount = FEATURES.outreach ? await prisma.outreachSector.count() : -1;
+  if (sectorCount === 0) {
+    await prisma.outreachSector.createMany({
+      data: [
+        { name: "Childcare & Education", sortOrder: 1 },
+        { name: "Professional Services", sortOrder: 2 },
+        { name: "Retail & E-commerce", sortOrder: 3 },
+        { name: "Food & Beverage", sortOrder: 4 },
+        { name: "Health & Wellness", sortOrder: 5 },
+      ],
+    });
+    console.log("Seeded 5 outreach sectors");
+  }
+
+  const methodCount = FEATURES.outreach ? await prisma.outreachContactMethod.count() : -1;
+  if (methodCount === 0) {
+    await prisma.outreachContactMethod.createMany({
+      data: [
+        { name: "WhatsApp", sortOrder: 1 },
+        { name: "Email", sortOrder: 2 },
+        { name: "Instagram", sortOrder: 3 },
+        { name: "Facebook", sortOrder: 4 },
+        { name: "Referral", sortOrder: 5 },
+        { name: "Website", sortOrder: 6 },
+      ],
+    });
+    console.log("Seeded 6 outreach contact methods");
   }
 
   // Sample students (students module only).

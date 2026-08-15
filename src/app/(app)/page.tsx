@@ -1,12 +1,20 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { formatRM, formatDateShort } from "@/lib/format";
 import { getOrgSettings } from "@/lib/org";
+import { parseDateRange } from "@/lib/date-range";
 import { FEATURES } from "@/config/features";
+import { OutreachStatsFilter } from "./OutreachStatsFilter";
 
-export default async function TodayPage() {
+export default async function TodayPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ofrom?: string; oto?: string }>;
+}) {
   const user = await requireUser();
+  const { ofrom, oto } = await searchParams;
 
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -18,7 +26,9 @@ export default async function TodayPage() {
 
   // Each query runs only when its module is enabled; disabled modules get
   // inert empty results so the maths below stays unconditional.
-  const [studentCount, invoices6mo, recent, unpaidAgg, unpaidCount, attention, spendAgg, spendByCategory] =
+  const outreachDateFilter = parseDateRange(ofrom, oto);
+
+  const [studentCount, invoices6mo, recent, unpaidAgg, unpaidCount, attention, spendAgg, spendByCategory, outreachRecords] =
     await Promise.all([
       FEATURES.students
         ? prisma.student.count({ where: { active: true } })
@@ -69,6 +79,12 @@ export default async function TodayPage() {
             _sum: { amount: true },
           })
         : Promise.resolve([] as { category: string; _sum: { amount: number | null } }[]),
+      FEATURES.outreach
+        ? prisma.outreach.findMany({
+            where: outreachDateFilter ? { date: outreachDateFilter } : undefined,
+            select: { status: true },
+          })
+        : Promise.resolve([] as { status: string }[]),
     ]);
 
   const monthInvoices = invoices6mo.filter((i) => new Date(i.issueDate) >= monthStart);
@@ -101,6 +117,11 @@ export default async function TodayPage() {
   const topCostHref = topCost
     ? `/expenses?${monthRange}&q=${encodeURIComponent(topCost[0])}`
     : spentHref;
+
+  const outreachTotal = outreachRecords.length;
+  const outreachAppointments = outreachRecords.filter((record) => record.status === "APPOINTMENT_DONE").length;
+  const outreachConverted = outreachRecords.filter((record) => record.status === "CONVERTED").length;
+  const outreachFiltered = Boolean(ofrom || oto);
 
   // Last 6 months revenue trend (sparkline data)
   const sparkData: number[] = [];
@@ -220,6 +241,42 @@ export default async function TodayPage() {
             </div>
           </BentoCard>
         </div>
+        )}
+
+        {/* ROW 1c: outreach pipeline — independent date range */}
+        {FEATURES.outreach && (
+        <BentoCard className="min-h-[120px]">
+          <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+            <div className="flex items-center gap-2">
+              <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">
+                Outreach{outreachFiltered ? " (selected range)" : " (all time)"}
+              </div>
+              <Link href="/outreach" className="text-xs text-[var(--brand-dark)] hover:underline">
+                View all →
+              </Link>
+            </div>
+            <Suspense>
+              <OutreachStatsFilter from={ofrom ?? ""} to={oto ?? ""} />
+            </Suspense>
+          </div>
+          <div className="grid grid-cols-3 gap-3 sm:gap-4">
+            <div>
+              <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Outreach</div>
+              <div className="mt-2 text-xl sm:text-[28px] font-semibold tracking-tight leading-none">{outreachTotal}</div>
+              <div className="mt-1.5 text-xs text-[var(--muted)]">prospects contacted</div>
+            </div>
+            <div>
+              <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Appointment Done</div>
+              <div className="mt-2 text-xl sm:text-[28px] font-semibold tracking-tight leading-none">{outreachAppointments}</div>
+              <div className="mt-1.5 text-xs text-[var(--muted)]">appointments completed</div>
+            </div>
+            <div>
+              <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Converted</div>
+              <div className="mt-2 text-xl sm:text-[28px] font-semibold tracking-tight leading-none text-[var(--success)]">{outreachConverted}</div>
+              <div className="mt-1.5 text-xs text-[var(--muted)]">converted leads</div>
+            </div>
+          </div>
+        </BentoCard>
         )}
 
         {/* ROW 2: New Invoice CTA (1/4) · Recent Activity (3/4) */}

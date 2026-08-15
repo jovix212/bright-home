@@ -17,7 +17,7 @@ export function DeleteCategoryButton({
       <ConfirmSubmit
         message={`Delete "${name}"? This cannot be undone.`}
         confirmLabel="Delete"
-        className="text-xs text-red-500 hover:text-red-700 transition"
+        className="text-xs text-[var(--danger)] hover:opacity-75 transition"
       >
         Delete
       </ConfirmSubmit>

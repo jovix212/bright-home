@@ -16,6 +16,7 @@ const mainNav = ([
   { href: "/invoices", label: "Invoices", icon: "invoice", feature: "invoicing" },
   { href: "/students", label: "Students", icon: "users",   feature: "students"  },
   { href: "/expenses", label: "Expenses", icon: "expense", feature: "expenses"  },
+  { href: "/outreach", label: "Outreach", icon: "outreach", feature: "outreach" },
 ] as { href: string; label: string; icon: string; feature?: ModuleKey }[]).filter(
   (item) => !item.feature || FEATURES[item.feature],
 );
@@ -24,6 +25,7 @@ const settingsNav = ([
   { href: "/settings/org",                label: "Organisation",       icon: "org"                             },
   { href: "/settings/presets",            label: "Line Items",         icon: "listitems", feature: "invoicing" },
   { href: "/settings/expense-categories", label: "Expense Categories", icon: "tags",      feature: "expenses"  },
+  { href: "/settings/outreach-lists",     label: "Outreach Lists",     icon: "outreach",  feature: "outreach"  },
   { href: "/settings/preview",            label: "Document Preview",   icon: "templates", feature: "invoicing" },
 ] as { href: string; label: string; icon: string; feature?: ModuleKey }[]).filter(
   (item) => !item.feature || FEATURES[item.feature],
@@ -258,6 +260,8 @@ function NavIcon({ name, active }: { name: string; active: boolean }) {
     return <svg {...p}><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>;
   if (name === "expense")
     return <svg {...p}><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>;
+  if (name === "outreach")
+    return <svg {...p}><path d="M3 11l18-5v12L3 14z"/><path d="M11.6 8.6l1.1 10.2a2 2 0 01-2 2.2H9a2 2 0 01-2-1.8L6.4 13"/></svg>;
   // users fallback
   return <svg {...p}><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>;
 }
@@ -271,6 +275,8 @@ function SettingsIcon({ name, active }: { name: string; active: boolean }) {
     return <svg {...p}><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3" cy="6" r="1" fill={color} stroke="none"/><circle cx="3" cy="12" r="1" fill={color} stroke="none"/><circle cx="3" cy="18" r="1" fill={color} stroke="none"/></svg>;
   if (name === "tags")
     return <svg {...p}><path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>;
+  if (name === "outreach")
+    return <svg {...p}><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/><circle cx="18" cy="18" r="2"/></svg>;
   if (name === "usermgmt")
     return <svg {...p}><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>;
   // templates fallback

@@ -15,6 +15,7 @@ const PICKED = {
   invoicing: true, // Invoicing & Receipts + branded PDF templates
   expenses: true, // Expense Tracking
   students: true, // Student Records (billed party for invoicing)
+  outreach: true, // Sales Outreach CRM
 };
 
 export type ModuleKey = keyof typeof PICKED;
