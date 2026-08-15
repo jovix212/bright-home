@@ -55,7 +55,7 @@ export function OutreachForm({
       : contactMethods;
 
   return (
-    <form action={formAction} className="rounded-2xl border border-border bg-[var(--surface)] p-6 space-y-5">
+    <form action={formAction} className="rounded-2xl border border-border bg-[var(--surface)] p-5 space-y-4">
       {initial?.id && <input type="hidden" name="id" value={initial.id} />}
       <FormError message={state.status === "error" ? state.message : undefined} />
 
@@ -165,13 +165,13 @@ export function OutreachForm({
         <textarea
           name="remarks"
           defaultValue={initial?.remarks ?? ""}
-          rows={3}
+          rows={2}
           placeholder="Notes about this prospect…"
           className={inputClass}
         />
       </div>
 
-      <div className="flex items-center gap-2 pt-2">
+      <div className="flex items-center gap-2 pt-1">
         <SubmitButton>{submitLabel}</SubmitButton>
         <Link href="/outreach" className="px-4 py-2 text-sm text-[var(--muted)] hover:text-[var(--foreground)] transition">
           Cancel
