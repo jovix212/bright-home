@@ -44,6 +44,8 @@ export function OutreachForm({
   const errors = state.status === "error" ? state.fieldErrors ?? {} : {};
   const inputClass =
     "w-full px-3 py-2 rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] focus:ring-2 focus:ring-[var(--brand)] outline-none text-sm text-[var(--foreground)] transition";
+  const selectClass =
+    "w-full px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] focus:border-[var(--brand)] focus:ring-1 focus:ring-[var(--brand)] outline-none text-sm text-[var(--foreground)] transition";
 
   const sectorOptions =
     initial?.sector && !sectors.includes(initial.sector)
@@ -119,7 +121,7 @@ export function OutreachForm({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="block text-xs font-medium text-[var(--muted)] mb-1.5">Source</label>
-          <select name="source" required defaultValue={initial?.source ?? ""} className={inputClass}>
+          <select name="source" required defaultValue={initial?.source ?? ""} className={selectClass}>
             <option value="">Select a source…</option>
             {sourceOptions.map((method) => (
               <option key={method} value={method}>{method}</option>
@@ -129,7 +131,7 @@ export function OutreachForm({
         </div>
         <div>
           <label className="block text-xs font-medium text-[var(--muted)] mb-1.5">Sector</label>
-          <select name="sector" required defaultValue={initial?.sector ?? ""} className={inputClass}>
+          <select name="sector" required defaultValue={initial?.sector ?? ""} className={selectClass}>
             <option value="">Select a sector…</option>
             {sectorOptions.map((sector) => (
               <option key={sector} value={sector}>{sector}</option>
@@ -141,7 +143,7 @@ export function OutreachForm({
 
       <div>
         <label className="block text-xs font-medium text-[var(--muted)] mb-1.5">Status</label>
-        <select name="status" required defaultValue={initial?.status ?? "TEXTED"} className={inputClass}>
+        <select name="status" required defaultValue={initial?.status ?? "TEXTED"} className={selectClass}>
           {OUTREACH_STATUSES.map((status) => (
             <option key={status} value={status}>{outreachStatusLabel(status)}</option>
           ))}
