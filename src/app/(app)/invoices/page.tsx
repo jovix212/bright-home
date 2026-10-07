@@ -7,6 +7,7 @@ import { Pagination } from "@/components/Pagination";
 import { ExportButton } from "@/components/ExportButton";
 import { requireUser, hasPermission } from "@/lib/auth";
 import { formatRM, formatDateShort, statusLabel } from "@/lib/format";
+import { pageNumber } from "@/lib/date-range";
 
 const PER_PAGE = 25;
 
@@ -19,14 +20,18 @@ export default async function InvoicesPage({
   const canExport = await hasPermission(user, "data.export");
   const canCreate = await hasPermission(user, "invoice.create");
   const params = await searchParams;
-  const statusFilter = params.status ?? "all";
+  const statusFilter = ["all", "draft", "sent", "paid"].includes(params.status ?? "")
+    ? params.status!
+    : "all";
   const searchQuery = (params.q ?? "").trim();
-  const page = Math.max(1, parseInt(params.page ?? "1", 10) || 1);
+  const page = pageNumber(params.page);
 
   const searchOr: Prisma.InvoiceWhereInput[] | undefined = searchQuery
     ? [
         { student: { is: { name: { contains: searchQuery, mode: "insensitive" } } } },
-        ...(/^\d+$/.test(searchQuery) ? [{ number: parseInt(searchQuery, 10) }] : []),
+        ...(/^\d+$/.test(searchQuery) && Number(searchQuery) <= 2_147_483_647
+          ? [{ number: Number(searchQuery) }]
+          : []),
       ]
     : undefined;
 

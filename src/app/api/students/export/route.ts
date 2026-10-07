@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser, hasPermission } from "@/lib/auth";
 import { getOrgSettings, appIdentity } from "@/lib/org";
 import { featureDisabledResponse } from "@/config/feature-guards";
+import { spreadsheetText } from "@/lib/spreadsheet";
 
 export async function GET(req: NextRequest) {
   const off = featureDisabledResponse("students");
@@ -48,10 +49,10 @@ export async function GET(req: NextRequest) {
       { billed: 0, paid: 0 },
     );
     return {
-      Student: s.name,
-      Parent: s.parentName,
-      Phone: s.parentPhone,
-      Email: s.parentEmail ?? "",
+      Student: spreadsheetText(s.name),
+      Parent: spreadsheetText(s.parentName),
+      Phone: spreadsheetText(s.parentPhone),
+      Email: spreadsheetText(s.parentEmail),
       Status: s.active ? "Active" : "Inactive",
       Invoices: s.invoices.length,
       "Total Billed": totals.billed,
@@ -62,7 +63,7 @@ export async function GET(req: NextRequest) {
         month: "short",
         year: "numeric",
       }),
-      Notes: s.notes ?? "",
+      Notes: spreadsheetText(s.notes),
     };
   });
 

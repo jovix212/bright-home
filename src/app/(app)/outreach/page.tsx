@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { CreatorChip } from "@/components/CreatorChip";
 import { SearchInput } from "@/components/SearchInput";
 import { Pagination } from "@/components/Pagination";
+import { pageNumber } from "@/lib/date-range";
 import { loadCreators } from "@/lib/users";
 import { formatDateShort } from "@/lib/format";
 import { OUTREACH_STATUSES, type OutreachStatus } from "@/lib/outreach";
@@ -41,7 +42,7 @@ export default async function OutreachPage({
     ? (status as OutreachStatus)
     : "";
   const nameSort = sort === "az" ? "asc" : sort === "za" ? "desc" : null;
-  const currentPage = Math.max(1, Number.parseInt(page ?? "1", 10) || 1);
+  const currentPage = pageNumber(page);
 
   const where: Prisma.OutreachWhereInput = {};
   const dateFilter = parseDateRange(from, to);

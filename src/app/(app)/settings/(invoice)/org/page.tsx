@@ -1,49 +1,7 @@
 import Image from "next/image";
-import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
-import { setFlash } from "@/lib/flash";
+import { updateOrgSettings } from "@/app/actions/settings";
 import { getOrgSettings, appIdentity } from "@/lib/org";
-
-async function saveOrgSettings(formData: FormData) {
-  "use server";
-  // Bank details printed on invoices/receipts live here — owner only.
-  await requireAdmin();
-
-  const logoFile = formData.get("logo") as File | null;
-  let logoUrl: string | undefined;
-
-  if (logoFile && logoFile.size > 0) {
-    const buffer = Buffer.from(await logoFile.arrayBuffer());
-    const mime = logoFile.type || "image/png";
-    logoUrl = `data:${mime};base64,${buffer.toString("base64")}`;
-  }
-
-  await prisma.orgSettings.update({
-    where: { id: 1 },
-    data: {
-      name:              String(formData.get("name")              ?? "").trim() || undefined,
-      tagline:           String(formData.get("tagline")           ?? "").trim() || undefined,
-      phone:             String(formData.get("phone")             ?? "").trim() || undefined,
-      email:             String(formData.get("email")             ?? "").trim() || undefined,
-      address:           String(formData.get("address")           ?? "").trim() || undefined,
-      bankName:          String(formData.get("bankName")          ?? "").trim() || undefined,
-      bankAccountName:   String(formData.get("bankAccountName")   ?? "").trim() || undefined,
-      bankAccountNumber: String(formData.get("bankAccountNumber") ?? "").trim() || undefined,
-      // Blank is meaningful here: it re-enables the fallback to `name`.
-      appName:           String(formData.get("appName")           ?? "").trim(),
-      appInitials:       String(formData.get("appInitials")       ?? "").trim().slice(0, 2),
-      primaryColor:      String(formData.get("primaryColor")      ?? "#2EBFA5"),
-      attentionDays:     Number(formData.get("attentionDays"))    || 7,
-      ...(logoUrl ? { logoUrl } : {}),
-    },
-  });
-
-  await setFlash("Organisation settings saved");
-  // "layout" scope — the sidebar reads these values from the app layout, so a
-  // page-scoped revalidate would leave the old name showing until a full reload.
-  revalidatePath("/", "layout");
-}
 
 export default async function OrgSettingsPage() {
   await requireAdmin();
@@ -52,7 +10,7 @@ export default async function OrgSettingsPage() {
   const hasLogo = org.logoUrl && org.logoUrl.length > 0;
 
   return (
-    <form action={saveOrgSettings} className="space-y-5 max-w-2xl">
+    <form action={updateOrgSettings} className="space-y-5 max-w-2xl">
 
       {/* ── Logo upload ── */}
       <Section title="Business Logo">
@@ -159,7 +117,7 @@ export default async function OrgSettingsPage() {
             />
           </div>
           <p className="text-xs text-[var(--muted)] mt-5">
-            "Needs Attention" on the dashboard shows sent invoices due within this many days.
+            &quot;Needs Attention&quot; on the dashboard shows sent invoices due within this many days.
           </p>
         </div>
       </Section>

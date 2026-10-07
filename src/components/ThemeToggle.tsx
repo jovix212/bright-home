@@ -1,9 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { THEME_STORAGE_KEY } from "./ThemeScript";
 
 type Theme = "light" | "dark";
+
+function subscribe(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
 
 /**
  * Day / night switch.
@@ -14,12 +20,11 @@ type Theme = "light" | "dark";
  * a toggle whose icon disagrees with the page it is sitting on.
  */
 export function ThemeToggle({ expanded }: { expanded: boolean }) {
-  const [theme, setTheme] = useState<Theme | null>(null);
-
-  useEffect(() => {
-    const current = document.documentElement.getAttribute("data-theme");
-    setTheme(current === "dark" ? "dark" : "light");
-  }, []);
+  const theme = useSyncExternalStore<Theme | null>(
+    subscribe,
+    () => document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light",
+    () => null,
+  );
 
   function toggle() {
     const next: Theme = theme === "dark" ? "light" : "dark";
@@ -30,7 +35,6 @@ export function ThemeToggle({ expanded }: { expanded: boolean }) {
       // Private browsing with storage blocked — the theme still applies for
       // this page load, it just won't be remembered.
     }
-    setTheme(next);
   }
 
   // Render nothing until mounted: the server has no way to know the visitor's

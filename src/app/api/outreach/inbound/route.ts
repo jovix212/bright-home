@@ -39,7 +39,11 @@ export async function POST(request: NextRequest) {
 
   let body: LeadPayload;
   try {
-    body = (await request.json()) as LeadPayload;
+    const payload: unknown = await request.json();
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      return NextResponse.json({ ok: false, error: "Expected a JSON object." }, { status: 400 });
+    }
+    body = payload as LeadPayload;
   } catch {
     return NextResponse.json({ ok: false, error: "Invalid JSON body." }, { status: 400 });
   }

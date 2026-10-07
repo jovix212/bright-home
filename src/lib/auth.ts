@@ -10,24 +10,30 @@ function secret(): string {
   return s;
 }
 
-function sign(value: string): string {
-  return crypto.createHmac("sha256", secret()).update(value).digest("hex");
+function sign(value: string, passwordHash: string): string {
+  return crypto.createHmac("sha256", secret()).update(`${value}.${passwordHash}`).digest("hex");
 }
 
-function makeToken(userId: string): string {
+function makeToken(userId: string, passwordHash: string): string {
   const expires = Date.now() + 1000 * 60 * 60 * 24 * 14; // 14 days
   const payload = `${userId}.${expires}`;
-  return `${payload}.${sign(payload)}`;
+  return `${payload}.${sign(payload, passwordHash)}`;
 }
 
-function verifyToken(token: string): { userId: string } | null {
+function parseToken(token: string): { userId: string; expires: string; signature: string } | null {
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   const [userId, expiresStr, sig] = parts;
-  const payload = `${userId}.${expiresStr}`;
-  if (sign(payload) !== sig) return null;
-  if (Number(expiresStr) < Date.now()) return null;
-  return { userId };
+  const expires = Number(expiresStr);
+  if (!userId || !sig || !Number.isSafeInteger(expires) || expires < Date.now()) return null;
+  return { userId, expires: expiresStr, signature: sig };
+}
+
+function equalHex(first: string, second: string): boolean {
+  if (!/^(?:[0-9a-f]{2})+$/i.test(first) || !/^(?:[0-9a-f]{2})+$/i.test(second)) return false;
+  const a = Buffer.from(first, "hex");
+  const b = Buffer.from(second, "hex");
+  return a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -40,11 +46,13 @@ export function verifyPassword(password: string, stored: string): boolean {
   const [salt, expected] = stored.split(":");
   if (!salt || !expected) return false;
   const hash = crypto.scryptSync(password, salt, 64).toString("hex");
-  return crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(expected));
+  return equalHex(hash, expected);
 }
 
 export async function createSession(userId: string) {
-  const token = makeToken(userId);
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { password: true } });
+  if (!user) throw new Error("User not found");
+  const token = makeToken(userId, user.password);
   const jar = await cookies();
   jar.set(SESSION_COOKIE, token, {
     httpOnly: true,
@@ -64,10 +72,12 @@ export async function getCurrentUser() {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  const payload = verifyToken(token);
+  const payload = parseToken(token);
   if (!payload) return null;
   const user = await prisma.user.findUnique({ where: { id: payload.userId } });
   if (!user || !user.active) return null;
+  const expected = sign(`${payload.userId}.${payload.expires}`, user.password);
+  if (!equalHex(payload.signature, expected)) return null;
   return user;
 }
 

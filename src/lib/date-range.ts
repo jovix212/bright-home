@@ -26,11 +26,24 @@ export function parseDateRange(
   return { ...(gte ? { gte } : {}), ...(lte ? { lte } : {}) };
 }
 
+export function isValidDateInput(value: string): boolean {
+  return parts(value) !== null;
+}
+
+export function pageNumber(value?: string): number {
+  const page = Number(value);
+  return Number.isInteger(page) && page >= 1 && page <= 1_000_000 ? page : 1;
+}
+
 function parts(value?: string | null): [number, number, number] | null {
   if (!value) return null;
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
   if (!m) return null;
-  return [Number(m[1]), Number(m[2]) - 1, Number(m[3])];
+  const result: [number, number, number] = [Number(m[1]), Number(m[2]) - 1, Number(m[3])];
+  const date = new Date(result[0], result[1], result[2]);
+  return date.getFullYear() === result[0] && date.getMonth() === result[1] && date.getDate() === result[2]
+    ? result
+    : null;
 }
 
 function startOfLocalDay(value?: string | null): Date | undefined {

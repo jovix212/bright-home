@@ -6,7 +6,8 @@ import { getCurrentUser, hasPermission } from "@/lib/auth";
 import { getOrgSettings, appIdentity } from "@/lib/org";
 import { featureDisabledResponse } from "@/config/feature-guards";
 import { statusLabel } from "@/lib/format";
-import { parseDateRange } from "@/lib/date-range";
+import { isValidDateInput, parseDateRange } from "@/lib/date-range";
+import { spreadsheetText } from "@/lib/spreadsheet";
 
 export async function GET(req: NextRequest) {
   const off = featureDisabledResponse("invoicing");
@@ -18,10 +19,14 @@ export async function GET(req: NextRequest) {
   }
 
   const { searchParams } = new URL(req.url);
-  const status = (searchParams.get("status") ?? "all").toLowerCase();
+  const rawStatus = (searchParams.get("status") ?? "all").toLowerCase();
+  const status = ["all", "draft", "sent", "paid"].includes(rawStatus) ? rawStatus : "all";
   const q = (searchParams.get("q") ?? "").trim();
   const from = searchParams.get("from");
   const to = searchParams.get("to");
+  if ((from && !isValidDateInput(from)) || (to && !isValidDateInput(to)) || (from && to && from > to)) {
+    return new NextResponse("Invalid date range", { status: 400 });
+  }
 
   // Mirrors the invoices page filter so the spreadsheet matches the screen.
   const where: Prisma.InvoiceWhereInput = {
@@ -31,7 +36,7 @@ export async function GET(req: NextRequest) {
     // Same two-way match as the invoices page: student name, or invoice number.
     where.OR = [
       { student: { is: { name: { contains: q, mode: "insensitive" } } } },
-      ...(/^\d+$/.test(q) ? [{ number: parseInt(q, 10) }] : []),
+      ...(/^\d+$/.test(q) && Number(q) <= 2_147_483_647 ? [{ number: Number(q) }] : []),
     ];
   }
   const dateFilter = parseDateRange(from, to);
@@ -51,19 +56,19 @@ export async function GET(req: NextRequest) {
       // A paid invoice IS the receipt — same record, so the sheet labels which
       // document a row currently represents rather than splitting the two.
       Document: paid ? "Receipt" : "Invoice",
-      Student: inv.student.name,
-      Parent: inv.student.parentName,
-      Phone: inv.student.parentPhone,
+      Student: spreadsheetText(inv.student.name),
+      Parent: spreadsheetText(inv.student.parentName),
+      Phone: spreadsheetText(inv.student.parentPhone),
       "Issue Date": fmt(inv.issueDate),
       "Due Date": inv.dueDate ? fmt(inv.dueDate) : "",
       Status: statusLabel(inv.status),
-      Items: inv.items.map((i) => i.description).join(", "),
+      Items: spreadsheetText(inv.items.map((i) => i.description).join(", ")),
       Amount: total,
       Paid: paid ? total : 0,
       Outstanding: paid ? 0 : total,
       "Paid On": inv.paidAt ? fmt(inv.paidAt) : "",
-      "Payment Method": inv.paymentMethod ?? "",
-      Notes: inv.notes ?? "",
+      "Payment Method": spreadsheetText(inv.paymentMethod),
+      Notes: spreadsheetText(inv.notes),
     };
   });
 

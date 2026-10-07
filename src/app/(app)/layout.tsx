@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/auth";
+import { hasPermission, requireUser } from "@/lib/auth";
 import { logout } from "@/app/actions/auth";
 import { Sidebar } from "@/components/Sidebar";
 import { Toast } from "@/components/Toast";
@@ -11,6 +11,7 @@ import { getOrgSettings, appIdentity } from "@/lib/org";
 // set statically and client-neutrally in the root layout instead.
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
+  const canViewOutreach = await hasPermission(user, "outreach.view");
   const flash = await readFlash();
   const { appName, appInitials } = appIdentity(await getOrgSettings());
   return (
@@ -21,6 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         appName={appName}
         appInitials={appInitials}
         logoutAction={logout}
+        canViewOutreach={canViewOutreach}
       />
       <main className="flex-1 min-w-0 overflow-y-auto">
         {children}

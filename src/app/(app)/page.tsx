@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
+import { getPermissionsForRole, requireUser } from "@/lib/auth";
 import { formatRM, formatDateShort } from "@/lib/format";
 import { getOrgSettings } from "@/lib/org";
 import { parseDateRange } from "@/lib/date-range";
@@ -15,6 +15,14 @@ export default async function TodayPage({
 }) {
   const user = await requireUser();
   const { ofrom, oto } = await searchParams;
+  const permissions = new Set(await getPermissionsForRole(user.role));
+  const allowed = (key: string) => user.role === "OWNER" || permissions.has(key);
+  const visible = {
+    invoicing: FEATURES.invoicing,
+    students: FEATURES.students,
+    expenses: FEATURES.expenses,
+    outreach: FEATURES.outreach && allowed("outreach.view"),
+  };
 
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -30,33 +38,33 @@ export default async function TodayPage({
 
   const [studentCount, invoices6mo, recent, unpaidAgg, unpaidCount, attention, spendAgg, spendByCategory, outreachRecords] =
     await Promise.all([
-      FEATURES.students
+      visible.students
         ? prisma.student.count({ where: { active: true } })
         : Promise.resolve(0),
-      FEATURES.invoicing
+      visible.invoicing
         ? prisma.invoice.findMany({
-            where: { issueDate: { gte: sixMonthsAgo } },
+            where: { issueDate: { gte: sixMonthsAgo }, status: { in: ["SENT", "PAID"] } },
             select: { issueDate: true, status: true, items: { select: { amount: true } } },
           })
         : Promise.resolve([]),
-      FEATURES.invoicing
+      visible.invoicing
         ? prisma.invoice.findMany({
             take: 6,
             orderBy: { createdAt: "desc" },
             include: { student: true, items: true },
           })
         : Promise.resolve([]),
-      FEATURES.invoicing
+      visible.invoicing
         ? prisma.invoiceItem.aggregate({
             _sum: { amount: true },
-            where: { invoice: { status: { not: "PAID" } } },
+            where: { invoice: { status: "SENT" } },
           })
         : Promise.resolve({ _sum: { amount: null } }),
-      FEATURES.invoicing
-        ? prisma.invoice.count({ where: { status: { not: "PAID" } } })
+      visible.invoicing
+        ? prisma.invoice.count({ where: { status: "SENT" } })
         : Promise.resolve(0),
       // Needs attention — SENT invoices due within the configured window (or already overdue)
-      FEATURES.invoicing
+      visible.invoicing
         ? prisma.invoice.findMany({
             where: { status: "SENT", dueDate: { lte: windowEnd, not: null } },
             orderBy: { dueDate: "asc" },
@@ -65,21 +73,21 @@ export default async function TodayPage({
           })
         : Promise.resolve([]),
       // Money out, same month window as the revenue card beside it.
-      FEATURES.expenses
+      visible.expenses
         ? prisma.expense.aggregate({
             _sum: { amount: true },
             _count: true,
             where: { date: { gte: monthStart } },
           })
         : Promise.resolve({ _sum: { amount: null }, _count: 0 }),
-      FEATURES.expenses
+      visible.expenses
         ? prisma.expense.groupBy({
             by: ["category"],
             where: { date: { gte: monthStart } },
             _sum: { amount: true },
           })
         : Promise.resolve([] as { category: string; _sum: { amount: number | null } }[]),
-      FEATURES.outreach
+      visible.outreach
         ? prisma.outreach.findMany({
             where: outreachDateFilter ? { date: outreachDateFilter } : undefined,
             select: { status: true },
@@ -159,10 +167,10 @@ export default async function TodayPage({
       <div className="space-y-4">
 
         {/* ROW 1: Revenue (2/4) · Unpaid (1/4) · Students (1/4) */}
-        {(FEATURES.invoicing || FEATURES.students) && (
+        {(visible.invoicing || visible.students) && (
         <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr_1fr] gap-4">
           {/* Revenue */}
-          {FEATURES.invoicing && (
+          {visible.invoicing && (
           <BentoCard href="/invoices">
             <div className="flex items-start justify-between">
               <div>
@@ -182,7 +190,7 @@ export default async function TodayPage({
           )}
 
           {/* Unpaid */}
-          {FEATURES.invoicing && (
+          {visible.invoicing && (
           <BentoCard href="/invoices?status=sent">
             <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Unpaid</div>
             <div className="mt-2 text-[28px] font-semibold tracking-tight leading-none text-[var(--warning)]">
@@ -193,7 +201,7 @@ export default async function TodayPage({
           )}
 
           {/* Students */}
-          {FEATURES.students && (
+          {visible.students && (
           <BentoCard href="/students">
             <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Students</div>
             <div className="mt-2 text-[28px] font-semibold tracking-tight leading-none">{studentCount}</div>
@@ -204,7 +212,7 @@ export default async function TodayPage({
         )}
 
         {/* ROW 1b: money out — same grid template as row 1 so columns align */}
-        {FEATURES.expenses && (
+        {visible.expenses && (
         <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr_1fr] gap-4">
           <BentoCard href={spentHref}>
             <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">
@@ -218,7 +226,7 @@ export default async function TodayPage({
             </div>
           </BentoCard>
 
-          {FEATURES.invoicing && (
+          {visible.invoicing && (
           <BentoCard>
             <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Net this month</div>
             <div
@@ -244,7 +252,7 @@ export default async function TodayPage({
         )}
 
         {/* ROW 1c: outreach pipeline — independent date range */}
-        {FEATURES.outreach && (
+        {visible.outreach && (
         <BentoCard className="min-h-[120px]">
           <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
             <div className="flex items-center gap-2">
@@ -280,9 +288,10 @@ export default async function TodayPage({
         )}
 
         {/* ROW 2: New Invoice CTA (1/4) · Recent Activity (3/4) */}
-        {FEATURES.invoicing && (
-        <div className="grid grid-cols-1 md:grid-cols-[1fr_3fr] gap-4">
+        {visible.invoicing && (
+        <div className={`grid grid-cols-1 ${allowed("invoice.create") ? "md:grid-cols-[1fr_3fr]" : ""} gap-4`}>
           {/* + New Invoice CTA */}
+          {allowed("invoice.create") && (
           <Link
             href="/invoices/new"
             className="rounded-2xl bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white p-5 transition flex flex-col justify-between min-h-[160px]"
@@ -293,6 +302,8 @@ export default async function TodayPage({
               <div className="text-xs opacity-80 mt-1">Create for one or many students</div>
             </div>
           </Link>
+
+          )}
 
           {/* Recent activity */}
           <BentoCard className="min-h-[160px]">
@@ -306,11 +317,11 @@ export default async function TodayPage({
           </div>
           {recent.length === 0 ? (
             <div className="text-sm text-[var(--muted)] py-4">
-              No invoices yet.{" "}
+              No invoices yet.{allowed("invoice.create") && <>{" "}
               <Link href="/invoices/new" className="text-[var(--brand-dark)] underline">
                 Create your first
               </Link>
-              .
+              .</>}
             </div>
           ) : (
             <ul className="divide-y divide-border -mx-1">
@@ -351,7 +362,7 @@ export default async function TodayPage({
         )}{/* end row 2 grid */}
 
         {/* ROW 3: Needs Attention — full width */}
-        {FEATURES.invoicing && (
+        {visible.invoicing && (
         <BentoCard>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">

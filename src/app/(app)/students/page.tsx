@@ -7,6 +7,7 @@ import { SearchInput } from "@/components/SearchInput";
 import { Pagination } from "@/components/Pagination";
 import { ExportButton } from "@/components/ExportButton";
 import { requireUser, hasPermission } from "@/lib/auth";
+import { pageNumber } from "@/lib/date-range";
 
 const PER_PAGE = 25;
 
@@ -20,7 +21,7 @@ export default async function StudentsPage({
   const canCreate = await hasPermission(user, "student.create");
   const { q, page } = await searchParams;
   const searchQuery = (q ?? "").trim();
-  const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
+  const currentPage = pageNumber(page);
 
   const where: Prisma.StudentWhereInput = searchQuery
     ? { name: { contains: searchQuery, mode: "insensitive" } }

@@ -125,15 +125,16 @@ export async function updateRolePermissions(formData: FormData) {
     where: { adminOnly: false },
   });
 
-  // Rebuild STAFF permissions from scratch
-  await prisma.rolePermission.deleteMany({ where: { role: "STAFF" } });
-
   const granted = allPerms.filter((p) => permissionKeys.includes(p.key));
-  if (granted.length > 0) {
-    await prisma.rolePermission.createMany({
-      data: granted.map((p) => ({ role: "STAFF", permissionId: p.id })),
-    });
-  }
+  // A failed insert must not leave staff without their existing permissions.
+  await prisma.$transaction(async (tx) => {
+    await tx.rolePermission.deleteMany({ where: { role: "STAFF" } });
+    if (granted.length > 0) {
+      await tx.rolePermission.createMany({
+        data: granted.map((p) => ({ role: "STAFF", permissionId: p.id })),
+      });
+    }
+  });
 
   revalidatePath("/admin/users");
 }

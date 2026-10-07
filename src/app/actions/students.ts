@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
+import { requireFeature } from "@/config/feature-guards";
 import { setFlash } from "@/lib/flash";
 import { ActionState, actionError, toFieldErrors } from "@/lib/forms";
 
@@ -20,6 +21,7 @@ export async function createStudent(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  requireFeature("students");
   await requirePermission("student.create");
   const parsed = studentSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return toFieldErrors(parsed.error);
@@ -43,6 +45,7 @@ export async function updateStudent(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  requireFeature("students");
   await requirePermission("student.edit");
   const id = String(formData.get("id") ?? "");
   if (!id) return actionError("Missing student id.");
@@ -68,6 +71,7 @@ export async function updateStudent(
 }
 
 export async function deleteStudent(formData: FormData) {
+  requireFeature("students");
   await requirePermission("student.delete");
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Student id required.");

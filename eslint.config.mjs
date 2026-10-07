@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Generated Prisma client — not linted.
     "src/generated/**",
+    // Document-generation utilities are Node scripts, not application code.
+    "docs/build-*.js",
   ]),
 ]);
 

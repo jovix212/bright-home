@@ -3,10 +3,11 @@ import * as XLSX from "xlsx";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { getCurrentUser, hasPermission } from "@/lib/auth";
-import { parseDateRange } from "@/lib/date-range";
+import { isValidDateInput, parseDateRange } from "@/lib/date-range";
 import { getOrgSettings, appIdentity } from "@/lib/org";
 import { outreachStatusLabel, OUTREACH_STATUSES, type OutreachStatus } from "@/lib/outreach";
 import { featureDisabledResponse } from "@/config/feature-guards";
+import { spreadsheetText } from "@/lib/spreadsheet";
 
 export async function GET(request: NextRequest) {
   const disabled = featureDisabledResponse("outreach");
@@ -25,6 +26,9 @@ export async function GET(request: NextRequest) {
   const to = searchParams.get("to");
   const query = (searchParams.get("q") ?? "").trim();
   const statusParam = searchParams.get("status") ?? "";
+  if ((from && !isValidDateInput(from)) || (to && !isValidDateInput(to)) || (from && to && from > to)) {
+    return new NextResponse("Invalid date range", { status: 400 });
+  }
   const status = OUTREACH_STATUSES.includes(statusParam as OutreachStatus) ? statusParam : "";
 
   const where: Prisma.OutreachWhereInput = {};
@@ -52,16 +56,16 @@ export async function GET(request: NextRequest) {
     const updaterId = record.updatedById ?? record.contactedById;
     return {
       Date: record.date.toLocaleDateString("en-MY", { day: "2-digit", month: "short", year: "numeric" }),
-      "Business Name": record.businessName,
-      "Contact Person": record.contactName ?? "",
-      Sector: record.sector,
-      Source: record.source,
+      "Business Name": spreadsheetText(record.businessName),
+      "Contact Person": spreadsheetText(record.contactName),
+      Sector: spreadsheetText(record.sector),
+      Source: spreadsheetText(record.source),
       Status: outreachStatusLabel(record.status),
-      Phone: record.phone ?? "",
-      Email: record.email ?? "",
-      Website: record.website ?? "",
-      Remarks: record.remarks ?? "",
-      "Last Updated By": updaterId ? userMap[updaterId] ?? "" : "",
+      Phone: spreadsheetText(record.phone),
+      Email: spreadsheetText(record.email),
+      Website: spreadsheetText(record.website),
+      Remarks: spreadsheetText(record.remarks),
+      "Last Updated By": spreadsheetText(updaterId ? userMap[updaterId] : ""),
     };
   });
 

@@ -5,7 +5,8 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser, hasPermission } from "@/lib/auth";
 import { getOrgSettings, appIdentity } from "@/lib/org";
 import { featureDisabledResponse } from "@/config/feature-guards";
-import { parseDateRange } from "@/lib/date-range";
+import { isValidDateInput, parseDateRange } from "@/lib/date-range";
+import { spreadsheetText } from "@/lib/spreadsheet";
 
 export async function GET(req: NextRequest) {
   const off = featureDisabledResponse("expenses");
@@ -22,6 +23,9 @@ export async function GET(req: NextRequest) {
   const from = searchParams.get("from");
   const to = searchParams.get("to");
   const q = (searchParams.get("q") ?? "").trim();
+  if ((from && !isValidDateInput(from)) || (to && !isValidDateInput(to)) || (from && to && from > to)) {
+    return new NextResponse("Invalid date range", { status: 400 });
+  }
 
   // Must mirror the filter on the expenses page exactly — an export that
   // silently returns more rows than the screen shows is worse than no export.
@@ -50,14 +54,14 @@ export async function GET(req: NextRequest) {
   // Build rows
   const rows = expenses.map((e) => ({
     Date: new Date(e.date).toLocaleDateString("en-MY", { day: "2-digit", month: "short", year: "numeric" }),
-    Vendor: e.vendor,
-    Category: e.category,
-    Description: e.description ?? "",
+    Vendor: spreadsheetText(e.vendor),
+    Category: spreadsheetText(e.category),
+    Description: spreadsheetText(e.description),
     Amount: e.amount,
-    "Payment Method": e.paymentMethod ?? "",
+    "Payment Method": spreadsheetText(e.paymentMethod),
     Type: e.isOneTime ? "One-time" : "Recurring",
-    Notes: e.notes ?? "",
-    "Recorded By": e.createdById ? (userMap[e.createdById] ?? "") : "",
+    Notes: spreadsheetText(e.notes),
+    "Recorded By": spreadsheetText(e.createdById ? userMap[e.createdById] : ""),
   }));
 
   // Summary row

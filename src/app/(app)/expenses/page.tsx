@@ -9,7 +9,7 @@ import { SearchInput } from "@/components/SearchInput";
 import { Pagination } from "@/components/Pagination";
 import { loadCreators } from "@/lib/users";
 import { formatRM } from "@/lib/format";
-import { parseDateRange } from "@/lib/date-range";
+import { pageNumber, parseDateRange } from "@/lib/date-range";
 import { DateRangeFilter } from "./DateRangeFilter";
 
 const PER_PAGE = 25;
@@ -40,7 +40,7 @@ export default async function ExpensesPage({
   const canExport = await hasPermission(user, "data.export");
   const { from, to, q, page } = await searchParams;
   const searchQuery = (q ?? "").trim();
-  const currentPage = Math.max(1, parseInt(page ?? "1", 10) || 1);
+  const currentPage = pageNumber(page);
 
   const where: Prisma.ExpenseWhereInput = {};
   const dateFilter = parseDateRange(from, to);

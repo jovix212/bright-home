@@ -13,18 +13,19 @@ export function Toast({ flash }: { flash: Flash | null }) {
   const [visible, setVisible] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
 
+  const flashId = flash?.id;
   useEffect(() => {
-    if (!flash) {
-      setActiveId(null);
-      return;
-    }
+    if (!flashId) return;
     // Skip if we already showed this exact flash id (e.g. user navigated back)
-    const lastSeen = sessionStorage.getItem("flashLastId");
-    if (lastSeen === flash.id) return;
-    sessionStorage.setItem("flashLastId", flash.id);
+    let lastSeen: string | null = null;
+    try { lastSeen = sessionStorage.getItem("flashLastId"); } catch {}
+    if (lastSeen === flashId) return;
 
-    setActiveId(flash.id);
-    const t1 = requestAnimationFrame(() => setVisible(true));
+    const t1 = requestAnimationFrame(() => {
+      try { sessionStorage.setItem("flashLastId", flashId); } catch {}
+      setActiveId(flashId);
+      setVisible(true);
+    });
     const t2 = setTimeout(() => setVisible(false), 2800);
     const t3 = setTimeout(() => setActiveId(null), 3100);
     return () => {
@@ -32,7 +33,7 @@ export function Toast({ flash }: { flash: Flash | null }) {
       clearTimeout(t2);
       clearTimeout(t3);
     };
-  }, [flash?.id]);
+  }, [flashId]);
 
   if (!flash || activeId !== flash.id) return null;
 

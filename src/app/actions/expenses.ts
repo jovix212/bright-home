@@ -5,11 +5,13 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
+import { requireFeature } from "@/config/feature-guards";
+import { isValidDateInput } from "@/lib/date-range";
 import { setFlash } from "@/lib/flash";
 import { ActionState, actionError, toFieldErrors } from "@/lib/forms";
 
 const expenseSchema = z.object({
-  date: z.string().min(1, "Date is required."),
+  date: z.string().refine(isValidDateInput, "Enter a valid date."),
   category: z.string().trim().min(1, "Select a category."),
   vendor: z.string().trim().min(1, "Vendor is required."),
   description: z.string().trim().transform((v) => v || null),
@@ -23,6 +25,7 @@ export async function createExpense(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  requireFeature("expenses");
   const user = await requirePermission("expense.create");
 
   const parsed = expenseSchema.safeParse(Object.fromEntries(formData));
@@ -54,6 +57,7 @@ export async function updateExpense(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  requireFeature("expenses");
   const user = await requirePermission("expense.edit");
 
   const id = String(formData.get("id") ?? "");
@@ -84,6 +88,7 @@ export async function updateExpense(
 }
 
 export async function deleteExpense(formData: FormData) {
+  requireFeature("expenses");
   await requirePermission("expense.delete");
 
   const id = String(formData.get("id") ?? "");
@@ -95,6 +100,7 @@ export async function deleteExpense(formData: FormData) {
 }
 
 export async function createExpenseCategory(formData: FormData) {
+  requireFeature("expenses");
   await requirePermission("preset.manage");
 
   const name = String(formData.get("name") ?? "").trim();
@@ -109,6 +115,7 @@ export async function createExpenseCategory(formData: FormData) {
 }
 
 export async function updateExpenseCategory(formData: FormData) {
+  requireFeature("expenses");
   await requirePermission("preset.manage");
 
   const id = String(formData.get("id") ?? "");
@@ -127,6 +134,7 @@ export async function updateExpenseCategory(formData: FormData) {
 }
 
 export async function deleteExpenseCategory(formData: FormData) {
+  requireFeature("expenses");
   await requirePermission("preset.manage");
 
   const id = String(formData.get("id") ?? "");

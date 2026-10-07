@@ -12,7 +12,7 @@ export async function login(
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || !verifyPassword(password, user.password)) {
+  if (!user || !user.active || !verifyPassword(password, user.password)) {
     return actionError("Invalid email or password.");
   }
   await createSession(user.id);

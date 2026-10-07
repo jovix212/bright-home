@@ -43,12 +43,14 @@ export function Sidebar({
   appName,
   appInitials,
   logoutAction,
+  canViewOutreach,
 }: {
   userName: string;
   userRole: string;
   appName: string;
   appInitials: string;
   logoutAction: () => Promise<void>;
+  canViewOutreach: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const pathname = usePathname();
@@ -149,7 +151,7 @@ export function Sidebar({
       {/* ── Nav ── */}
       <nav style={{ flex: 1, padding: "12px 8px 8px", overflowY: "auto", overflowX: "hidden" }}>
         {/* Main nav */}
-        {mainNav.map((item) => navLink(item))}
+        {mainNav.filter((item) => item.feature !== "outreach" || canViewOutreach).map((item) => navLink(item))}
 
         {/* Divider */}
         <div style={{ height: 1, background: "var(--border)", margin: "8px 4px" }} />
@@ -166,7 +168,7 @@ export function Sidebar({
         </div>
 
         {/* Settings nav */}
-        {settingsNav.map((item) => navLink(item, true))}
+        {settingsNav.filter((item) => item.feature !== "outreach" || canViewOutreach).map((item) => navLink(item, true))}
 
         {/* Admin section — owners only */}
         {isOwner && (

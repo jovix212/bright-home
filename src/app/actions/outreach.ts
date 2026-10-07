@@ -5,8 +5,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
+import { requireFeature } from "@/config/feature-guards";
 import { setFlash } from "@/lib/flash";
-import { parseDateRange } from "@/lib/date-range";
+import { isValidDateInput, parseDateRange } from "@/lib/date-range";
 import { OUTREACH_STATUSES, type OutreachStatus } from "@/lib/outreach";
 import { ActionState, actionError, toFieldErrors } from "@/lib/forms";
 
@@ -20,7 +21,7 @@ const outreachSchema = z.object({
   source: z.string().trim().min(1, "Select a source."),
   status: z.enum(OUTREACH_STATUSES),
   remarks: z.string().trim().transform((value) => value || null),
-  date: z.string().min(1, "Date is required."),
+  date: z.string().trim().refine(isValidDateInput, "Enter a valid date."),
 });
 
 function outreachDate(value: string): Date {
@@ -31,6 +32,7 @@ export async function createOutreach(
   _previous: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  requireFeature("outreach");
   const user = await requirePermission("outreach.create");
   const parsed = outreachSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return toFieldErrors(parsed.error);
@@ -64,6 +66,7 @@ export async function updateOutreach(
   _previous: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  requireFeature("outreach");
   const user = await requirePermission("outreach.edit");
   const id = String(formData.get("id") ?? "");
   if (!id) return actionError("Missing outreach record ID.");
@@ -77,33 +80,37 @@ export async function updateOutreach(
     select: { status: true },
   });
 
-  await prisma.outreach.update({
-    where: { id },
-    data: {
-      businessName: data.businessName,
-      contactName: data.contactName,
-      phone: data.phone,
-      email: data.email,
-      website: data.website,
-      sector: data.sector,
-      source: data.source,
-      status: data.status,
-      remarks: data.remarks,
-      date: outreachDate(data.date),
-      updatedById: user.id,
-    },
-  });
-
-  if (existing.status !== data.status) {
-    await prisma.outreachAuditLog.create({
+  await prisma.$transaction(async (tx) => {
+    const result = await tx.outreach.updateMany({
+      where: { id, status: existing.status },
       data: {
-        outreachId: id,
-        oldStatus: existing.status,
-        newStatus: data.status,
-        changedById: user.id,
+        businessName: data.businessName,
+        contactName: data.contactName,
+        phone: data.phone,
+        email: data.email,
+        website: data.website,
+        sector: data.sector,
+        source: data.source,
+        status: data.status,
+        remarks: data.remarks,
+        date: outreachDate(data.date),
+        updatedById: user.id,
       },
     });
-  }
+
+    if (result.count !== 1) throw new Error("Outreach status changed. Reload and try again.");
+
+    if (existing.status !== data.status) {
+      await tx.outreachAuditLog.create({
+        data: {
+          outreachId: id,
+          oldStatus: existing.status,
+          newStatus: data.status,
+          changedById: user.id,
+        },
+      });
+    }
+  });
 
   await setFlash("Outreach updated.");
   revalidatePath("/outreach");
@@ -116,6 +123,7 @@ export async function updateOutreachStatus(
   id: string,
   status: string,
 ): Promise<{ ok: boolean; error?: string }> {
+  requireFeature("outreach");
   const user = await requirePermission("outreach.edit");
   if (!id) return { ok: false, error: "Missing outreach record ID." };
   if (!OUTREACH_STATUSES.includes(status as OutreachStatus)) {
@@ -129,20 +137,23 @@ export async function updateOutreachStatus(
   if (!existing) return { ok: false, error: "Record not found." };
   if (existing.status === status) return { ok: true };
 
-  await prisma.$transaction([
-    prisma.outreach.update({
-      where: { id },
+  const updated = await prisma.$transaction(async (tx) => {
+    const result = await tx.outreach.updateMany({
+      where: { id, status: existing.status },
       data: { status, updatedById: user.id },
-    }),
-    prisma.outreachAuditLog.create({
+    });
+    if (result.count !== 1) return false;
+    await tx.outreachAuditLog.create({
       data: {
         outreachId: id,
         oldStatus: existing.status,
         newStatus: status,
         changedById: user.id,
       },
-    }),
-  ]);
+    });
+    return true;
+  });
+  if (!updated) return { ok: false, error: "Outreach status changed. Reload and try again." };
 
   revalidatePath("/outreach");
   revalidatePath(`/outreach/${id}`);
@@ -154,6 +165,7 @@ export async function deleteOutreach(
   _previous: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  requireFeature("outreach");
   await requirePermission("outreach.delete");
   const id = String(formData.get("id") ?? "");
   if (!id) return actionError("Missing outreach record ID.");
@@ -166,6 +178,7 @@ export async function deleteOutreach(
 }
 
 export async function createOutreachSector(formData: FormData) {
+  requireFeature("outreach");
   await requirePermission("outreach.edit");
   const name = String(formData.get("name") ?? "").trim();
   if (!name) throw new Error("Sector name is required.");
@@ -178,6 +191,7 @@ export async function createOutreachSector(formData: FormData) {
 }
 
 export async function updateOutreachSector(formData: FormData) {
+  requireFeature("outreach");
   await requirePermission("outreach.edit");
   const id = String(formData.get("id") ?? "");
   const name = String(formData.get("name") ?? "").trim();
@@ -189,6 +203,7 @@ export async function updateOutreachSector(formData: FormData) {
 }
 
 export async function deleteOutreachSector(formData: FormData) {
+  requireFeature("outreach");
   await requirePermission("outreach.edit");
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Sector ID is required.");
@@ -198,6 +213,7 @@ export async function deleteOutreachSector(formData: FormData) {
 }
 
 export async function createOutreachContactMethod(formData: FormData) {
+  requireFeature("outreach");
   await requirePermission("outreach.edit");
   const name = String(formData.get("name") ?? "").trim();
   if (!name) throw new Error("Contact method name is required.");
@@ -210,6 +226,7 @@ export async function createOutreachContactMethod(formData: FormData) {
 }
 
 export async function updateOutreachContactMethod(formData: FormData) {
+  requireFeature("outreach");
   await requirePermission("outreach.edit");
   const id = String(formData.get("id") ?? "");
   const name = String(formData.get("name") ?? "").trim();
@@ -221,6 +238,7 @@ export async function updateOutreachContactMethod(formData: FormData) {
 }
 
 export async function deleteOutreachContactMethod(formData: FormData) {
+  requireFeature("outreach");
   await requirePermission("outreach.edit");
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Contact method ID is required.");

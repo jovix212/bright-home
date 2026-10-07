@@ -530,8 +530,8 @@ function ContactRow({
 
 function LogoBlock({ logoUrl }: { logoUrl: string }) {
   if (logoUrl && logoUrl.length > 0) {
-    // eslint-disable-next-line @next/next/no-img-element
     return (
+      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={logoUrl}
         alt="Logo"

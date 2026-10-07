@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
+import { requireFeature } from "@/config/feature-guards";
 import { setFlash } from "@/lib/flash";
 import { ActionState, actionError, toFieldErrors } from "@/lib/forms";
 
@@ -24,6 +25,7 @@ export async function createPreset(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  requireFeature("invoicing");
   await requirePermission("preset.manage");
   const parsed = presetSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return toFieldErrors(parsed.error);
@@ -48,6 +50,7 @@ export async function updatePreset(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
+  requireFeature("invoicing");
   await requirePermission("preset.manage");
   const parsed = updatePresetSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return toFieldErrors(parsed.error);
@@ -72,6 +75,7 @@ export async function updatePreset(
 }
 
 export async function deletePreset(formData: FormData) {
+  requireFeature("invoicing");
   await requirePermission("preset.manage");
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Preset id required.");
