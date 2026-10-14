@@ -223,7 +223,7 @@ export function Sidebar({
             {userName}
           </div>
           <div style={{ fontSize: 10, color: "var(--muted-soft)", whiteSpace: "nowrap" }}>
-            {userRole === "OWNER" ? "Owner" : "Staff"}
+            {userRole === "OWNER" ? "Owner" : userRole === "TEACHER" ? "Teacher" : "Staff"}
           </div>
         </div>
         {/* Logout */}
