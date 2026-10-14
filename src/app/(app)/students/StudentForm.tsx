@@ -21,12 +21,10 @@ export function StudentForm({
   action,
   submitLabel,
   initial,
-  showActive,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   submitLabel: string;
   initial?: Initial;
-  showActive?: boolean;
 }) {
   const [state, formAction] = useActionState(action, idleState);
   const errors = state.status === "error" ? state.fieldErrors ?? {} : {};
@@ -58,17 +56,6 @@ export function StudentForm({
           className="w-full px-3 py-2 rounded-lg border border-border focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 text-sm transition"
         />
       </div>
-      {showActive && (
-        <label className="flex items-center gap-2.5 text-sm cursor-pointer">
-          <input
-            type="checkbox"
-            name="active"
-            defaultChecked={initial?.active}
-            className="accent-[var(--brand)] h-4 w-4 rounded"
-          />
-          <span className="text-[var(--foreground)]">Active</span>
-        </label>
-      )}
       <div className="flex items-center gap-2 pt-2">
         <SubmitButton>{submitLabel}</SubmitButton>
         <Link

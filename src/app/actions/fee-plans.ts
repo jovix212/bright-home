@@ -1,4 +1,5 @@
 "use server";
+import crypto from "node:crypto";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
@@ -50,4 +51,37 @@ export async function setCatalogueActive(_prev: ActionState, form: FormData): Pr
   else if (form.get("kind") === "plan") await prisma.feePlan.update({ where: { id }, data: { active } });
   else return actionError("Invalid catalogue entry.");
   revalidatePath("/settings/subject-fees"); return { status: "idle" };
+}
+
+export async function saveFeeMatrix(input: { month: string; mode: string; cells: { subjectId: string; level: string; amount: number }[] }): Promise<{ error?: string }> {
+  await owner();
+  const parsed = z.object({ month: z.string().refine(validMonth), mode: z.string().trim().max(80), cells: z.array(z.object({
+    subjectId: z.string().min(1), level: z.string().trim().min(1).max(80), amount: z.number().finite().nonnegative().max(1_000_000),
+  })).min(1).max(500) }).safeParse(input);
+  if (!parsed.success) return { error: "Enter valid prices and an effective month." };
+  const { month, mode, cells } = parsed.data;
+  if (new Set(cells.map(c => `${c.subjectId}:${c.level}`)).size !== cells.length) return { error: "A price cell was submitted twice." };
+  try {
+    await prisma.$transaction(async tx => {
+      // Lock subjects in stable order to prevent competing saves creating duplicate tags.
+      for (const id of [...new Set(cells.map(c => c.subjectId))].sort()) {
+        await tx.$queryRaw`SELECT "id" FROM "Subject" WHERE "id" = ${id} FOR UPDATE`;
+      }
+      for (const cell of cells) {
+        const subject = await tx.subject.findUnique({ where: { id: cell.subjectId } });
+        if (!subject?.active) throw new Error("A subject was archived. Reload the table before saving.");
+        const plans = await tx.feePlan.findMany({ where: { subjectId: cell.subjectId, level: cell.level, mode, active: true } });
+        if (plans.length > 1) throw new Error(`${subject.name}, ${cell.level} has multiple price tags. Use a distinct class mode for each.`);
+        const plan = plans[0] ?? await tx.feePlan.create({ data: { subjectId: subject.id, level: cell.level, mode,
+          code: `fee-${crypto.randomUUID()}`, label: `${subject.name} · ${cell.level}${mode ? ` · ${mode}` : ""}` } });
+        const existing = await tx.feePlanRate.findUnique({ where: { feePlanId_effectiveMonth: { feePlanId: plan.id, effectiveMonth: month } } });
+        const amount = Math.round(cell.amount * 100) / 100;
+        if (existing) {
+          if (existing.amount !== amount) throw new Error(`${subject.name}, ${cell.level} already has a saved rate for ${month}. Choose a new effective month to preserve its price history.`);
+        } else await tx.feePlanRate.create({ data: { feePlanId: plan.id, effectiveMonth: month, amount } });
+      }
+    });
+  } catch (error) { return { error: (error as { code?: string }).code ? "The table could not be saved. Reload and try again." : error instanceof Error ? error.message : "Unable to save prices." }; }
+  revalidatePath("/settings/subject-fees"); revalidatePath("/students", "layout"); revalidatePath("/invoices/monthly");
+  return {};
 }

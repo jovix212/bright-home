@@ -11,7 +11,7 @@ const root = resolve(import.meta.dirname, "..");
 function load(file, mocks = {}) {
   const filename = resolve(root, file); const compiledModule = { exports: {} };
   const code = ts.transpileModule(readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
-  runInNewContext(code, { module: compiledModule, exports: compiledModule.exports, Buffer, URL, Date, console, process: { env: {} },
+  runInNewContext(code, { module: compiledModule, exports: compiledModule.exports, Buffer, URL, Date, Error, console, process: { env: {} },
     require: id => id in mocks ? mocks[id] : id.startsWith("@/") ? load(`src/${id.slice(2)}.ts`, mocks) : id.startsWith(".") ? load(resolve(dirname(filename), `${id}.ts`), mocks) : require(id),
   }, { filename }); return compiledModule.exports;
 }
@@ -118,4 +118,33 @@ test("teacher scope requires both a grant and assigned-student predicate", async
   const scope = await access.studentBillingScope({ id: "teacher", role: "TEACHER" });
   assert.equal(scope.billingTeachers.some.userId, "teacher");
   grant = false; await assert.rejects(access.studentBillingScope({ id: "teacher", role: "TEACHER" }), /NOT_FOUND/);
+});
+
+test("matrix saves append future rates and refuse rewriting a saved month", async () => {
+  const rates = [{ id: "old-rate", feePlanId: "plan", effectiveMonth: "2026-09", amount: 60 }];
+  const db = { $queryRaw: async () => [{ id: "BM" }], subject: { findUnique: async () => ({ id: "BM", name: "Bahasa Melayu", active: true }) },
+    feePlan: { findMany: async () => [{ id: "plan" }] }, feePlanRate: {
+      findUnique: async ({ where }) => rates.find(r => r.effectiveMonth === where.feePlanId_effectiveMonth.effectiveMonth),
+      create: async ({ data }) => rates.push(data),
+    },
+  };
+  const actions = load("src/app/actions/fee-plans.ts", { "@/lib/db": { prisma: { $transaction: async fn => fn(db) } },
+    "@/lib/auth": { requireAdmin: async () => ({ role: "OWNER" }) }, "@/config/feature-guards": { requireFeature() {} }, "next/cache": { revalidatePath() {} },
+  });
+  const cell = { subjectId: "BM", level: "Form 1", amount: 75 };
+  const refused = await actions.saveFeeMatrix({ month: "2026-09", mode: "", cells: [cell] });
+  assert.match(refused.error, /new effective month/); assert.equal(rates[0].amount, 60); assert.equal(rates.length, 1);
+  const saved = await actions.saveFeeMatrix({ month: "2026-11", mode: "", cells: [cell] });
+  assert.equal(saved.error, undefined); assert.equal(rates.length, 2); assert.equal(rates[0].amount, 60); assert.equal(rates[1].amount, 75);
+});
+
+test("a batch preserves issued results when billing access is revoked before the next student", async () => {
+  let checks = 0; let issues = 0;
+  const actions = load("src/app/actions/monthly-invoices.ts", {
+    "@/lib/auth": { requirePermission: async () => { if (++checks >= 3) throw new Error("NEXT_REDIRECT"); return { id: "teacher", role: "TEACHER" }; }, hasPermission: async () => false },
+    "@/config/feature-guards": { requireFeature() {} }, "@/lib/billing-access": { requireStudentBillingAccess: async () => {} },
+    "@/lib/tuition-billing": { issueMonthly: async () => { issues++; return { id: "issued-first", existing: false }; } }, "next/cache": { revalidatePath() {} },
+  });
+  const result = await actions.issueMonthlyInvoices({ month: "2026-10", issueDate: "2026-10-01", dueDate: "", notes: "", students: [{ studentId: "first", fingerprint: "a", extras: [] }, { studentId: "second", fingerprint: "b", extras: [] }] });
+  assert.equal(result[0].invoiceId, "issued-first"); assert.match(result[1].error, /Billing access changed/); assert.equal(issues, 1);
 });

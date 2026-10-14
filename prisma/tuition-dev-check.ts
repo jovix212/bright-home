@@ -42,7 +42,11 @@ async function main() {
   const invoice = await prisma.invoice.findUniqueOrThrow({ where: { id: results[0].id }, include: { items: true } });
   assert.equal(invoice.status, "SENT"); assert.equal(invoice.items.length, 4);
   assert.equal(invoice.items.reduce((sum, item) => sum + item.amount, 0), 220);
-  assert.equal((await resolveMonthly(other.id, month)).total, 60);
+  const otherPreview = await resolveMonthly(other.id, month);
+  if (otherPreview.existingId) {
+    const otherInvoice = await prisma.invoice.findUniqueOrThrow({ where: { id: otherPreview.existingId }, include: { items: true } });
+    assert.equal(otherInvoice.items.reduce((sum, item) => sum + item.amount, 0), 60);
+  } else assert.equal(otherPreview.total, 60);
   await assert.rejects(issueMonthly({ ...input, studentId: other.id, userId: teacher.id }), /no longer assigned/);
   console.log("Live local checks passed: personalised fees, four stored lines, concurrent duplicate protection and teacher assignment denial.");
   console.log("Fictional login: owner@tuition.test / teacher@tuition.test; password: local-demo-only");

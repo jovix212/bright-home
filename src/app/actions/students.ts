@@ -6,6 +6,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { requireFeature } from "@/config/feature-guards";
+import { FEATURES } from "@/config/features";
 import { setFlash } from "@/lib/flash";
 import { ActionState, actionError, toFieldErrors } from "@/lib/forms";
 
@@ -27,7 +28,7 @@ export async function createStudent(
   if (!parsed.success) return toFieldErrors(parsed.error);
   const d = parsed.data;
 
-  await prisma.student.create({
+  const student = await prisma.student.create({
     data: {
       name: d.name,
       parentName: d.parentName,
@@ -38,7 +39,7 @@ export async function createStudent(
   });
   await setFlash(`Student "${d.name}" added`);
   revalidatePath("/students");
-  redirect("/students");
+  redirect(FEATURES.tuitionBilling ? `/students/${student.id}` : "/students");
 }
 
 export async function updateStudent(
@@ -52,7 +53,6 @@ export async function updateStudent(
   const parsed = studentSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return toFieldErrors(parsed.error);
   const d = parsed.data;
-  const active = formData.get("active") === "on";
 
   await prisma.student.update({
     where: { id },
@@ -62,7 +62,6 @@ export async function updateStudent(
       parentPhone: d.parentPhone,
       parentEmail: d.parentEmail,
       notes: d.notes,
-      active,
     },
   });
   await setFlash("Student updated");
@@ -75,8 +74,12 @@ export async function deleteStudent(formData: FormData) {
   await requirePermission("student.delete");
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Student id required.");
-  // Soft delete (mark inactive) — invoices reference students, so we keep history.
-  await prisma.student.update({ where: { id }, data: { active: false } });
-  await setFlash("Student marked inactive", "info");
+  const active = formData.get("active") === "true";
+  // Only this control changes status; editing contact details preserves it.
+  await prisma.student.update({ where: { id }, data: { active } });
+  await setFlash(active ? "Student reactivated" : "Student marked inactive", "info");
   revalidatePath("/students");
+  revalidatePath(`/students/${id}`);
+  revalidatePath("/invoices/monthly");
+  redirect(`/students/${id}`);
 }

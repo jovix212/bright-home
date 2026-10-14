@@ -47,20 +47,20 @@ export async function issueMonthlyInvoices(input: {
   }
   const results: MonthlyResult[] = [];
   for (const entry of input.students) {
-    // Recheck grants and assignments between student transactions, including revocation during a batch.
-    const actor = await requirePermission("invoice.monthly.create");
-    await requireStudentBillingAccess(entry.studentId, actor);
-    if (entry.extras.length && !(await hasPermission(actor, "invoice.misc.add"))) throw new Error("Miscellaneous-charge permission has been revoked.");
     try {
+      // Keep completed results if access is revoked partway through this group.
+      const actor = await requirePermission("invoice.monthly.create");
+      await requireStudentBillingAccess(entry.studentId, actor);
+      if (entry.extras.length && !(await hasPermission(actor, "invoice.misc.add"))) throw new Error("Miscellaneous-charge permission has been revoked.");
       const issued = await issueMonthly({ studentId: entry.studentId, month: input.month, fingerprint: entry.fingerprint,
         extras: entry.extras.map(e => ({ ...e, description: e.description.trim() })),
         issueDate: new Date(`${input.issueDate}T00:00:00+08:00`),
         dueDate: input.dueDate ? new Date(`${input.dueDate}T00:00:00+08:00`) : null,
-        notes: input.notes.trim() || null, userId: user.id });
+        notes: input.notes.trim() || null, userId: actor.id });
       results.push({ studentId: entry.studentId, invoiceId: issued.id, existing: issued.existing });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to issue invoice.";
-      results.push({ studentId: entry.studentId, error: (error as { code?: string }).code ? "Unable to issue this invoice. Preview and retry; existing monthly charges will not duplicate." : message });
+      results.push({ studentId: entry.studentId, error: message.startsWith("NEXT_") ? "Billing access changed. Ask the owner to review your access." : (error as { code?: string }).code ? "Unable to issue this invoice. Preview and retry; existing monthly charges will not duplicate." : message });
     }
   }
   revalidatePath("/invoices"); revalidatePath("/students"); revalidatePath("/");

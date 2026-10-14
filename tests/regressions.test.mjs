@@ -55,6 +55,18 @@ function actionMocks(prisma) {
   };
 }
 
+test("editing student details preserves status; only the status control changes it", async () => {
+  const writes = [];
+  const mocks = actionMocks({ student: { update: async input => writes.push(input.data) } });
+  const actions = load("src/app/actions/students.ts", mocks);
+  await assert.rejects(actions.updateStudent({ status: "idle" }, form({ id: "inactive-student", name: "Demo", parentName: "Parent", parentPhone: "0000000000", parentEmail: "", notes: "", active: "on" })), /REDIRECT/);
+  assert.equal(Object.hasOwn(writes[0], "active"), false);
+  await assert.rejects(actions.deleteStudent(form({ id: "inactive-student", active: "true" })), /REDIRECT/);
+  assert.equal(writes[1].active, true);
+  await assert.rejects(actions.deleteStudent(form({ id: "inactive-student", active: "false" })), /REDIRECT/);
+  assert.equal(writes[2].active, false);
+});
+
 const validInvoice = {
   issueDate: "2026-09-11",
   dueDate: "",

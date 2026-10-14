@@ -40,3 +40,15 @@ Bulk message delivery is deferred until the user prompts us to revisit it. No ti
 ## Ready local preview
 
 Open http://localhost:3015. Fictional accounts: `owner@tuition.test` and `teacher@tuition.test`, password `local-demo-only`. Targeted fixture/live-check script: `prisma/tuition-dev-check.ts`, restricted to local `bright_home_dev` and `NEON_LOCAL=1`. Load `.env.development.local` into its process environment before running it; it does not reset data.
+
+## UX revision — 14 October 2026
+
+The spreadsheet registration/control views were rechecked against the initial UI feedback. Subject fees now use a subject × school-level matrix with primary/secondary views, effective month, optional class mode and one save for changed cells. Saved monthly versions remain immutable; change the effective month for later prices. New columns support other level names. Price history and archive controls are kept behind a separate view.
+
+Student status has one control at the top right (Mark inactive / Reactivate). Contact saves never alter it. New students open on their profile with no subjects assigned. The Student subjects panel offers level selection, multi-subject assignment, rates/total and enrolment date history. Ali's original subjects are fictional fixture data, not automatic enrolment logic.
+
+Monthly billing is a paginated roster (25 visible rows) with search, level/status filters, automatic selection of ready students and selection across pages. Existing invoices and problem records are excluded from default issuance. A filtered list can replace the selection with its ready students. Subject details/extras expand within one row; one summary bar issues the selected batch. Billing-month changes clear the old preview. All backend batches remain limited to 25 students.
+
+Live browser verification: saved BM/English Form 2 rates (RM65/RM75); created an empty student; assigned both in one action (RM140); deactivated/reactivated Other Demo and confirmed a contact save preserved inactivity; issued two ready October invoices while skipping Ali's existing invoice. November review selected all three ready students for RM410. The three-record fixture checks the workflow; a 500-record live load test has not been run. Screenshots are in `docs/tuition-ux-review/`.
+
+Final revision verification: 33 automated tests, lint, TypeScript and production build passed. Ready for user review on the local preview; no deployment performed.

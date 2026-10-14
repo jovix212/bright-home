@@ -19,8 +19,8 @@ export default async function StudentEditPage({
   const user = await requireStudentBillingAccess(id);
   const canEdit = await hasPermission(user, "student.edit");
   const canDelete = await hasPermission(user, "student.delete");
-  const canMonthly = FEATURES.tuitionBilling && await hasPermission(user, "invoice.monthly.create");
-  const canManual = await hasPermission(user, "invoice.create");
+  const monthlyPermission = FEATURES.tuitionBilling && await hasPermission(user, "invoice.monthly.create");
+  const manualPermission = await hasPermission(user, "invoice.create");
 
   const student = await prisma.student.findUnique({
     where: { id },
@@ -33,6 +33,8 @@ export default async function StudentEditPage({
   });
 
   if (!student) notFound();
+  const canMonthly = student.active && monthlyPermission;
+  const canManual = student.active && manualPermission;
 
   const totalBilled = student.invoices.reduce(
     (s, inv) => s + inv.items.reduce((a, it) => a + it.amount, 0),
@@ -45,27 +47,28 @@ export default async function StudentEditPage({
   return (
     <>
       <PageHeader
+        wide
         title={student.name}
-        subtitle="Edit student details and view invoice history."
+        subtitle={`${student.active ? "Active student" : "Inactive student"} · Contact details, enrolled subjects and billing history`}
         actions={
           canDelete ? <form action={deleteStudent}>
             <input type="hidden" name="id" value={student.id} />
+            <input type="hidden" name="active" value={String(!student.active)} />
             <button className="px-3 py-2 rounded-lg text-sm text-red-600 hover:bg-red-50 border border-red-200 transition">
-              Mark inactive
+              {student.active ? "Mark inactive" : "Reactivate student"}
             </button>
           </form> : undefined
         }
       />
 
-      <div className="px-4 md:px-10 pb-12 max-w-5xl mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-8 items-start">
+      <div className="px-4 md:px-10 pb-12 max-w-7xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-6 items-start">
 
           {/* ── Left: Edit form ── */}
           {canEdit ? <StudentForm
             action={updateStudent}
             submitLabel="Save changes"
             initial={student}
-            showActive
           /> : <div className="space-y-2"><p>{student.parentName}</p><p>{student.parentPhone}</p><p>{student.parentEmail}</p></div>}
 
           {/* ── Right: Invoice history ── */}

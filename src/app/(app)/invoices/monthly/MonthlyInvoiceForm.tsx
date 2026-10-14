@@ -1,80 +1,115 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useState, useTransition } from "react";
 import { previewMonthlyInvoices, issueMonthlyInvoices, type MonthlyResult } from "@/app/actions/monthly-invoices";
 import type { MonthlyPreview, MiscLine } from "@/lib/tuition-billing";
+import { eligibleMonth } from "@/lib/tuition-calculation";
 import { formatRM } from "@/lib/format";
 
-const input = "w-full px-3 py-2 rounded-lg border border-border bg-[var(--surface)] text-sm";
-type State = { previews: MonthlyPreview[]; results: MonthlyResult[]; error: string; selection: string; month: string };
-const initial: State = { previews: [], results: [], error: "", selection: "", month: "" };
-export function MonthlyInvoiceForm({ students, initialStudent, today, canMisc }: {
-  students: { id: string; name: string }[]; initialStudent: string; today: string; canMisc: boolean;
-}) {
-  const [selected, setSelected] = useState<string[]>(students.some(s => s.id === initialStudent) ? [initialStudent] : []);
+export type BillingStudent = { id: string; name: string; enrollments: { startMonth: string; endMonth: string | null; feePlan: { level: string; subject: { name: string } } }[] };
+const field = "rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand/30";
+export function MonthlyInvoiceForm({ students, initialStudent, today, canMisc }: { students: BillingStudent[]; initialStudent: string; today: string; canMisc: boolean }) {
   const [month, setMonth] = useState(today.slice(0, 7));
+  const [query, setQuery] = useState("");
+  const [level, setLevel] = useState("");
+  const [status, setStatus] = useState("all");
+  const [page, setPage] = useState(1);
+  const [previews, setPreviews] = useState<MonthlyPreview[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
   const [extras, setExtras] = useState<Record<string, MiscLine[]>>({});
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [results, setResults] = useState<MonthlyResult[]>([]);
+  const [issueDate, setIssueDate] = useState(today);
+  const [dueDate, setDueDate] = useState("");
+  const [notes, setNotes] = useState("");
+  const [error, setError] = useState("");
   const [progress, setProgress] = useState("");
-  const [state, formAction, pending] = useActionState(async (previous: State, form: FormData): Promise<State> => {
-    const selection = [...selected].sort().join(",");
-    const issuedResults: MonthlyResult[] = [];
-    try {
-      if (!selected.length) return { ...previous, error: "Select at least one student." };
-      if (form.get("operation") !== "issue") {
-        const previews: MonthlyPreview[] = [];
-        for (let offset = 0; offset < selected.length; offset += 25) {
-          setProgress(`Loading ${Math.min(offset + 25, selected.length)} of ${selected.length}…`);
-          previews.push(...await previewMonthlyInvoices(selected.slice(offset, offset + 25), month));
-        }
-        return { previews, results: [], error: "", selection, month };
-      }
-      if (previous.selection !== selection || previous.month !== month || previous.previews.some(p => p.error) || previous.previews.length !== selected.length) {
-        return { ...previous, error: "Preview the current selection and correct/remove students with errors before issuing." };
-      }
-      for (let offset = 0; offset < previous.previews.length; offset += 25) {
-        setProgress(`Issuing ${Math.min(offset + 25, selected.length)} of ${selected.length}…`);
-        issuedResults.push(...await issueMonthlyInvoices({ month, issueDate: String(form.get("issueDate") ?? ""), dueDate: String(form.get("dueDate") ?? ""), notes: String(form.get("notes") ?? ""),
-          students: previous.previews.slice(offset, offset + 25).map(p => ({ studentId: p.studentId, fingerprint: p.fingerprint, extras: extras[p.studentId] ?? [] })) }));
-      }
-      return { ...previous, results: issuedResults, error: "" };
-    } catch (error) { return { ...previous, results: issuedResults.length ? issuedResults : previous.results, error: error instanceof Error ? error.message : "Unable to complete this group. Preview and retry; existing monthly invoices are protected against duplication." }; }
-    finally { setProgress(""); }
-  }, initial);
-  const current = state.selection === [...selected].sort().join(",") && state.month === month;
-  const ready = current && state.previews.length === selected.length && selected.length > 0 && !state.previews.some(p => p.error);
-  function updateExtra(id: string, index: number, patch: Partial<MiscLine>) {
-    setExtras(all => ({ ...all, [id]: (all[id] ?? []).map((item, i) => i === index ? { ...item, ...patch } : item) }));
+  const [pending, startTransition] = useTransition();
+  const byId = new Map(previews.map(p => [p.studentId, p]));
+  const levels = [...new Set(students.flatMap(s => s.enrollments.filter(e => eligibleMonth(e.startMonth, e.endMonth, month)).map(e => e.feePlan.level)))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  function stateOf(id: string) { const p = byId.get(id); return !p ? "unchecked" : p.error ? "error" : p.existingId ? "existing" : "ready"; }
+  const readyIds = previews.filter(p => !p.error && !p.existingId).map(p => p.studentId);
+  const filtered = students.filter(s => s.name.toLowerCase().includes(query.toLowerCase()) && (!level || s.enrollments.some(e => eligibleMonth(e.startMonth, e.endMonth, month) && e.feePlan.level === level)) && (status === "all" || stateOf(s.id) === status));
+  const pages = Math.max(1, Math.ceil(filtered.length / 25));
+  const currentPage = Math.min(page, pages);
+  const visible = filtered.slice((currentPage - 1) * 25, currentPage * 25);
+  const matchingReady = filtered.filter(s => stateOf(s.id) === "ready").map(s => s.id);
+  const visibleReady = visible.filter(s => stateOf(s.id) === "ready").map(s => s.id);
+  const totalFor = (p: MonthlyPreview) => p.total + (extras[p.studentId] ?? []).reduce((sum, e) => sum + Math.round(e.unitPrice * e.quantity * 100) / 100, 0);
+  const selectedPreviews = previews.filter(p => selected.includes(p.studentId) && stateOf(p.studentId) === "ready");
+  const total = selectedPreviews.reduce((sum, p) => sum + totalFor(p), 0);
+  const allVisibleSelected = visibleReady.length > 0 && visibleReady.every(id => selected.includes(id));
+  function toggle(ids: string[], value: boolean) { setSelected(all => value ? [...new Set([...all, ...ids])] : all.filter(id => !ids.includes(id))); }
+  function changeMonth(value: string) {
+    setMonth(value); setLoaded(false); setPreviews([]); setSelected([]); setExtras({}); setResults([]); setError(""); setExpanded(null); setLevel(""); setStatus("all");
   }
-  return <form action={formAction} className="space-y-5">
-    {state.error && <p role="alert" className="text-[var(--danger)]">{state.error}</p>}
-    <section className="rounded-2xl border border-border bg-[var(--surface)] p-5 space-y-4">
-      <label className="block text-sm">Billing month<input type="month" value={month} onChange={e => setMonth(e.target.value)} required className={input} disabled={pending} /></label>
-      <div className="flex gap-4"><button type="button" disabled={pending} onClick={() => setSelected(students.map(s => s.id))} className="underline text-sm">Select all</button><button type="button" disabled={pending} onClick={() => setSelected([])} className="underline text-sm">Clear</button></div>
-      <div className="grid sm:grid-cols-3 gap-3">{students.map(s => <label key={s.id} className="flex gap-2 text-sm"><input type="checkbox" checked={selected.includes(s.id)} disabled={pending} onChange={e => setSelected(ids => e.target.checked ? [...ids, s.id] : ids.filter(id => id !== s.id))} />{s.name}</label>)}</div>
-      {!students.length && <p>No active students available. Ask admin to assign students and subject fees.</p>}
-      <button name="operation" value="preview" disabled={pending || !selected.length} className="px-4 py-2 rounded-lg border border-border disabled:opacity-50">Load subject fees / Preview</button>
+  function review() { startTransition(async () => {
+    setError(""); setResults([]); setPreviews([]); setLoaded(false); setSelected([]);
+    const rows: MonthlyPreview[] = [];
+    try {
+      for (let offset = 0; offset < students.length; offset += 25) {
+        setProgress(`Reviewing ${Math.min(offset + 25, students.length)} of ${students.length} students…`);
+        rows.push(...await previewMonthlyInvoices(students.slice(offset, offset + 25).map(s => s.id), month));
+      }
+      setPreviews(rows); setLoaded(true);
+      const ready = rows.filter(p => !p.error && !p.existingId);
+      setSelected(initialStudent && ready.some(p => p.studentId === initialStudent) ? [initialStudent] : ready.map(p => p.studentId));
+    } catch (e) { setError(e instanceof Error ? e.message : "Unable to load monthly fees. Try again."); }
+    finally { setProgress(""); }
+  }); }
+  function issue() { startTransition(async () => {
+    setError(""); const issued: MonthlyResult[] = [];
+    try {
+      for (const p of selectedPreviews) for (const extra of extras[p.studentId] ?? []) {
+        if (!extra.description.trim() || !Number.isFinite(extra.unitPrice) || extra.unitPrice < 0 || !Number.isFinite(extra.quantity) || extra.quantity <= 0) throw new Error("Complete the description, price and quantity for each extra charge before issuing.");
+      }
+      for (let offset = 0; offset < selectedPreviews.length; offset += 25) {
+        setProgress(`Issuing ${Math.min(offset + 25, selectedPreviews.length)} of ${selectedPreviews.length} invoices…`);
+        issued.push(...await issueMonthlyInvoices({ month, issueDate, dueDate, notes,
+          students: selectedPreviews.slice(offset, offset + 25).map(p => ({ studentId: p.studentId, fingerprint: p.fingerprint, extras: extras[p.studentId] ?? [] })) }));
+        setResults([...issued]);
+      }
+    } catch (e) { setError(e instanceof Error ? e.message : "The batch stopped. Retry to continue; existing invoices will not duplicate."); }
+    finally {
+      setResults(issued);
+      const succeeded = new Map(issued.filter(r => r.invoiceId).map(r => [r.studentId, r.invoiceId!]));
+      setPreviews(all => all.map(p => succeeded.has(p.studentId) ? { ...p, existingId: succeeded.get(p.studentId) } : p));
+      setSelected(all => all.filter(id => !succeeded.has(id))); setProgress("");
+    }
+  }); }
+  function changeExtra(id: string, index: number, patch: Partial<MiscLine>) { setExtras(all => ({ ...all, [id]: (all[id] ?? []).map((e, i) => i === index ? { ...e, ...patch } : e) })); }
+  return <div className="space-y-5">
+    <section className="rounded-xl border border-border bg-surface px-5 py-4 flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end gap-4"><label className="text-xs font-medium text-muted">Billing month<input type="month" aria-label="Billing month" value={month} disabled={pending} onChange={e => changeMonth(e.target.value)} onBlur={e => { if (e.target.value !== month) changeMonth(e.target.value); }} className={`${field} block mt-1 text-foreground`} /></label><div className="pb-2"><p className="text-sm font-medium">{students.length} active students</p><p className="text-xs text-muted mt-1">Review the month, then issue all ready invoices in one batch.</p></div></div>
+      <button type="button" onClick={review} disabled={pending || !students.length} className="rounded-lg bg-brand text-white px-5 py-2.5 text-sm font-medium disabled:opacity-40">{pending ? "Working…" : loaded ? "Refresh monthly fees" : "Review monthly fees"}</button>
     </section>
-    {current && state.previews.map(p => <section key={p.studentId} className="rounded-2xl border border-border bg-[var(--surface)] p-5 space-y-3">
-      <h2 className="font-medium">{p.studentName || students.find(s => s.id === p.studentId)?.name}</h2>
-      {p.error ? <p role="alert">{p.error}</p> : p.existingId ? <Link href={`/invoices/${p.existingId}`} className="underline">Monthly invoice already exists — view it</Link> : <>
-        {p.lines.map(line => <div key={line.enrollmentId} className="flex justify-between gap-3 text-sm"><span>{line.description}</span><span>{formatRM(line.amount)}</span></div>)}
-        {(extras[p.studentId] ?? []).map((item, i) => <div key={i} className="grid sm:grid-cols-[1fr_110px_80px_auto] gap-2">
-          <input aria-label="Extra description" placeholder="Miscellaneous description" value={item.description} onChange={e => updateExtra(p.studentId, i, { description: e.target.value })} required disabled={pending} className={input} />
-          <input aria-label="Extra price" type="number" min="0" step="0.01" value={item.unitPrice} onChange={e => updateExtra(p.studentId, i, { unitPrice: Number(e.target.value) })} disabled={pending} className={input} />
-          <input aria-label="Extra quantity" type="number" min="0.01" step="0.01" value={item.quantity} onChange={e => updateExtra(p.studentId, i, { quantity: Number(e.target.value) })} disabled={pending} className={input} />
-          <button type="button" disabled={pending} onClick={() => setExtras(all => ({ ...all, [p.studentId]: all[p.studentId].filter((_, j) => j !== i) }))}>Remove</button>
-        </div>)}
-        {canMisc && <button type="button" disabled={pending} onClick={() => setExtras(all => ({ ...all, [p.studentId]: [...(all[p.studentId] ?? []), { description: "", unitPrice: 0, quantity: 1 }] }))} className="underline text-sm">+ Add miscellaneous charge for this student</button>}
-        <p className="font-medium">Total: {formatRM(p.total + (extras[p.studentId] ?? []).reduce((sum, e) => sum + Math.round(e.unitPrice * e.quantity * 100) / 100, 0))}</p>
-      </>}
-    </section>)}
-    <section className="rounded-2xl border border-border bg-[var(--surface)] p-5 space-y-3">
-      <div className="grid sm:grid-cols-2 gap-3"><label>Issue date<input type="date" name="issueDate" required defaultValue={today} disabled={pending} className={input} /></label><label>Due date (optional)<input type="date" name="dueDate" disabled={pending} className={input} /></label></div>
-      <label className="block">Notes<input name="notes" maxLength={2000} disabled={pending} className={input} /></label>
-      <p className="text-sm text-[var(--muted)]">Creates unpaid invoices. Earlier unpaid invoices remain separate. Issuing does not send a message or create a receipt.</p>
-      <button name="operation" value="issue" disabled={pending || !ready} className="px-4 py-2 rounded-lg bg-[var(--brand)] text-white disabled:opacity-50">{pending ? "Working…" : selected.length > 1 ? `Issue ${selected.length} monthly invoices` : "Issue invoice"}</button>
-      {progress && <p aria-live="polite">{progress}</p>}
+    {progress && <p role="status" className="text-sm text-brand-dark">{progress}</p>}
+    {error && <p role="alert" className="rounded-lg bg-danger/10 text-danger px-4 py-3 text-sm">{error}</p>}
+    {loaded && <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm px-1"><span><strong className="text-success">{readyIds.length}</strong> ready to issue</span><span><strong>{previews.filter(p => p.existingId).length}</strong> already invoiced</span><button type="button" onClick={() => { setStatus("error"); setPage(1); }} className="text-danger underline decoration-danger/30"><strong>{previews.filter(p => p.error).length}</strong> need attention</button><span className="text-muted ml-auto">Ready students are selected automatically; uncheck any you want to skip.</span></div>}
+    <section className="rounded-xl border border-border bg-surface overflow-hidden">
+      <div className="px-5 py-4 flex flex-wrap gap-3 border-b border-border"><input aria-label="Search students" placeholder="Search student name…" value={query} disabled={pending} onChange={e => { setQuery(e.target.value); setPage(1); }} className={`${field} w-full sm:w-64`} /><select aria-label="Filter school level" value={level} disabled={pending} onChange={e => { setLevel(e.target.value); setPage(1); }} className={field}><option value="">All school levels</option>{levels.map(l => <option key={l}>{l}</option>)}</select><select aria-label="Filter billing status" value={status} disabled={pending} onChange={e => { setStatus(e.target.value); setPage(1); }} className={field}><option value="all">All billing statuses</option><option value="ready">Ready to issue</option><option value="existing">Already invoiced</option><option value="error">Needs attention</option></select></div>
+      {loaded && <div className="px-5 py-3 bg-surface-soft flex flex-wrap items-center justify-between gap-2 text-xs"><span>{selected.length} selected across the full list</span><div className="flex gap-4"><button type="button" disabled={pending || !matchingReady.length} onClick={() => setSelected(matchingReady)} className="text-brand-dark font-medium">Select only these {matchingReady.length} ready students</button><button type="button" disabled={pending} onClick={() => setSelected([])} className="text-muted">Clear selection</button></div></div>}
+      <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-surface-soft text-xs text-muted"><tr><th className="px-5 py-3 w-12"><input aria-label="Select this page" type="checkbox" checked={allVisibleSelected} disabled={pending || !visibleReady.length} onChange={e => toggle(visibleReady, e.target.checked)} className="accent-brand h-4 w-4" /></th>{["Student", "Enrolled subjects", "Monthly total", "Status / action"].map(h => <th key={h} className="text-left px-4 py-3 font-medium">{h}</th>)}</tr></thead><tbody>{visible.map(s => {
+        const p = byId.get(s.id); const rowState = stateOf(s.id); const enrolled = s.enrollments.filter(e => eligibleMonth(e.startMonth, e.endMonth, month));
+        return <StudentRow key={s.id}>
+          <tr className={`border-t border-border ${selected.includes(s.id) ? "bg-brand-soft/40" : "hover:bg-surface-soft/60"}`}>
+            <td className="px-5 py-3"><input type="checkbox" aria-label={`Select ${s.name}`} disabled={pending || rowState !== "ready"} checked={selected.includes(s.id)} onChange={e => toggle([s.id], e.target.checked)} className="accent-brand h-4 w-4" /></td>
+            <td className="px-4 py-3 min-w-40"><Link href={`/students/${s.id}`} className="font-medium hover:text-brand-dark">{s.name}</Link><span className="block text-xs text-muted mt-1">{[...new Set(enrolled.map(e => e.feePlan.level))].join(", ") || "No subjects assigned"}</span></td>
+            <td className="px-4 py-3 max-w-80"><span className="line-clamp-2 text-xs text-muted">{enrolled.map(e => e.feePlan.subject.name).join(" · ") || "Assign subjects from the student’s profile"}</span>{(extras[s.id]?.length ?? 0) > 0 && <span className="block text-xs text-brand-dark mt-1">+ {extras[s.id].length} extra charge(s)</span>}</td>
+            <td className="px-4 py-3 font-medium tabular-nums whitespace-nowrap">{p && rowState === "ready" ? formatRM(totalFor(p)) : "—"}</td>
+            <td className="px-4 py-3 min-w-48">{rowState === "existing" ? <Link className="text-xs text-brand-dark underline" href={`/invoices/${p?.existingId}`}>Already invoiced · View</Link> : rowState === "error" ? <div><p className="text-xs text-danger max-w-64">{p?.error}</p><Link href={`/students/${s.id}`} className="text-xs text-brand-dark underline">Fix student subjects</Link></div> : rowState === "ready" ? <div className="flex gap-3 items-center"><span className="text-xs text-success">Ready</span><button type="button" disabled={pending} onClick={() => setExpanded(expanded === s.id ? null : s.id)} className="text-xs text-brand-dark underline">{expanded === s.id ? "Close details" : canMisc ? "Details / extras" : "View details"}</button></div> : <span className="text-xs text-muted">Awaiting fee review</span>}</td>
+          </tr>
+          {expanded === s.id && p && rowState === "ready" && <tr className="bg-surface-soft border-t border-border"><td colSpan={5} className="px-5 sm:px-16 py-5"><div className="max-w-3xl space-y-3"><h3 className="text-sm font-medium">{s.name} · Invoice details</h3>{p.lines.map(l => <div key={l.enrollmentId} className="flex justify-between gap-4 text-sm"><span>{l.description}</span><span className="tabular-nums">{formatRM(l.amount)}</span></div>)}{(extras[s.id] ?? []).map((e, i) => <div key={i} className="grid grid-cols-[minmax(120px,1fr)_100px_80px_auto] gap-2 items-end"><label className="text-xs text-muted">Description<input aria-label={`${s.name} extra ${i + 1} description`} value={e.description} disabled={pending} onChange={event => changeExtra(s.id, i, { description: event.target.value })} className={`${field} block w-full mt-1`} /></label><label className="text-xs text-muted">Price (RM)<input type="number" min="0" step="0.01" aria-label={`${s.name} extra ${i + 1} price`} disabled={pending} value={e.unitPrice} onChange={event => changeExtra(s.id, i, { unitPrice: Number(event.target.value) })} className={`${field} block w-full mt-1`} /></label><label className="text-xs text-muted">Quantity<input type="number" min="0.01" step="0.01" aria-label={`${s.name} extra ${i + 1} quantity`} disabled={pending} value={e.quantity} onChange={event => changeExtra(s.id, i, { quantity: Number(event.target.value) })} className={`${field} block w-full mt-1`} /></label><button type="button" disabled={pending} onClick={() => setExtras(all => ({ ...all, [s.id]: all[s.id].filter((_, index) => index !== i) }))} className="text-xs text-muted pb-3">Remove</button></div>)}{canMisc && <button type="button" disabled={pending} onClick={() => setExtras(all => ({ ...all, [s.id]: [...(all[s.id] ?? []), { description: "", unitPrice: 0, quantity: 1 }] }))} className="text-xs font-medium text-brand-dark">+ Add extra charge</button>}</div></td></tr>}
+        </StudentRow>;
+      })}</tbody></table></div>
+      {!filtered.length && <p className="px-5 py-10 text-center text-sm text-muted">No students match these filters.</p>}
+      <div className="px-5 py-3 flex items-center justify-between gap-4 border-t border-border text-xs text-muted"><span>{filtered.length ? `${(currentPage - 1) * 25 + 1}–${Math.min(currentPage * 25, filtered.length)} of ${filtered.length} students` : "0 students"}</span><div className="flex items-center gap-4"><button type="button" disabled={pending || currentPage <= 1} onClick={() => setPage(currentPage - 1)} className="disabled:opacity-30">← Previous</button><span>{currentPage} / {pages}</span><button type="button" disabled={pending || currentPage >= pages} onClick={() => setPage(currentPage + 1)} className="disabled:opacity-30">Next →</button></div></div>
     </section>
-    {!!state.results.length && <section aria-live="polite" className="space-y-2"><p>{state.results.filter(r => r.invoiceId && !r.existing).length} created · {state.results.filter(r => r.existing).length} already existed · {state.results.filter(r => r.error).length} failed</p>{state.results.map(r => <p key={r.studentId}>{students.find(s => s.id === r.studentId)?.name}: {r.invoiceId ? <Link href={`/invoices/${r.invoiceId}`} className="underline">{r.existing ? "View existing invoice" : "View issued invoice"}</Link> : r.error}</p>)}</section>}
-  </form>;
+    <section className="rounded-xl border border-border bg-surface p-5"><h2 className="text-sm font-semibold mb-4">Invoice dates & notes</h2><div className="grid sm:grid-cols-[180px_180px_minmax(0,1fr)] gap-4"><label className="text-xs text-muted">Issue date<input type="date" value={issueDate} onChange={e => setIssueDate(e.target.value)} onBlur={e => setIssueDate(e.target.value)} disabled={pending} className={`${field} block w-full mt-1 text-foreground`} /></label><label className="text-xs text-muted">Due date (optional)<input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} onBlur={e => setDueDate(e.target.value)} disabled={pending} className={`${field} block w-full mt-1 text-foreground`} /></label><label className="text-xs text-muted">Notes (optional)<input value={notes} onChange={e => setNotes(e.target.value)} maxLength={2000} disabled={pending} className={`${field} block w-full mt-1 text-foreground`} /></label></div></section>
+    {!!results.length && <section role="status" className="border border-border bg-surface rounded-xl px-5 py-4"><p className="font-medium text-sm">{results.filter(r => r.invoiceId && !r.existing).length} created · {results.filter(r => r.existing).length} already existed · {results.filter(r => r.error).length} failed</p>{results.filter(r => r.error).map(r => <p key={r.studentId} className="text-xs text-danger mt-2">{students.find(s => s.id === r.studentId)?.name}: {r.error}</p>)}<Link href="/invoices" className="inline-block text-xs text-brand-dark underline mt-3">View invoice list →</Link></section>}
+    <div className="sticky bottom-3 z-20 rounded-xl border border-border-strong bg-surface shadow-lg px-5 py-4 flex flex-wrap items-center justify-between gap-4"><div><p className="text-sm font-semibold">{selectedPreviews.length} invoices selected <span className="text-muted font-normal mx-2">·</span> {formatRM(total)}</p><p className="text-xs text-muted mt-1">Creates unpaid invoices. Sending messages is a separate step.</p></div><button type="button" onClick={issue} disabled={pending || !loaded || !selectedPreviews.length || !issueDate} className="bg-brand text-white rounded-lg px-6 py-3 text-sm font-semibold disabled:opacity-40">{pending ? "Working…" : `Issue ${selectedPreviews.length || "selected"} invoice${selectedPreviews.length === 1 ? "" : "s"}`}</button></div>
+  </div>;
 }
+import { Fragment, type ReactNode } from "react";
+function StudentRow({ children }: { children: ReactNode }) { return <Fragment>{children}</Fragment>; }

@@ -32,3 +32,25 @@ export async function saveEnrollment(_prev: ActionState, form: FormData): Promis
   } catch (error) { return actionError((error as { code?: string }).code ? "Unable to save enrolment. Please retry." : error instanceof Error ? error.message : "Unable to save enrolment."); }
   revalidatePath(`/students/${studentId}`); revalidatePath("/invoices/monthly"); return { status: "idle" };
 }
+
+export async function assignStudentSubjects(input: { studentId: string; startMonth: string; planIds: string[] }): Promise<{ error?: string }> {
+  requireFeature("tuitionBilling"); await requireAdmin();
+  if (!validMonth(input.startMonth) || !Array.isArray(input.planIds) || !input.planIds.length || input.planIds.length > 30 || new Set(input.planIds).size !== input.planIds.length) return { error: "Choose at least one subject and a valid start month." };
+  try {
+    await prisma.$transaction(async tx => {
+      const locked = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Student" WHERE "id" = ${input.studentId} FOR UPDATE`;
+      if (!locked.length) throw new Error("Student not found.");
+      const student = await tx.student.findUnique({ where: { id: input.studentId } });
+      if (!student?.active) throw new Error("Reactivate the student before assigning new subjects.");
+      const plans = await tx.feePlan.findMany({ where: { id: { in: input.planIds }, active: true, subject: { active: true } }, include: { subject: true, rates: true } });
+      if (plans.length !== input.planIds.length || new Set(plans.map(p => p.subjectId)).size !== plans.length) throw new Error("Choose one active price per subject.");
+      const others = await tx.studentEnrollment.findMany({ where: { studentId: input.studentId } });
+      for (const plan of plans) {
+        if (!plan.rates.some(r => r.effectiveMonth <= input.startMonth)) throw new Error(`${plan.subject.name} has no price for the start month. Set it in Subject fees first.`);
+        if (others.some(e => e.subjectId === plan.subjectId && monthsOverlap(input.startMonth, null, e.startMonth, e.endMonth))) throw new Error(`${plan.subject.name} is already enrolled during that period. End its earlier enrolment first.`);
+        await tx.studentEnrollment.create({ data: { studentId: input.studentId, subjectId: plan.subjectId, feePlanId: plan.id, startMonth: input.startMonth } });
+      }
+    });
+  } catch (error) { return { error: (error as { code?: string }).code ? "Subjects could not be saved. Reload and try again." : error instanceof Error ? error.message : "Unable to assign subjects." }; }
+  revalidatePath(`/students/${input.studentId}`); revalidatePath("/invoices/monthly"); return {};
+}

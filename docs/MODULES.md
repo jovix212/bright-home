@@ -93,11 +93,12 @@ real client's database by accident.
 - **Routes:** `src/app/(app)/settings/subject-fees/`, `src/app/(app)/invoices/monthly/`.
 - **Actions:** `fee-plans.ts`, `enrolments.ts`, `monthly-invoices.ts`, `teacher-access.ts` under `src/app/actions/`.
 - **Libs:** `tuition-calculation.ts`, `tuition-billing.ts`, `billing-access.ts` under `src/lib/`.
-- **Components:** `BillingActionForm.tsx`, `EnrollmentPanel.tsx`, `TeacherBillingAccessForm.tsx`.
+- **Components:** `BillingActionForm.tsx`, `EnrollmentPanel.tsx`, `StudentSubjectPicker.tsx`, `TeacherBillingAccessForm.tsx`; `FeeMatrix.tsx` under the subject-fees route.
 - **Models:** `Subject`, `FeePlan`, `FeePlanRate`, `StudentEnrollment`, `UserPermission`, `StudentBillingAccess`; additive `Invoice.billingMonth` and `InvoiceItem.kind/enrollmentId/rateId`.
 - **Permissions:** `invoice.monthly.create`, `invoice.misc.add`. OWNER manages catalogue/enrolments/access. STAFF needs explicit role grants. TEACHER uses individual grants and assigned students only, including those students' other subjects. Changing roles clears individual billing access.
 - **Integration seams:** student detail enrolments/billing link; scoped student/invoice lists/detail/print; user management; limited teacher home/sidebar; effective user permissions in `auth.ts`; feature/settings navigation; seeds/reset ordering. Retain these seams when copying the module, remove them when extracting it.
 - **Migration:** `prisma/migrations/20261014000000_add_tuition_billing/`; installs permission definitions without granting STAFF rights. Existing manual invoices retain a null billing month and legacy items. Monthly items snapshot their price; one monthly invoice per student/month is enforced in the database. Monthly invoices cannot be hard-deleted.
+- **UI:** subject × school-level price matrix; multi-subject assignment on student profiles; paginated billing roster with search, level/status filters and automatic selection of ready students.
 - **Processing:** personalised preview, per-student extras, groups of up to 25, separate serializable student transactions, safe repeat/concurrency handling. Browser closure interrupts further generation; rerunning discovers already-created monthly invoices. This is not a persistent delivery queue.
 - **Excluded:** family payment allocation/credits, payroll/commissions, parent portal and automated WhatsApp delivery.
 - **Verification/handoff:** `tests/tuition-billing.test.mjs`, `docs/TUITION_BILLING_DEV.md`.
