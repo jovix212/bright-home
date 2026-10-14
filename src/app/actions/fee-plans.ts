@@ -20,6 +20,23 @@ export async function createSubject(_prev: ActionState, form: FormData): Promise
   revalidatePath("/settings/subject-fees"); return { status: "idle" };
 }
 
+export async function updateSubject(input: { id: string; name: string; code: string }): Promise<{ error?: string }> {
+  await owner();
+  const parsed = z.object({ id: z.string().min(1), code, name: z.string().trim().min(1).max(120) }).safeParse(input);
+  if (!parsed.success) return { error: "Enter a subject name and a valid unique code (letters, numbers, hyphens or underscores)." };
+  try {
+    await prisma.$transaction(async tx => {
+      const { id, name, code } = parsed.data;
+      await tx.subject.update({ where: { id }, data: { name, code } });
+      const plans = await tx.feePlan.findMany({ where: { subjectId: id } });
+      // Future invoices use the revised name; issued item descriptions remain stored snapshots.
+      for (const plan of plans) await tx.feePlan.update({ where: { id: plan.id }, data: { label: `${name} · ${plan.level}` } });
+    });
+  } catch (error) { return { error: (error as { code?: string }).code === "P2002" ? "That subject code is already used. Choose another code." : "Unable to update the subject. Reload and try again." }; }
+  revalidatePath("/settings/subject-fees"); revalidatePath("/students", "layout"); revalidatePath("/invoices/monthly");
+  return {};
+}
+
 export async function createFeePlan(_prev: ActionState, form: FormData): Promise<ActionState> {
   await owner();
   const parsed = z.object({ code, label: z.string().trim().min(1).max(160), subjectId: z.string().min(1),
@@ -53,13 +70,13 @@ export async function setCatalogueActive(_prev: ActionState, form: FormData): Pr
   revalidatePath("/settings/subject-fees"); return { status: "idle" };
 }
 
-export async function saveFeeMatrix(input: { month: string; mode: string; cells: { subjectId: string; level: string; amount: number }[] }): Promise<{ error?: string }> {
+export async function saveFeeMatrix(input: { month: string; cells: { subjectId: string; level: string; amount: number }[] }): Promise<{ error?: string }> {
   await owner();
-  const parsed = z.object({ month: z.string().refine(validMonth), mode: z.string().trim().max(80), cells: z.array(z.object({
+  const parsed = z.object({ month: z.string().refine(validMonth), cells: z.array(z.object({
     subjectId: z.string().min(1), level: z.string().trim().min(1).max(80), amount: z.number().finite().nonnegative().max(1_000_000),
   })).min(1).max(500) }).safeParse(input);
   if (!parsed.success) return { error: "Enter valid prices and an effective month." };
-  const { month, mode, cells } = parsed.data;
+  const { month, cells } = parsed.data;
   if (new Set(cells.map(c => `${c.subjectId}:${c.level}`)).size !== cells.length) return { error: "A price cell was submitted twice." };
   try {
     await prisma.$transaction(async tx => {
@@ -70,10 +87,10 @@ export async function saveFeeMatrix(input: { month: string; mode: string; cells:
       for (const cell of cells) {
         const subject = await tx.subject.findUnique({ where: { id: cell.subjectId } });
         if (!subject?.active) throw new Error("A subject was archived. Reload the table before saving.");
-        const plans = await tx.feePlan.findMany({ where: { subjectId: cell.subjectId, level: cell.level, mode, active: true } });
-        if (plans.length > 1) throw new Error(`${subject.name}, ${cell.level} has multiple price tags. Use a distinct class mode for each.`);
-        const plan = plans[0] ?? await tx.feePlan.create({ data: { subjectId: subject.id, level: cell.level, mode,
-          code: `fee-${crypto.randomUUID()}`, label: `${subject.name} · ${cell.level}${mode ? ` · ${mode}` : ""}` } });
+        const plans = await tx.feePlan.findMany({ where: { subjectId: cell.subjectId, level: cell.level, mode: "", active: true } });
+        if (plans.length > 1) throw new Error(`${subject.name}, ${cell.level} has multiple price tags. Archive the extra tag in Price history.`);
+        const plan = plans[0] ?? await tx.feePlan.create({ data: { subjectId: subject.id, level: cell.level,
+          code: `fee-${crypto.randomUUID()}`, label: `${subject.name} · ${cell.level}` } });
         const existing = await tx.feePlanRate.findUnique({ where: { feePlanId_effectiveMonth: { feePlanId: plan.id, effectiveMonth: month } } });
         const amount = Math.round(cell.amount * 100) / 100;
         if (existing) {

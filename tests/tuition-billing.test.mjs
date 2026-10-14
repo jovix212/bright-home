@@ -148,3 +148,18 @@ test("a batch preserves issued results when billing access is revoked before the
   const result = await actions.issueMonthlyInvoices({ month: "2026-10", issueDate: "2026-10-01", dueDate: "", notes: "", students: [{ studentId: "first", fingerprint: "a", extras: [] }, { studentId: "second", fingerprint: "b", extras: [] }] });
   assert.equal(result[0].invoiceId, "issued-first"); assert.match(result[1].error, /Billing access changed/); assert.equal(issues, 1);
 });
+
+test("subject editing changes future plan labels without touching stored invoice prices", async () => {
+  const subjectWrites = []; const labelWrites = [];
+  const db = { subject: { update: async input => subjectWrites.push(input) }, feePlan: {
+    findMany: async () => [{ id: "BM-F1", level: "Form 1" }, { id: "BM-F2", level: "Form 2" }],
+    update: async input => labelWrites.push(input),
+  } };
+  const actions = load("src/app/actions/fee-plans.ts", { "@/lib/db": { prisma: { $transaction: async fn => fn(db) } },
+    "@/lib/auth": { requireAdmin: async () => ({ role: "OWNER" }) }, "@/config/feature-guards": { requireFeature() {} }, "next/cache": { revalidatePath() {} },
+  });
+  const result = await actions.updateSubject({ id: "BM", name: "Malay Language", code: "MALAY" });
+  assert.equal(result.error, undefined); assert.equal(subjectWrites[0].where.id, "BM");
+  assert.equal(subjectWrites[0].data.code, "MALAY"); assert.equal(labelWrites[0].data.label, "Malay Language · Form 1");
+  assert.equal(labelWrites[1].data.label, "Malay Language · Form 2");
+});
