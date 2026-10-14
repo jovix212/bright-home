@@ -62,3 +62,5 @@ All editable period/date fields now use shared dropdown selectors in `src/compon
 ## Subject catalogue simplification — 14 October 2026
 
 User removed custom Add column and class mode from the requested workflow. Pricing now uses fixed Standard 1–6 / Form 1–5 columns, with no class-mode input or display. Existing database fields/prices remain intact for compatibility. Each active subject row has Edit subject for its name and unique short code. Renaming updates future plan labels in a transaction; issued item descriptions and amounts remain untouched. Browser verified the edit fields and simplified table; 34 tests, lint and TypeScript pass. No test records were recreated.
+
+Expenses UI follow-up: aligned list/form headings and content, organised search/date/export controls in a responsive filter panel, removed unused summary slots when no expenses exist, matched form field styling, and corrected the mobile table footer. Browser verified desktop/mobile layouts and filter/clear pagination reset. No expense records were modified.

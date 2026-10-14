@@ -62,7 +62,7 @@ export function ExpenseForm({
             required
             defaultValue={expense?.amount ?? ""}
             placeholder="0.00"
-            className="w-full px-3 py-2 text-sm rounded-md ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]"
+            className="w-full px-3 py-2 text-sm rounded-lg border border-border-strong focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]"
           />
           <FieldError error={errors.amount} />
         </div>
@@ -75,7 +75,7 @@ export function ExpenseForm({
             name="category"
             required
             defaultValue={expense?.category ?? ""}
-            className="w-full px-3 py-2 text-sm rounded-md ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]"
+            className="w-full px-3 py-2 text-sm rounded-lg border border-border-strong focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]"
           >
             <option value="">Select category…</option>
             {categories.map((c) => (
@@ -91,7 +91,7 @@ export function ExpenseForm({
             required
             defaultValue={expense?.vendor ?? ""}
             placeholder="e.g. Tesco, TNB"
-            className="w-full px-3 py-2 text-sm rounded-md ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]"
+            className="w-full px-3 py-2 text-sm rounded-lg border border-border-strong focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]"
           />
           <FieldError error={errors.vendor} />
         </div>
@@ -103,7 +103,7 @@ export function ExpenseForm({
           name="description"
           defaultValue={expense?.description ?? ""}
           placeholder="Brief description (optional)"
-          className="w-full px-3 py-2 text-sm rounded-md ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]"
+          className="w-full px-3 py-2 text-sm rounded-lg border border-border-strong focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]"
         />
       </div>
 
@@ -113,7 +113,7 @@ export function ExpenseForm({
           <select
             name="paymentMethod"
             defaultValue={expense?.paymentMethod ?? ""}
-            className="w-full px-3 py-2 text-sm rounded-md ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]"
+            className="w-full px-3 py-2 text-sm rounded-lg border border-border-strong focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]"
           >
             <option value="">— select —</option>
             <option value="Cash">Cash</option>
@@ -131,7 +131,7 @@ export function ExpenseForm({
             type="url"
             defaultValue={expense?.receiptUrl ?? ""}
             placeholder="https://…"
-            className="w-full px-3 py-2 text-sm rounded-md ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]"
+            className="w-full px-3 py-2 text-sm rounded-lg border border-border-strong focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]"
           />
         </div>
       </div>
@@ -143,7 +143,7 @@ export function ExpenseForm({
           rows={2}
           defaultValue={expense?.notes ?? ""}
           placeholder="Any additional notes…"
-          className="w-full px-3 py-2 text-sm rounded-md ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)] resize-none"
+          className="w-full px-3 py-2 text-sm rounded-lg border border-border-strong focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)] resize-none"
         />
       </div>
 
@@ -160,7 +160,7 @@ export function ExpenseForm({
 
       <div className="pt-2">
         <SubmitButton
-          className="px-5 py-2 rounded-md bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white text-sm font-medium transition disabled:opacity-60 disabled:cursor-not-allowed"
+          className="px-5 py-2.5 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white text-sm font-medium transition disabled:opacity-60 disabled:cursor-not-allowed"
         >
           {submitLabel}
         </SubmitButton>

@@ -15,17 +15,16 @@ import { DateRangeFilter } from "./DateRangeFilter";
 const PER_PAGE = 25;
 
 function formatDate(d: Date) {
-  return new Date(d).toLocaleDateString("en-MY", { day: "2-digit", month: "short", year: "numeric" });
+  return new Date(d).toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "2-digit", month: "short", year: "numeric" });
 }
 
-// `sub` renders in a reserved slot so cards with and without one stay the same
-// height across the row.
-function SummaryCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
+// Show actual category summaries, without reserving empty cards when no data exists.
+function SummaryCard({ label, value, sub, compact = false }: { label: string; value: string; sub?: string; compact?: boolean }) {
   return (
-    <div className="rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] p-4">
+    <div className={`rounded-xl border border-border bg-surface p-4 ${compact ? "flex items-center justify-between gap-4" : ""}`}>
       <p className="text-xs text-[var(--muted)] mb-1 truncate">{label}</p>
       <p className="text-lg font-semibold text-[var(--foreground)]">{value}</p>
-      <p className="text-xs text-[var(--muted-soft)] mt-0.5 truncate min-h-[1rem]">{sub ?? ""}</p>
+      {sub && <p className="text-xs text-muted mt-0.5 truncate">{sub}</p>}
     </div>
   );
 }
@@ -96,6 +95,7 @@ export default async function ExpensesPage({
     <>
       <PageHeader
         title="Expenses"
+        subtitle="Track centre spending and review expenses by date, vendor or category."
         actions={
           canCreate ? (
             <Link
@@ -108,14 +108,15 @@ export default async function ExpensesPage({
         }
       />
 
-      <div className="px-4 md:px-10 pb-12 max-w-5xl mx-auto">
+      <div className="px-4 md:px-10 pb-12"><div className="max-w-5xl mx-auto">
         {/* Summary cards — all cover the same period as the headline.
             No record-count card here: the table footer already reports it, and
             beside three ringgit figures a bare count read as noise. */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
+        <div className={`grid grid-cols-1 ${topCategories.length === 1 ? "sm:grid-cols-2" : topCategories.length > 1 ? "sm:grid-cols-3" : ""} gap-3 mb-5`}>
           <SummaryCard
             label={isFiltered ? "Total in filter" : "Spent this month"}
             value={formatRM(summaryTotal)}
+            compact={topCategories.length === 0}
           />
           {/* A bare "Salaries" heading reads as a fixed metric rather than
               "whatever you spent most on in this period", so the card is
@@ -131,17 +132,11 @@ export default async function ExpensesPage({
         </div>
 
         {/* Search + date range filter + export */}
-        <div className="flex flex-col lg:flex-row gap-3 lg:items-center mb-6">
-          <div className="w-full lg:max-w-xs">
-            <Suspense>
-              <SearchInput placeholder="Search vendor or category…" />
-            </Suspense>
+        <div className="rounded-xl border border-border bg-surface p-4 sm:p-5 mb-5 space-y-4">
+          <div className="w-full sm:max-w-sm">
+            <Suspense><SearchInput placeholder="Search vendor or category…" /></Suspense>
           </div>
-          <div className="flex-1 min-w-0">
-            <Suspense>
-              <DateRangeFilter from={from ?? ""} to={to ?? ""} canExport={canExport} />
-            </Suspense>
-          </div>
+          <Suspense><DateRangeFilter from={from ?? ""} to={to ?? ""} canExport={canExport} /></Suspense>
         </div>
 
         {/* Expense table */}
@@ -153,7 +148,7 @@ export default async function ExpensesPage({
             }
           </div>
         ) : (
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-[var(--border)] bg-[var(--surface-soft)]">
@@ -194,7 +189,8 @@ export default async function ExpensesPage({
               </tbody>
               <tfoot>
                 <tr className="border-t border-[var(--border)] bg-[var(--surface-soft)]">
-                  <td colSpan={4} className="px-5 py-3 text-xs font-semibold text-[var(--muted)] uppercase tracking-wider">
+                  <td colSpan={3} className="sm:hidden px-5 py-3 text-xs font-semibold text-muted">Total ({total} {total === 1 ? "record" : "records"})</td>
+                  <td colSpan={4} className="hidden sm:table-cell px-5 py-3 text-xs font-semibold text-[var(--muted)] uppercase tracking-wider">
                     Total ({total} {total === 1 ? "record" : "records"})
                   </td>
                   <td className="px-5 py-3 text-right font-bold text-[var(--foreground)]">
@@ -221,7 +217,7 @@ export default async function ExpensesPage({
             }}
           />
         </div>
-      </div>
+      </div></div>
     </>
   );
 }

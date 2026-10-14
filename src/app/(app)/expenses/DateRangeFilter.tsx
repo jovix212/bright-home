@@ -25,6 +25,7 @@ export function DateRangeFilter({
     const params = new URLSearchParams(searchParams.toString());
     if (fromVal) params.set("from", fromVal); else params.delete("from");
     if (toVal) params.set("to", toVal); else params.delete("to");
+    params.delete("page");
     router.push(`${pathname}?${params.toString()}`);
   }
 
@@ -34,6 +35,7 @@ export function DateRangeFilter({
     const params = new URLSearchParams(searchParams.toString());
     params.delete("from");
     params.delete("to");
+    params.delete("page");
     router.push(`${pathname}?${params.toString()}`);
   }
 
@@ -68,38 +70,39 @@ export function DateRangeFilter({
   const hasFilter = !!(fromVal || toVal);
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="flex flex-wrap items-center gap-2 rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] px-3 py-2">
-        <label className="text-xs text-[var(--muted)] shrink-0">From</label>
-        <DatePicker label="From" value={fromVal} onChange={setFromVal} className="w-56" />
-        <span className="text-[var(--muted-soft)] text-xs">—</span>
-        <label className="text-xs text-[var(--muted)] shrink-0">To</label>
-        <DatePicker label="To" value={toVal} onChange={setToVal} className="w-56" />
-      </div>
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="w-full sm:w-56 text-xs font-medium text-muted">From date
+        <DatePicker label="From" value={fromVal} onChange={setFromVal} className="w-full mt-1.5" />
+      </label>
+      <label className="w-full sm:w-56 text-xs font-medium text-muted">To date
+        <DatePicker label="To" value={toVal} onChange={setToVal} className="w-full mt-1.5" />
+      </label>
 
       <button
+        type="button"
         onClick={applyFilter}
-        className="h-10 px-4 text-sm font-medium rounded-xl bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white transition shrink-0"
+        className="h-10 px-4 text-sm font-medium rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white transition shrink-0"
       >
         Filter
       </button>
 
       {hasFilter && (
         <button
+          type="button"
           onClick={clearFilter}
-          className="h-10 px-4 text-sm text-[var(--muted)] hover:text-[var(--foreground)] rounded-xl ring-1 ring-[var(--border)] transition shrink-0"
+          className="h-10 px-4 text-sm text-[var(--muted)] hover:text-[var(--foreground)] rounded-lg ring-1 ring-[var(--border)] transition shrink-0"
         >
           Clear
         </button>
       )}
 
-      <div className="flex-1" />
+      <div className="hidden sm:block flex-1" />
 
       {canExport && (
       <a
         href={exportUrl}
         download
-        className="flex items-center gap-1.5 h-10 px-4 text-sm font-medium rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-soft)] text-[var(--foreground)] transition shrink-0"
+        className="flex items-center gap-1.5 h-10 px-4 text-sm font-medium rounded-lg ring-1 ring-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-soft)] text-[var(--foreground)] transition shrink-0"
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
