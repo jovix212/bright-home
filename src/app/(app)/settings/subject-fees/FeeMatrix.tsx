@@ -1,4 +1,5 @@
 "use client";
+import { MonthYearPicker } from "@/components/form/DatePicker";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -47,7 +48,7 @@ export function FeeMatrix({ subjects, initialMonth }: { subjects: Subject[]; ini
     {adding && <div className="rounded-xl border border-border bg-surface p-5"><BillingActionForm action={createSubject} label="Add subject"><div className="grid sm:grid-cols-2 gap-4 max-w-xl"><label className="text-sm">Subject name<input className={`${field} block w-full mt-1`} name="name" required placeholder="Bahasa Melayu" /></label><label className="text-sm">Short code<input className={`${field} block w-full mt-1`} name="code" required placeholder="BM" /></label></div></BillingActionForm></div>}
     <section className="rounded-xl border border-border bg-surface overflow-hidden">
       <div className="flex flex-wrap items-end gap-4 px-5 py-4 border-b border-border bg-surface-soft">
-        <label className="text-xs font-medium text-muted">Prices effective from<input type="month" value={month} onChange={e => { setMonth(e.target.value); reset(); }} onBlur={e => { if (e.target.value !== month) { setMonth(e.target.value); reset(); } }} disabled={pending || changes.length > 0} className={`${field} block mt-1 text-foreground`} /></label>
+        <label className="text-xs font-medium text-muted">Prices effective from<MonthYearPicker label="Prices effective from" value={month} required onChange={value => { setMonth(value); reset(); }} disabled={pending || changes.length > 0} className="mt-1 w-56 text-foreground" /></label>
         <label className="text-xs font-medium text-muted">Class mode (optional)<input list="fee-class-modes" value={mode} placeholder="Standard fees" onChange={e => { setMode(e.target.value); reset(); }} disabled={pending || changes.length > 0} className={`${field} block mt-1 text-foreground w-44`} /><datalist id="fee-class-modes">{modes.filter(Boolean).map(m => <option key={m} value={m} />)}</datalist></label>
         <div className="flex-1 min-w-48 text-sm text-muted pb-2">Enter RM per month. A blank cell means no price is set; enter 0 for a free subject.</div>
       </div>

@@ -1,4 +1,5 @@
 "use client";
+import { DatePicker } from "@/components/form/DatePicker";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -61,22 +62,12 @@ export function OutreachDateRangeFilter({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="flex items-center gap-2 h-10 rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] px-3">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] px-3 py-2">
         <label className="text-xs text-[var(--muted)] shrink-0">From</label>
-        <input
-          type="date"
-          value={fromValue}
-          onChange={(event) => setFromValue(event.target.value)}
-          className="text-sm bg-transparent outline-none text-[var(--foreground)] cursor-pointer"
-        />
+        <DatePicker label="From" value={fromValue} onChange={setFromValue} className="w-56" />
         <span className="text-[var(--muted-soft)] text-xs">—</span>
         <label className="text-xs text-[var(--muted)] shrink-0">To</label>
-        <input
-          type="date"
-          value={toValue}
-          onChange={(event) => setToValue(event.target.value)}
-          className="text-sm bg-transparent outline-none text-[var(--foreground)] cursor-pointer"
-        />
+        <DatePicker label="To" value={toValue} onChange={setToValue} className="w-56" />
       </div>
 
       <button onClick={applyFilter} className="h-10 px-4 text-sm font-medium rounded-xl bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white transition">

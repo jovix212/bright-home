@@ -1,4 +1,5 @@
 "use client";
+import { DatePicker } from "@/components/form/DatePicker";
 
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -68,22 +69,12 @@ export function DateRangeFilter({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="flex items-center gap-2 h-10 rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] px-3">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] px-3 py-2">
         <label className="text-xs text-[var(--muted)] shrink-0">From</label>
-        <input
-          type="date"
-          value={fromVal}
-          onChange={(e) => setFromVal(e.target.value)}
-          className="text-sm bg-transparent outline-none text-[var(--foreground)] cursor-pointer"
-        />
+        <DatePicker label="From" value={fromVal} onChange={setFromVal} className="w-56" />
         <span className="text-[var(--muted-soft)] text-xs">—</span>
         <label className="text-xs text-[var(--muted)] shrink-0">To</label>
-        <input
-          type="date"
-          value={toVal}
-          onChange={(e) => setToVal(e.target.value)}
-          className="text-sm bg-transparent outline-none text-[var(--foreground)] cursor-pointer"
-        />
+        <DatePicker label="To" value={toVal} onChange={setToVal} className="w-56" />
       </div>
 
       <button

@@ -52,3 +52,9 @@ Monthly billing is a paginated roster (25 visible rows) with search, level/statu
 Live browser verification: saved BM/English Form 2 rates (RM65/RM75); created an empty student; assigned both in one action (RM140); deactivated/reactivated Other Demo and confirmed a contact save preserved inactivity; issued two ready October invoices while skipping Ali's existing invoice. November review selected all three ready students for RM410. The three-record fixture checks the workflow; a 500-record live load test has not been run. Screenshots are in `docs/tuition-ux-review/`.
 
 Final revision verification: 33 automated tests, lint, TypeScript and production build passed. Ready for user review on the local preview; no deployment performed.
+
+## Clean testing workspace and date selectors — 14 October 2026
+
+At the user's explicit request, all local students, invoice items/invoices, enrolments and student billing assignments were cleared from `bright_home_dev` in one transaction. Subject catalogue/rates, users and organisation settings were retained; invoice counter reset to zero. Backup: `/private/tmp/bright-home-before-cleanup-20261014.sql` (local, restricted permissions). Do not rerun the fictional fixture script during the user's clean testing session, as it would recreate the sample students.
+
+All editable period/date fields now use shared dropdown selectors in `src/components/form/DatePicker.tsx`: month/year for pricing, enrolments and billing periods; day/month/year for exact invoice/expense/outreach dates and filters. Optional dates can be cleared; day choices follow the selected month/year, including leap years. Browser checks confirmed year/month selection, leap-day adjustment, optional clearing and the empty student roster. 33 tests, lint and TypeScript checks passed. The dev server remains running for user testing.

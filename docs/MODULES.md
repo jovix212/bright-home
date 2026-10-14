@@ -31,7 +31,7 @@ Login & roles (`src/lib/auth.ts` — **HMAC cookie sessions, needs
 `SESSION_SECRET`**, no Session table), org branding (`settings/org`,
 `src/lib/org.ts`, `OrgSettings`), dashboard shell (`src/app/(app)/page.tsx` —
 cards inside are flag-gated), admin user management (`src/app/(app)/admin/`),
-shared UI kit (`src/components/`), shared libs (`db.ts`, `flash.ts`,
+shared UI kit (`src/components/`), shared date controls (`src/components/form/DatePicker.tsx`: date and month/year selectors), shared libs (`db.ts`, `flash.ts`,
 `format.ts`, `forms.ts`, `users.ts`).
 
 Foundation env vars: `DATABASE_URL`, `SESSION_SECRET` (+ optional

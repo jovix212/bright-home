@@ -1,4 +1,5 @@
 "use client";
+import { DatePicker } from "@/components/form/DatePicker";
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -12,7 +13,7 @@ interface StudentLite { id: string; name: string; parentName: string; }
 interface PresetLite   { id: string; description: string; defaultPrice: number; priceLabel: string | null; }
 interface Item         { description: string; unitPrice: number; quantity: number; unitPriceLabel: string; }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
 function CreateButton({ count, disabled }: { count: number; disabled: boolean }) {
   const { pending } = useFormStatus();
@@ -243,13 +244,13 @@ export function NewInvoiceForm({
       <section className="rounded-2xl border border-border bg-[var(--surface)] p-5 grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
           <label className="block text-xs font-medium text-[var(--muted)] mb-1.5">Issue date</label>
-          <input type="date" name="issueDate" defaultValue={today()} className={inputCls} />
+          <DatePicker label="Issue date" name="issueDate" defaultValue={today()} required className="w-full" />
         </div>
         <div>
           <label className="block text-xs font-medium text-[var(--muted)] mb-1.5">
             Due date <span className="text-[var(--muted-soft)]">(optional — triggers attention alert)</span>
           </label>
-          <input type="date" name="dueDate" className={inputCls} />
+          <DatePicker label="Due date" name="dueDate" className="w-full" />
         </div>
         <div>
           <label className="block text-xs font-medium text-[var(--muted)] mb-1.5">Notes (optional, shown on invoice)</label>

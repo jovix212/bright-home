@@ -1,4 +1,5 @@
 "use client";
+import { MonthYearPicker } from "@/components/form/DatePicker";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -26,7 +27,7 @@ export function StudentSubjectPicker({ studentId, plans, month, existing, active
     <button type="button" disabled={!active} onClick={() => { setOpen(!open); setError(""); }} className="rounded-lg bg-brand text-white px-4 py-2 text-sm font-medium disabled:opacity-40">{open ? "Close subject selection" : "+ Assign subjects"}</button>
     {!active && <span className="text-xs text-muted ml-3">Reactivate to add subjects.</span>}
     {open && <div className="mt-4 rounded-lg border border-border-strong bg-surface-soft p-4 space-y-4">
-      <div className="grid sm:grid-cols-2 gap-4"><label className="text-xs font-medium text-muted">Student’s school level<select aria-label="Student school level" value={level} onChange={e => { setLevel(e.target.value); setChosen([]); }} disabled={pending} className="block w-full mt-1 border border-border-strong rounded-lg bg-surface p-2 text-sm text-foreground"><option value="">Choose level</option>{levels.map(l => <option key={l}>{l}</option>)}</select></label><label className="text-xs font-medium text-muted">Bill from<input aria-label="Subjects start month" type="month" value={startMonth} disabled={pending} onChange={e => { setStartMonth(e.target.value); setChosen([]); }} onBlur={e => { if (e.target.value !== startMonth) { setStartMonth(e.target.value); setChosen([]); } }} className="block w-full mt-1 border border-border-strong rounded-lg bg-surface p-2 text-sm text-foreground" /></label></div>
+      <div className="grid sm:grid-cols-2 gap-4"><label className="text-xs font-medium text-muted">Student’s school level<select aria-label="Student school level" value={level} onChange={e => { setLevel(e.target.value); setChosen([]); }} disabled={pending} className="block w-full mt-1 border border-border-strong rounded-lg bg-surface p-2 text-sm text-foreground"><option value="">Choose level</option>{levels.map(l => <option key={l}>{l}</option>)}</select></label><label className="text-xs font-medium text-muted">Bill from<MonthYearPicker label="Subjects start" value={startMonth} required disabled={pending} onChange={value => { setStartMonth(value); setChosen([]); }} className="w-full mt-1" /></label></div>
       {error && <p role="alert" className="text-danger text-sm">{error}</p>}
       {level ? <div className="divide-y divide-border rounded-lg bg-surface border border-border">{visible.map(p => {
         const rate = effectiveRate(p.rates, startMonth);

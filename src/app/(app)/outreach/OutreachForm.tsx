@@ -1,4 +1,5 @@
 "use client";
+import { DatePicker } from "@/components/form/DatePicker";
 
 import Link from "next/link";
 import { useActionState } from "react";
@@ -75,13 +76,7 @@ export function OutreachForm({
         </div>
         <div>
           <label className="block text-xs font-medium text-[var(--muted)] mb-1.5">Date</label>
-          <input
-            type="date"
-            name="date"
-            required
-            defaultValue={initial?.date ?? today()}
-            className={inputClass}
-          />
+          <DatePicker label="Date" name="date" required defaultValue={initial?.date ?? today()} className="w-full" />
           <FieldError error={errors.date} />
         </div>
       </div>

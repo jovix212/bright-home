@@ -1,4 +1,5 @@
 "use client";
+import { DatePicker } from "@/components/form/DatePicker";
 
 import { useActionState } from "react";
 import { ActionState, idleState } from "@/lib/forms";
@@ -36,9 +37,8 @@ export function ExpenseForm({
   const errors = state.status === "error" ? state.fieldErrors ?? {} : {};
 
   const formatDate = (d?: Date | string) => {
-    if (!d) return new Date().toISOString().slice(0, 10);
-    const dt = typeof d === "string" ? new Date(d) : d;
-    return dt.toISOString().slice(0, 10);
+    const dt = d ? typeof d === "string" ? new Date(d) : d : new Date();
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(dt);
   };
 
   return (
@@ -49,13 +49,7 @@ export function ExpenseForm({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="block text-xs font-medium text-[var(--muted)] mb-1">Date</label>
-          <input
-            name="date"
-            type="date"
-            required
-            defaultValue={formatDate(expense?.date)}
-            className="w-full px-3 py-2 text-sm rounded-md ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]"
-          />
+          <DatePicker label="Date" name="date" required defaultValue={formatDate(expense?.date)} className="w-full" />
           <FieldError error={errors.date} />
         </div>
         <div>
