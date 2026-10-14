@@ -62,6 +62,10 @@ data, not client data.
 
 - `REVAMP_PLAN.md` §2 DO-NOTs still bind: **no schema changes, money stays
   `Float`, no dependency upgrades.**
+  Scoped exception authorised by the user on 14 Oct 2026: additive subject fee
+  plans, dated enrolments, monthly invoice provenance/uniqueness and individual
+  teacher billing access, as specified in the saved invoice enhancement plan.
+  Preserve legacy invoice data and Float money fields; no dependency upgrades.
 - Has `src/config/features.ts` and `docs/MODULES.md` (per-module extraction
   manifest: files, models, permissions, env vars, fork divergences).
 <!-- END:3r-working-rules -->

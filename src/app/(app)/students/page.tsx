@@ -9,6 +9,8 @@ import { ExportButton } from "@/components/ExportButton";
 import { requireUser, hasPermission } from "@/lib/auth";
 import { pageNumber } from "@/lib/date-range";
 
+import { studentBillingScope } from "@/lib/billing-access";
+
 const PER_PAGE = 25;
 
 export default async function StudentsPage({
@@ -27,6 +29,7 @@ export default async function StudentsPage({
     ? { name: { contains: searchQuery, mode: "insensitive" } }
     : {};
 
+  Object.assign(where, await studentBillingScope(user));
   const [students, total, activeCount] = await prisma.$transaction([
     prisma.student.findMany({
       where,

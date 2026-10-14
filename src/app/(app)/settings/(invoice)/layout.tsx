@@ -1,7 +1,9 @@
+import { denyTeacher } from "@/lib/billing-access";
 import { PageHeader } from "@/components/PageHeader";
 import { SettingsTabs } from "@/components/SettingsTabs";
 
-export default function SettingsLayout({ children }: { children: React.ReactNode }) {
+export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
+  await denyTeacher();
   return (
     <>
       <PageHeader

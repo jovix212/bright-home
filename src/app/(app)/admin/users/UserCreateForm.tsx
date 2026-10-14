@@ -39,6 +39,7 @@ export function UserCreateForm() {
           <label className="block text-xs text-[var(--muted)] mb-1">Role</label>
           <select name="role" defaultValue="STAFF" className={inputCls}>
             <option value="STAFF">Staff</option>
+            <option value="TEACHER">Teacher</option>
             <option value="OWNER">Owner</option>
           </select>
           <FieldError error={errors.role} />

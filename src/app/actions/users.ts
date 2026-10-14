@@ -15,12 +15,12 @@ const createUserSchema = z.object({
     .email("Enter a valid email."),
   name: z.string().trim().min(1, "Name is required."),
   password: z.string().min(6, "Password must be at least 6 characters."),
-  role: z.enum(["OWNER", "STAFF"]),
+  role: z.enum(["OWNER", "STAFF", "TEACHER"]),
 });
 
 const updateUserSchema = z.object({
   name: z.string().trim().min(1, "Name is required."),
-  role: z.enum(["OWNER", "STAFF"]),
+  role: z.enum(["OWNER", "STAFF", "TEACHER"]),
   active: z.enum(["true", "false"]).transform((v) => v === "true"),
   password: z.string().trim().transform((v) => v || null),
 });
@@ -91,7 +91,14 @@ export async function updateUser(
     data.password = await hashPassword(password);
   }
 
-  await prisma.user.update({ where: { id }, data });
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id }, data });
+    // Role changes revoke old individual billing access, including a later return to TEACHER.
+    if (target.role !== role) {
+      await tx.userPermission.deleteMany({ where: { userId: id } });
+      await tx.studentBillingAccess.deleteMany({ where: { userId: id } });
+    }
+  });
   revalidatePath("/admin/users");
   return { status: "idle" };
 }

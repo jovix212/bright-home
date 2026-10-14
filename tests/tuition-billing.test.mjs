@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { readFileSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { createRequire } from "node:module";
+import { runInNewContext } from "node:vm";
+import ts from "typescript";
+
+const require = createRequire(import.meta.url);
+const root = resolve(import.meta.dirname, "..");
+function load(file, mocks = {}) {
+  const filename = resolve(root, file); const compiledModule = { exports: {} };
+  const code = ts.transpileModule(readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
+  runInNewContext(code, { module: compiledModule, exports: compiledModule.exports, Buffer, URL, Date, console, process: { env: {} },
+    require: id => id in mocks ? mocks[id] : id.startsWith("@/") ? load(`src/${id.slice(2)}.ts`, mocks) : id.startsWith(".") ? load(resolve(dirname(filename), `${id}.ts`), mocks) : require(id),
+  }, { filename }); return compiledModule.exports;
+}
+const calc = load("src/lib/tuition-calculation.ts");
+test("month validation and enrolment boundaries preserve service periods", () => {
+  for (const v of ["2026-00", "2026-13", "2026-10-01", "26-10", "0000-01"]) assert.equal(calc.validMonth(v), false);
+  assert.equal(calc.eligibleMonth("2026-09", "2026-11", "2026-09"), true);
+  assert.equal(calc.eligibleMonth("2026-09", "2026-11", "2026-11"), false);
+  assert.equal(calc.monthsOverlap("2026-09", "2026-11", "2026-11", null), false);
+  assert.equal(calc.monthsOverlap("2026-09", null, "2026-11", null), true);
+});
+test("future rates do not change old months; amounts round per line", () => {
+  const rates = [{ effectiveMonth: "2026-09", amount: 60 }, { effectiveMonth: "2026-11", amount: 75 }];
+  assert.equal(calc.effectiveRate(rates, "2026-10").amount, 60);
+  assert.equal(calc.effectiveRate(rates, "2026-11").amount, 75);
+  assert.equal(calc.effectiveRate(rates, "2026-08"), undefined);
+  assert.equal(calc.lineAmount(1.235, 2), 2.47);
+  for (const [price, qty] of [[Infinity, 1], [-1, 1], [1, 0], [NaN, 1]]) assert.throws(() => calc.lineAmount(price, qty));
+});
+function enrollment(id, amount, subjectId = id) {
+  return { id, subjectId, startMonth: "2026-09", endMonth: null, feePlan: {
+    id: `plan-${id}`, subjectId, label: id, active: true, subject: { active: true },
+    rates: [{ id: `rate-${id}`, effectiveMonth: "2026-09", amount }],
+  } };
+}
+function fixture() {
+  const students = {
+    ali: { id: "ali", name: "Ali", active: true, enrollments: [enrollment("BM", 60), enrollment("ENG", 70), enrollment("Chinese", 80)] },
+    other: { id: "other", name: "Other", active: true, enrollments: [enrollment("BM", 60)] },
+  };
+  const invoices = []; let creates = 0;
+  const db = { student: { findUnique: async ({ where }) => students[where.id] },
+    user: { findUnique: async () => ({ id: "owner", role: "OWNER", active: true }) },
+    orgSettings: { update: async () => ({ invoiceCounter: invoices.length + 1 }) },
+    invoice: { findFirst: async ({ where }) => invoices.find(i => i.studentId === where.studentId && i.billingMonth === where.billingMonth),
+      create: async ({ data }) => { creates++; const invoice = { ...data, id: `invoice-${creates}` }; invoices.push(invoice); return invoice; } },
+  };
+  const prisma = { ...db, $transaction: async (fn, options) => { assert.equal(options.isolationLevel, "Serializable"); return fn(db); } };
+  const lib = load("src/lib/tuition-billing.ts", { "./db": { prisma } });
+  return { lib, db, prisma, students, invoices, get creates() { return creates; } };
+}
+const input = { studentId: "ali", month: "2026-10", extras: [{ description: "Materials", unitPrice: 10, quantity: 1 }], issueDate: new Date("2026-10-01"), dueDate: null, notes: null, userId: "owner" };
+test("personalised previews use each student's enrolled subjects", async () => {
+  const { lib } = fixture();
+  assert.equal((await lib.resolveMonthly("ali", "2026-10")).total, 210);
+  assert.equal((await lib.resolveMonthly("other", "2026-10")).total, 60);
+});
+test("one monthly invoice snapshots subject fees and extras; retry adds no second charge", async () => {
+  const f = fixture(); const preview = await f.lib.resolveMonthly("ali", "2026-10");
+  const first = await f.lib.issueMonthly({ ...input, fingerprint: preview.fingerprint });
+  assert.equal(first.existing, false); assert.equal(f.invoices[0].status, "SENT");
+  assert.equal(f.invoices[0].items.create.reduce((sum, l) => sum + l.amount, 0), 220);
+  f.students.ali.enrollments[0].feePlan.rates[0].amount = 999;
+  const second = await f.lib.issueMonthly({ ...input, fingerprint: preview.fingerprint });
+  assert.equal(second.id, first.id); assert.equal(second.existing, true); assert.equal(f.creates, 1);
+  assert.equal(f.invoices[0].items.create.find(l => l.enrollmentId === "BM").amount, 60);
+});
+test("stale preview and conflicting enrolments cannot create charges", async () => {
+  const f = fixture(); const preview = await f.lib.resolveMonthly("ali", "2026-10");
+  f.students.ali.enrollments[0].feePlan.rates[0].amount = 65;
+  await assert.rejects(f.lib.issueMonthly({ ...input, fingerprint: preview.fingerprint }), /Preview again/);
+  assert.equal(f.creates, 0);
+  f.students.ali.enrollments.push(enrollment("second-BM", 65, "BM"));
+  await assert.rejects(f.lib.resolveMonthly("ali", "2026-10"), /Conflicting/);
+});
+test("serialization conflicts retry and a uniqueness collision returns the winning invoice", async () => {
+  const f = fixture(); const preview = await f.lib.resolveMonthly("ali", "2026-10");
+  let attempts = 0;
+  f.prisma.$transaction = async fn => {
+    if (++attempts === 1) throw Object.assign(new Error("serialization"), { code: "P2034" });
+    return fn(f.db);
+  };
+  const issued = await f.lib.issueMonthly({ ...input, fingerprint: preview.fingerprint });
+  assert.equal(attempts, 2); assert.equal(f.creates, 1);
+  f.prisma.$transaction = async () => { throw Object.assign(new Error("duplicate"), { code: "P2002" }); };
+  const collision = await f.lib.issueMonthly({ ...input, fingerprint: preview.fingerprint });
+  assert.equal(collision.id, issued.id); assert.equal(collision.existing, true); assert.equal(f.creates, 1);
+});
+test("missing rates and inactive catalogue entries are errors, not zero-priced invoices", async () => {
+  const f = fixture(); f.students.ali.enrollments[0].feePlan.rates = [];
+  await assert.rejects(f.lib.resolveMonthly("ali", "2026-10"), /No price/);
+  f.students.ali.enrollments[0].feePlan.active = false;
+  await assert.rejects(f.lib.resolveMonthly("ali", "2026-10"), /inactive/);
+});
+test("revoked teacher assignment is checked within invoice transaction", async () => {
+  const f = fixture(); const preview = await f.lib.resolveMonthly("ali", "2026-10");
+  f.db.user.findUnique = async () => ({ id: "teacher", role: "TEACHER", active: true });
+  f.db.userPermission = { findMany: async () => [{ permission: { key: "invoice.monthly.create" } }, { permission: { key: "invoice.misc.add" } }] };
+  f.db.studentBillingAccess = { findFirst: async () => null };
+  await assert.rejects(f.lib.issueMonthly({ ...input, fingerprint: preview.fingerprint }), /no longer assigned/);
+  assert.equal(f.creates, 0);
+});
+test("teacher permissions do not inherit staff grants or arbitrary individual permissions", async () => {
+  const auth = load("src/lib/auth.ts", {
+    "./db": { prisma: { userPermission: { findMany: async () => [{ permission: { key: "invoice.monthly.create" } }, { permission: { key: "user.manage" } }] }, rolePermission: { findMany: async () => { throw new Error("Staff permissions must not be read for a teacher"); } } } },
+    "next/headers": {}, "@/config/features": { FEATURES: { tuitionBilling: true } },
+  });
+  assert.deepEqual(Array.from(await auth.getPermissionsForUser({ id: "teacher", role: "TEACHER" })), ["invoice.monthly.create"]);
+  assert.equal(await auth.hasPermission({ id: "teacher", role: "TEACHER" }, "user.manage"), false);
+});
+test("teacher scope requires both a grant and assigned-student predicate", async () => {
+  let grant = true;
+  const access = load("src/lib/billing-access.ts", { "./auth": { hasPermission: async () => grant }, "./db": {}, "@/config/features": { FEATURES: { tuitionBilling: true } }, "next/navigation": { notFound() { throw new Error("NOT_FOUND"); } } });
+  const scope = await access.studentBillingScope({ id: "teacher", role: "TEACHER" });
+  assert.equal(scope.billingTeachers.some.userId, "teacher");
+  grant = false; await assert.rejects(access.studentBillingScope({ id: "teacher", role: "TEACHER" }), /NOT_FOUND/);
+});

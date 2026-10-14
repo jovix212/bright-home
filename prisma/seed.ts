@@ -17,6 +17,9 @@ function hashPassword(password: string): string {
 // `feature` ties a permission to its pick-and-plug module (src/config/features.ts);
 // permissions without one are Foundation and always seed.
 const ALL_PERMISSIONS = [
+  // Tuition billing
+  { key: "invoice.monthly.create", label: "Issue Monthly Invoices", description: "Issue personalised subject invoices", category: "invoicing", sortOrder: 4, feature: "tuitionBilling" },
+  { key: "invoice.misc.add", label: "Add Monthly Miscellaneous Charges", description: "Add extras to monthly student invoices", category: "invoicing", sortOrder: 5, feature: "tuitionBilling" },
   // Invoicing
   { key: "invoice.create", label: "Create Invoices",       description: "Issue new invoices for one or many students", category: "invoicing", sortOrder: 1, feature: "invoicing" },
   { key: "invoice.status", label: "Mark Sent / Paid",      description: "Move invoices through sent and paid, and reopen them", category: "invoicing", sortOrder: 2, feature: "invoicing" },

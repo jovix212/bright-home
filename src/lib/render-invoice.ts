@@ -1,4 +1,6 @@
 import { prisma } from "./db";
+import { studentBillingScope } from "./billing-access";
+import { requireUser } from "./auth";
 import type { InvoiceRenderData, OrgRenderData, RenderMode } from "./templates/types";
 
 /** Maps an OrgSettings row onto the shape templates render from. */
@@ -55,10 +57,11 @@ export async function loadRenderData(invoiceId: string): Promise<{
   mode: RenderMode;
   templateKey: string;
 } | null> {
+  const scope = await studentBillingScope(await requireUser());
   const [org, inv] = await Promise.all([
     prisma.orgSettings.findUnique({ where: { id: 1 } }),
-    prisma.invoice.findUnique({
-      where: { id: invoiceId },
+    prisma.invoice.findFirst({
+      where: { id: invoiceId, student: { is: scope } },
       include: {
         student: true,
         items: { orderBy: { sortOrder: "asc" } },
@@ -86,6 +89,7 @@ export async function loadRenderData(invoiceId: string): Promise<{
       paymentTermDays: org.attentionDays,
     },
     invoice: {
+      billingMonth: inv.billingMonth,
       number: inv.number,
       issueDate: inv.issueDate,
       status: inv.status,

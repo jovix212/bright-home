@@ -162,6 +162,13 @@ async function main() {
 
   // ── Wipe transactional data (items cascade from invoices) ──
   await prisma.invoice.deleteMany();
+  if (FEATURES.tuitionBilling) {
+    await prisma.studentEnrollment.deleteMany();
+    await prisma.studentBillingAccess.deleteMany();
+    await prisma.feePlanRate.deleteMany();
+    await prisma.feePlan.deleteMany();
+    await prisma.subject.deleteMany();
+  }
   await prisma.student.deleteMany();
   await prisma.expense.deleteMany();
   if (FEATURES.outreach) await prisma.outreach.deleteMany();

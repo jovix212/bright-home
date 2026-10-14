@@ -42,13 +42,15 @@ model OrgSettings {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  password  String
-  name      String
-  role      String   @default("OWNER")
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
+  id              String                 @id @default(cuid())
+  email           String                 @unique
+  password        String
+  name            String
+  role            String                 @default("OWNER")
+  active          Boolean                @default(true)
+  createdAt       DateTime               @default(now())
+  permissions     UserPermission[]
+  billingStudents StudentBillingAccess[]
 }
 
 model Permission {
@@ -60,6 +62,7 @@ model Permission {
   sortOrder   Int              @default(0)
   adminOnly   Boolean          @default(false)
   roles       RolePermission[]
+  users       UserPermission[]
 }
 
 model RolePermission {
@@ -150,15 +153,17 @@ model OutreachContactMethod {
 }
 
 model Student {
-  id          String    @id @default(cuid())
-  name        String
-  parentName  String
-  parentPhone String
-  parentEmail String?
-  notes       String?
-  active      Boolean   @default(true)
-  createdAt   DateTime  @default(now())
-  invoices    Invoice[]
+  id              String                 @id @default(cuid())
+  name            String
+  parentName      String
+  parentPhone     String
+  parentEmail     String?
+  notes           String?
+  active          Boolean                @default(true)
+  createdAt       DateTime               @default(now())
+  invoices        Invoice[]
+  enrollments     StudentEnrollment[]
+  billingTeachers StudentBillingAccess[]
 }
 
 model LineItemPreset {
@@ -175,6 +180,7 @@ model Invoice {
   id              String        @id @default(cuid())
   number          Int           @unique
   studentId       String
+  billingMonth    String?
   student         Student       @relation(fields: [studentId], references: [id])
   issueDate       DateTime      @default(now())
   dueDate         DateTime?
@@ -188,16 +194,92 @@ model Invoice {
   createdById     String?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
+
+  @@unique([studentId, billingMonth])
 }
 
 model InvoiceItem {
-  id             String  @id @default(cuid())
+  id             String             @id @default(cuid())
   invoiceId      String
-  invoice        Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoice        Invoice            @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   description    String
   unitPriceLabel String?
   unitPrice      Float
-  quantity       Float   @default(1)
+  quantity       Float              @default(1)
   amount         Float
-  sortOrder      Int     @default(0)
+  sortOrder      Int                @default(0)
+  kind           String             @default("LEGACY")
+  enrollmentId   String?
+  enrollment     StudentEnrollment? @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+  rateId         String?
+  rate           FeePlanRate?       @relation(fields: [rateId], references: [id], onDelete: Restrict)
+}
+
+// Tuition billing: archived catalogue rows preserve issued document history.
+model Subject {
+  id          String              @id @default(cuid())
+  code        String              @unique
+  name        String
+  active      Boolean             @default(true)
+  plans       FeePlan[]
+  enrollments StudentEnrollment[]
+}
+
+model FeePlan {
+  id          String              @id @default(cuid())
+  code        String              @unique
+  label       String
+  level       String
+  mode        String              @default("")
+  active      Boolean             @default(true)
+  subjectId   String
+  subject     Subject             @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  rates       FeePlanRate[]
+  enrollments StudentEnrollment[]
+}
+
+model FeePlanRate {
+  id             String        @id @default(cuid())
+  feePlanId      String
+  feePlan        FeePlan       @relation(fields: [feePlanId], references: [id], onDelete: Restrict)
+  effectiveMonth String
+  amount         Float
+  items          InvoiceItem[]
+
+  @@unique([feePlanId, effectiveMonth])
+}
+
+model StudentEnrollment {
+  id         String        @id @default(cuid())
+  studentId  String
+  student    Student       @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  subjectId  String
+  subject    Subject       @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  feePlanId  String
+  feePlan    FeePlan       @relation(fields: [feePlanId], references: [id], onDelete: Restrict)
+  startMonth String
+  endMonth   String?
+  items      InvoiceItem[]
+
+  @@index([studentId, subjectId])
+}
+
+model UserPermission {
+  id           String     @id @default(cuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, permissionId])
+}
+
+model StudentBillingAccess {
+  id        String  @id @default(cuid())
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studentId String
+  student   Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, studentId])
 }

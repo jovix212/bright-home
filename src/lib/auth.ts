@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import crypto from "node:crypto";
 import { prisma } from "./db";
+import { TEACHER_BILLING_KEYS } from "./tuition-calculation";
+import { FEATURES } from "@/config/features";
 
 const SESSION_COOKIE = "bh_session";
 
@@ -111,16 +113,23 @@ export async function getPermissionsForRole(role: string): Promise<string[]> {
   return rps.map((rp) => rp.permission.key);
 }
 
-export async function hasPermission(user: { role: string }, key: string): Promise<boolean> {
+export async function getPermissionsForUser(user: { id: string; role: string }): Promise<string[]> {
+  if (user.role !== "TEACHER") return getPermissionsForRole(user.role);
+  if (!FEATURES.tuitionBilling) return [];
+  const grants = await prisma.userPermission.findMany({ where: { userId: user.id }, include: { permission: true } });
+  return grants.map(g => g.permission.key).filter(key => (TEACHER_BILLING_KEYS as readonly string[]).includes(key));
+}
+
+export async function hasPermission(user: { id: string; role: string }, key: string): Promise<boolean> {
   if (user.role === "OWNER") return true;
-  const perms = await getPermissionsForRole(user.role);
+  const perms = await getPermissionsForUser(user);
   return perms.includes(key);
 }
 
 export async function requirePermission(key: string) {
   const user = await requireUser();
   if (user.role === "OWNER") return user;
-  const perms = await getPermissionsForRole(user.role);
+  const perms = await getPermissionsForUser(user);
   if (!perms.includes(key)) {
     const { redirect } = await import("next/navigation");
     redirect("/");

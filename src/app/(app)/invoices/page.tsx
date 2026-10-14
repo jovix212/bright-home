@@ -9,6 +9,9 @@ import { requireUser, hasPermission } from "@/lib/auth";
 import { formatRM, formatDateShort, statusLabel } from "@/lib/format";
 import { pageNumber } from "@/lib/date-range";
 
+import { studentBillingScope } from "@/lib/billing-access";
+import { FEATURES } from "@/config/features";
+
 const PER_PAGE = 25;
 
 export default async function InvoicesPage({
@@ -19,6 +22,8 @@ export default async function InvoicesPage({
   const user = await requireUser();
   const canExport = await hasPermission(user, "data.export");
   const canCreate = await hasPermission(user, "invoice.create");
+  const canMonthly = FEATURES.tuitionBilling && await hasPermission(user, "invoice.monthly.create");
+  const scope = await studentBillingScope(user);
   const params = await searchParams;
   const statusFilter = ["all", "draft", "sent", "paid"].includes(params.status ?? "")
     ? params.status!
@@ -36,6 +41,7 @@ export default async function InvoicesPage({
     : undefined;
 
   const where: Prisma.InvoiceWhereInput = {
+    student: { is: scope },
     ...(statusFilter !== "all" ? { status: statusFilter.toUpperCase() } : {}),
     ...(searchOr ? { OR: searchOr } : {}),
   };
@@ -54,7 +60,7 @@ export default async function InvoicesPage({
     prisma.invoice.groupBy({
       by: ["status"],
       _count: true,
-      where: searchOr ? { OR: searchOr } : undefined,
+      where: { student: { is: scope }, ...(searchOr ? { OR: searchOr } : {}) },
       orderBy: { status: "asc" },
     }),
   ]);
@@ -87,7 +93,7 @@ export default async function InvoicesPage({
         title="Invoices & Receipts"
         subtitle="All invoices. Once marked paid, they become receipts."
         actions={
-          canCreate ? (
+          canMonthly ? <Link href="/invoices/monthly" className="px-4 py-2 rounded-lg bg-[var(--brand)] text-white">Monthly invoices</Link> : canCreate ? (
             <Link href="/invoices/new"
               className="px-4 py-2 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white text-sm font-medium transition">
               + New Invoice

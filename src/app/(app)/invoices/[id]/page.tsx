@@ -1,3 +1,4 @@
+import { requireUser, hasPermission } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { loadRenderData } from "@/lib/render-invoice";
@@ -18,6 +19,9 @@ export default async function InvoiceDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const user = await requireUser();
+  const canStatus = await hasPermission(user, "invoice.status");
+  const canDelete = await hasPermission(user, "invoice.delete");
   const data = await loadRenderData(id);
   if (!data) notFound();
 
@@ -77,12 +81,12 @@ export default async function InvoiceDetailPage({
               {/* Status pill */}
               <div className="flex items-center justify-between pt-0.5">
                 <span className="text-sm text-[var(--muted)]">Status</span>
-                <StatusPill status={data.invoice.status} />
+                <StatusPill status={data.invoice.status} monthly={Boolean(data.invoice.billingMonth)} />
               </div>
             </div>
 
             {/* Actions */}
-            {!isPaid ? (
+            {!isPaid ? canStatus && (
               <div className="rounded-2xl border border-border bg-[var(--surface)] p-5 space-y-3">
                 <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">
                   Actions
@@ -127,17 +131,17 @@ export default async function InvoiceDetailPage({
                     Received on {formatDateShort(data.invoice.paidAt)}
                   </div>
                 )}
-                <form action={reopenInvoice}>
+                {canStatus && <form action={reopenInvoice}>
                   <input type="hidden" name="id" value={id} />
                   <button className="text-xs text-emerald-700 underline hover:no-underline transition">
                     Re-open this invoice
                   </button>
-                </form>
+                </form>}
               </div>
             )}
 
             {/* Danger zone */}
-            <div className="rounded-2xl border border-border bg-[var(--surface)] p-5">
+            {canDelete && !data.invoice.billingMonth && <div className="rounded-2xl border border-border bg-[var(--surface)] p-5">
               <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium mb-3">
                 Danger zone
               </div>
@@ -147,7 +151,7 @@ export default async function InvoiceDetailPage({
                   Delete invoice
                 </button>
               </form>
-            </div>
+            </div>}
 
           </div>
         </div>
@@ -167,7 +171,7 @@ function SummaryRow({ label, value, bold }: { label: string; value: string; bold
   );
 }
 
-function StatusPill({ status }: { status: string }) {
+function StatusPill({ status, monthly }: { status: string; monthly: boolean }) {
   const s = status.toUpperCase();
   let cls = "bg-[var(--surface-soft)] text-[var(--muted)]";
   if (s === "PAID")  cls = "bg-[var(--success)]/10 text-[var(--success)]";
@@ -175,7 +179,7 @@ function StatusPill({ status }: { status: string }) {
   if (s === "DRAFT") cls = "bg-[var(--border)] text-[var(--muted)]";
   return (
     <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${cls}`}>
-      {statusLabel(s)}
+      {monthly && s === "SENT" ? "Issued" : statusLabel(s)}
     </span>
   );
 }

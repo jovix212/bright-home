@@ -5,16 +5,19 @@ import { ConfirmSubmit } from "@/components/ConfirmDialog";
 import { deleteUser, updateRolePermissions } from "@/app/actions/users";
 import { UserCreateForm } from "./UserCreateForm";
 import { UserEditForm } from "./UserEditForm";
+import { TeacherBillingAccessForm } from "@/components/TeacherBillingAccessForm";
+import { FEATURES } from "@/config/features";
 
 export default async function UsersPage() {
   const currentUser = await requireAdmin();
 
   const [users, allPermissions, staffPerms] = await Promise.all([
-    prisma.user.findMany({ orderBy: { createdAt: "asc" } }),
+    prisma.user.findMany({ orderBy: { createdAt: "asc" }, include: { permissions: { include: { permission: true } }, billingStudents: true } }),
     prisma.permission.findMany({ where: { adminOnly: false }, orderBy: [{ category: "asc" }, { sortOrder: "asc" }] }),
     prisma.rolePermission.findMany({ where: { role: "STAFF" }, select: { permissionId: true } }),
   ]);
 
+  const billingStudents = FEATURES.tuitionBilling ? await prisma.student.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }) : [];
   const staffPermIds = new Set(staffPerms.map((rp) => rp.permissionId));
 
   // Group in workflow order rather than alphabetically — the list reads as the
@@ -53,7 +56,7 @@ export default async function UsersPage() {
                       ? "bg-[var(--brand-soft)] text-[var(--brand-dark)]"
                       : "bg-[var(--surface-soft)] text-[var(--muted)]"
                   }`}>
-                    {u.role === "OWNER" ? "Owner" : "Staff"}
+                    {u.role === "OWNER" ? "Owner" : u.role === "TEACHER" ? "Teacher" : "Staff"}
                   </span>
                   {!u.active && (
                     <span className="text-xs px-2 py-0.5 rounded-full bg-red-50 text-red-600 font-medium">Inactive</span>
@@ -64,6 +67,7 @@ export default async function UsersPage() {
                   <UserEditForm
                     user={{ id: u.id, name: u.name, role: u.role, active: u.active }}
                   />
+                  {FEATURES.tuitionBilling && u.role === "TEACHER" && <TeacherBillingAccessForm userId={u.id} keys={u.permissions.map(g => g.permission.key)} assignedIds={u.billingStudents.map(a => a.studentId)} students={billingStudents} />}
                   {u.id !== currentUser.id && (
                     <form action={deleteUser}>
                       <input type="hidden" name="id" value={u.id} />

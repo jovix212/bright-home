@@ -33,6 +33,7 @@ export function UserEditForm({
           <select name="role" defaultValue={user.role} className={inputCls}>
             <option value="OWNER">Owner</option>
             <option value="STAFF">Staff</option>
+            <option value="TEACHER">Teacher</option>
           </select>
           <FieldError error={errors.role} />
         </div>

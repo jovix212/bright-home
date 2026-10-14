@@ -23,6 +23,7 @@ const mainNav = ([
 
 const settingsNav = ([
   { href: "/settings/org",                label: "Organisation",       icon: "org"                             },
+  { href: "/settings/subject-fees", label: "Subject fees", icon: "listitems", feature: "tuitionBilling" },
   { href: "/settings/presets",            label: "Line Items",         icon: "listitems", feature: "invoicing" },
   { href: "/settings/expense-categories", label: "Expense Categories", icon: "tags",      feature: "expenses"  },
   { href: "/settings/outreach-lists",     label: "Outreach Lists",     icon: "outreach",  feature: "outreach"  },
@@ -151,7 +152,7 @@ export function Sidebar({
       {/* ── Nav ── */}
       <nav style={{ flex: 1, padding: "12px 8px 8px", overflowY: "auto", overflowX: "hidden" }}>
         {/* Main nav */}
-        {mainNav.filter((item) => item.feature !== "outreach" || canViewOutreach).map((item) => navLink(item))}
+        {mainNav.filter((item) => (userRole !== "TEACHER" || ["/", "/students", "/invoices"].includes(item.href)) && (item.feature !== "outreach" || canViewOutreach)).map((item) => navLink(item))}
 
         {/* Divider */}
         <div style={{ height: 1, background: "var(--border)", margin: "8px 4px" }} />
@@ -168,7 +169,7 @@ export function Sidebar({
         </div>
 
         {/* Settings nav */}
-        {settingsNav.filter((item) => item.feature !== "outreach" || canViewOutreach).map((item) => navLink(item, true))}
+        {settingsNav.filter((item) => userRole !== "TEACHER" && (item.feature !== "outreach" || canViewOutreach)).map((item) => navLink(item, true))}
 
         {/* Admin section — owners only */}
         {isOwner && (

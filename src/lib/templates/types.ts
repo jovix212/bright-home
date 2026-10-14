@@ -33,6 +33,7 @@ export interface InvoiceItemRenderData {
 }
 
 export interface InvoiceRenderData {
+  billingMonth?: string | null;
   number: number;
   issueDate: Date;
   status: string;

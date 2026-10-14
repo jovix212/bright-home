@@ -1,9 +1,11 @@
+import { requirePermission } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
 import { createInvoice } from "@/app/actions/invoices";
 import { NewInvoiceForm } from "./NewInvoiceForm";
 
 export default async function NewInvoicePage() {
+  await requirePermission("invoice.create");
   const [students, presets] = await Promise.all([
     prisma.student.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     prisma.lineItemPreset.findMany({

@@ -1,3 +1,7 @@
+import { requireStudentBillingAccess } from "@/lib/billing-access";
+import { hasPermission } from "@/lib/auth";
+import { FEATURES } from "@/config/features";
+import { EnrollmentPanel } from "@/components/EnrollmentPanel";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -12,6 +16,11 @@ export default async function StudentEditPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const user = await requireStudentBillingAccess(id);
+  const canEdit = await hasPermission(user, "student.edit");
+  const canDelete = await hasPermission(user, "student.delete");
+  const canMonthly = FEATURES.tuitionBilling && await hasPermission(user, "invoice.monthly.create");
+  const canManual = await hasPermission(user, "invoice.create");
 
   const student = await prisma.student.findUnique({
     where: { id },
@@ -39,12 +48,12 @@ export default async function StudentEditPage({
         title={student.name}
         subtitle="Edit student details and view invoice history."
         actions={
-          <form action={deleteStudent}>
+          canDelete ? <form action={deleteStudent}>
             <input type="hidden" name="id" value={student.id} />
             <button className="px-3 py-2 rounded-lg text-sm text-red-600 hover:bg-red-50 border border-red-200 transition">
               Mark inactive
             </button>
-          </form>
+          </form> : undefined
         }
       />
 
@@ -52,15 +61,16 @@ export default async function StudentEditPage({
         <div className="grid grid-cols-1 lg:grid-cols-[380px_1fr] gap-8 items-start">
 
           {/* ── Left: Edit form ── */}
-          <StudentForm
+          {canEdit ? <StudentForm
             action={updateStudent}
             submitLabel="Save changes"
             initial={student}
             showActive
-          />
+          /> : <div className="space-y-2"><p>{student.parentName}</p><p>{student.parentPhone}</p><p>{student.parentEmail}</p></div>}
 
           {/* ── Right: Invoice history ── */}
           <div className="space-y-4">
+            {FEATURES.tuitionBilling && <EnrollmentPanel studentId={id} canManage={user.role === "OWNER"} />}
             {/* Summary strip */}
             <div className="grid grid-cols-3 gap-3">
               <div className="rounded-xl border border-border bg-[var(--surface)] p-4">
@@ -83,20 +93,20 @@ export default async function StudentEditPage({
                 <span className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">
                   Invoice history
                 </span>
-                <Link
-                  href={`/invoices/new`}
+                {(canMonthly || canManual) && <Link
+                  href={canMonthly ? `/invoices/monthly?student=${id}` : `/invoices/new`}
                   className="text-xs text-[var(--brand-dark)] hover:underline"
                 >
-                  + New invoice
-                </Link>
+                  {canMonthly ? "+ Monthly invoice" : canManual ? "+ New invoice" : ""}
+                </Link>}
               </div>
 
               {student.invoices.length === 0 ? (
                 <div className="px-5 py-10 text-center text-sm text-[var(--muted)]">
                   No invoices yet for this student.{" "}
-                  <Link href="/invoices/new" className="text-[var(--brand-dark)] underline">
+                  {(canMonthly || canManual) && <Link href={canMonthly ? `/invoices/monthly?student=${id}` : "/invoices/new"} className="text-[var(--brand-dark)] underline">
                     Create one
-                  </Link>
+                  </Link>}
                   .
                 </div>
               ) : (

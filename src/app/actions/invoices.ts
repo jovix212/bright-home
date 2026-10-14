@@ -167,6 +167,8 @@ export async function deleteInvoice(formData: FormData) {
   await requirePermission("invoice.delete");
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Invoice id required.");
+  const invoice = await prisma.invoice.findUnique({ where: { id }, select: { billingMonth: true } });
+  if (invoice?.billingMonth) throw new Error("Monthly invoices cannot be deleted or reissued. Ask owner to review the existing document.");
   await prisma.invoice.delete({ where: { id } });
   await setFlash("Invoice deleted", "info");
   revalidatePath("/invoices");

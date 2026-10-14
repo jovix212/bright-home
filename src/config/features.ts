@@ -16,6 +16,7 @@ const PICKED = {
   expenses: true, // Expense Tracking
   students: true, // Student Records (billed party for invoicing)
   outreach: true, // Sales Outreach CRM
+  tuitionBilling: true, // Subject price tags and personalised monthly invoices
 };
 
 export type ModuleKey = keyof typeof PICKED;
@@ -24,6 +25,7 @@ export type ModuleKey = keyof typeof PICKED;
 // invoicing → students: every invoice belongs to a Student record.
 const REQUIRES: Partial<Record<ModuleKey, ModuleKey[]>> = {
   invoicing: ["students"],
+  tuitionBilling: ["invoicing", "students"],
 };
 
 function resolve(picked: Record<ModuleKey, boolean>): Record<ModuleKey, boolean> {

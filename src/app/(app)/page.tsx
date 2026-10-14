@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
-import { getPermissionsForRole, requireUser } from "@/lib/auth";
+import { getPermissionsForUser, requireUser } from "@/lib/auth";
 import { formatRM, formatDateShort } from "@/lib/format";
 import { getOrgSettings } from "@/lib/org";
 import { parseDateRange } from "@/lib/date-range";
@@ -14,8 +14,13 @@ export default async function TodayPage({
   searchParams: Promise<{ ofrom?: string; oto?: string }>;
 }) {
   const user = await requireUser();
+  if (user.role === "TEACHER") {
+    const { hasPermission } = await import("@/lib/auth");
+    const allowed = FEATURES.tuitionBilling && await hasPermission(user, "invoice.monthly.create");
+    return <div className="p-8 space-y-4"><h1 className="text-2xl font-medium">Your billing workspace</h1>{allowed ? <><Link href="/students" className="block underline">Assigned students</Link><Link href="/invoices/monthly" className="block underline">Issue monthly invoices</Link></> : <p>Ask admin to enable your billing access and assign students.</p>}</div>;
+  }
   const { ofrom, oto } = await searchParams;
-  const permissions = new Set(await getPermissionsForRole(user.role));
+  const permissions = new Set(await getPermissionsForUser(user));
   const allowed = (key: string) => user.role === "OWNER" || permissions.has(key);
   const visible = {
     invoicing: FEATURES.invoicing,
