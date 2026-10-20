@@ -26,6 +26,17 @@ authentication or a parent document portal. Those remain design proposals.
 - Keep `.env.development.local` and the local Docker database unchanged.
 - Do not commit database dumps, environment files or credentials.
 
+Provisioned destination:
+
+- Neon project: `bright-home` (`divine-frog-27964935`).
+- Neon branch: `dev2` (`br-billowing-dust-aoqmmjax`), schema-only fork,
+  with automatic deletion disabled.
+- Dedicated database: `bright_home_dev2`.
+- Direct endpoint: `ep-dark-haze-aop2d16u.c-2.ap-southeast-1.aws.neon.tech`.
+- Runtime endpoint: the corresponding `-pooler` endpoint.
+- Region: AWS Singapore; PostgreSQL 18.
+- Existing production branch and database were not modified.
+
 ## Data copy
 
 Source: Docker container `tl-pg-test`, database `bright_home_dev`.
@@ -63,11 +74,14 @@ Completed before deployment:
 - Build script regenerates the Prisma client.
 - Existing Vercel project is Git-connected to `jovix212/bright-home`, with
   production branch `main` and function region `sin1`.
+- Restored the complete local snapshot into the verified-empty
+  `bright_home_dev2` database in one transaction, without `--clean`.
+- Every one of the 32 public table counts matches the source snapshot.
+- All destination constraints are validated.
+- Existing Vercel preview sign-in protection remains enabled.
 
 Still required before reporting deployment complete:
 
-- Provision and verify the isolated Neon destination.
-- Restore and reconcile the local snapshot.
 - Set and verify the three branch-specific environment variables.
 - Commit/push the version to `dev2` and wait for Vercel Ready.
 - Verify sign-in and key billing, student, teacher and report routes on the
