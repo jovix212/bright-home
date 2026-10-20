@@ -79,10 +79,16 @@ Completed before deployment:
 - Every one of the 32 public table counts matches the source snapshot.
 - All destination constraints are validated.
 - Existing Vercel preview sign-in protection remains enabled.
+- The production Prisma adapter successfully reads the copied records through
+  the new pooled endpoint, including 838 payment allocations.
+- `prisma migrate status` against the new dev2 destination reports all four
+  migrations applied and the database up to date.
+- `vercel env ls preview dev2` confirms `DATABASE_URL`,
+  `DATABASE_URL_UNPOOLED` and `SESSION_SECRET` exist only as `Preview (dev2)`
+  overrides. A new session secret is used.
 
 Still required before reporting deployment complete:
 
-- Set and verify the three branch-specific environment variables.
 - Commit/push the version to `dev2` and wait for Vercel Ready.
 - Verify sign-in and key billing, student, teacher and report routes on the
   deployed URL; check that the deployed commit and database are correct.
