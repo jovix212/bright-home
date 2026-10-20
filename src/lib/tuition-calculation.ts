@@ -6,6 +6,17 @@ export function eligibleMonth(start: string, end: string | null, month: string):
   return validMonth(month) && start <= month && (!end || month < end);
 }
 
+export function studentsForBillingMonth<T extends {
+  enrollments: { startMonth: string; endMonth: string | null }[];
+  invoicedMonths?: string[];
+}>(students: T[], month: string): T[] {
+  if (!validMonth(month)) return [];
+  return students.filter(student =>
+    student.enrollments.some(enrollment => eligibleMonth(enrollment.startMonth, enrollment.endMonth, month)) ||
+    student.invoicedMonths?.includes(month),
+  );
+}
+
 export function monthsOverlap(start: string, end: string | null, otherStart: string, otherEnd: string | null): boolean {
   return (!end || otherStart < end) && (!otherEnd || start < otherEnd);
 }

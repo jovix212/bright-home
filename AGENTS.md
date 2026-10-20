@@ -29,6 +29,12 @@ fixes, docs, cosmetic changes, or when the request seems urgent.
    they land on `dev`.** Don't defer to a later cleanup. A repo should normally
    show only `dev` and `main`.
 
+Scoped deployment exception authorised on 20 Oct 2026: publish the current
+tuition modules on an isolated `dev2` preview branch, with a separate Neon
+database copied from the existing local test database. Do not promote this
+deployment to `dev` or `main`, and do not apply its migrations or data copy to
+their databases. Keep the local Docker configuration unchanged.
+
 ## Product model
 
 3R Strategy Lab sells a **"1+3 package"**: the client picks features from a
@@ -66,6 +72,50 @@ data, not client data.
   plans, dated enrolments, monthly invoice provenance/uniqueness and individual
   teacher billing access, as specified in the saved invoice enhancement plan.
   Preserve legacy invoice data and Float money fields; no dependency upgrades.
+  Additional scoped exception authorised on 15 Oct 2026: additive teacher
+  profiles, dated teaching assignments/pay rules, approved statements,
+  student payments/allocations, teacher collection custody and settlements,
+  plus linked Reports and exports. See docs/TEACHERS_REPORTS_BUILD.md.
+  Scoped extension authorised on 18 Oct 2026: additive teacher subject tags, dated student form advancement with eligible teacher carry-forward, and module-level permission definitions. Preserve past invoices/statements and all Float money fields.
+  Apply additive migrations to verified local Docker databases only during
+  this development session. Existing student/invoice records must survive.
 - Has `src/config/features.ts` and `docs/MODULES.md` (per-module extraction
   manifest: files, models, permissions, env vars, fork divergences).
 <!-- END:3r-working-rules -->
+
+## Shared layout regression gate
+
+When changing sidebar sizing/hover, shared form controls or operations CSS:
+- Verify Teachers (roster, detail/pay rules, assignments) and every Reports tab,
+  plus Monthly billing, Students and Expenses in the actual browser.
+- Cover collapsed/expanded navigation at desktop and 768px, plus 375px mobile.
+  Use populated QA fixtures (500 students/15 teachers) and empty dev states.
+- Size cards/forms by available content width; viewport breakpoints alone ignore
+  sidebar width. Never squeeze four summary cards into a narrow content pane.
+- Inspect delivered computed styles, padding and dimensions after navigation and
+  reload. Wide tables/charts must scroll within their panel, not widen the page.
+- Source checks alone are insufficient; save visual proof before completion.
+
+## Teacher identity integration
+
+Teachers is the single teacher creation/editing flow while the module is enabled.
+Optional sign-in is created atomically with the teacher or enabled on that same
+record later. Users must link to it, never expose another teacher editor or a
+separate Teacher-role creation path. Existing incomplete accounts use the explicit
+finish-setup flow; never match people by name or reassign a payroll identity.
+Keep name changes synchronized with the account. Sign-in access and teaching
+periods have different effects and must be labelled accordingly. Preserve approved
+statements and collections when blocking access. Check creation, disabled-account
+editing, role/deletion guards, self access and cross-module names when extending
+this workflow.
+
+## Student credit regression gate
+
+Issuing a monthly invoice or issuing a manual draft must apply existing student
+credit in the same transaction, oldest issued debt first. Never reduce subject
+fees or create another payment to represent carried credit. Drafts are excluded;
+cash received and teacher-held funds do not change when credit is allocated.
+Verify the full overpayment -> next invoice -> account -> preview/print flow,
+including partial/full settlement, surplus, retries and concurrent issuance.
+Keep the document's gross fees, applied amount and remaining amount distinct.
+Do not silently backfill already-issued user records during a code fix.

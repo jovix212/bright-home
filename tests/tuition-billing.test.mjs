@@ -16,6 +16,32 @@ function load(file, mocks = {}) {
   }, { filename }); return compiledModule.exports;
 }
 const calc = load("src/lib/tuition-calculation.ts");
+test("monthly roster follows start/end dates and re-enrolment gaps", () => {
+  const rows = [
+    { id: "october", enrollments: [{ startMonth: "2026-10", endMonth: null }] },
+    { id: "september-only", enrollments: [{ startMonth: "2026-09", endMonth: "2026-10" }] },
+    { id: "returns-november", enrollments: [{ startMonth: "2026-09", endMonth: "2026-10" }, { startMonth: "2026-11", endMonth: null }] },
+    { id: "unassigned", enrollments: [] },
+  ];
+  const ids = month => Array.from(calc.studentsForBillingMonth(rows, month), s => s.id);
+  assert.deepEqual(ids("2026-08"), []);
+  assert.deepEqual(ids("2026-09"), ["september-only", "returns-november"]);
+  assert.deepEqual(ids("2026-10"), ["october"]);
+  assert.deepEqual(ids("2026-11"), ["october", "returns-november"]);
+  assert.deepEqual(ids("2026-13"), []);
+});
+test("monthly roster retains issued history when enrolment dates later change", () => {
+  const rows = [{ id: "history", enrollments: [{ startMonth: "2026-10", endMonth: null }], invoicedMonths: ["2026-09"] }];
+  assert.equal(calc.studentsForBillingMonth(rows, "2026-09").length, 1);
+  assert.equal(calc.studentsForBillingMonth(rows, "2026-08").length, 0);
+});
+test("invoice and receipt month uses the service period even when issued in another month", () => {
+  const { formatBillingMonth } = load("src/lib/format.ts");
+  const issued = new Date("2026-10-15T00:00:00+08:00");
+  assert.equal(formatBillingMonth("2026-11", issued), "November 2026");
+  assert.equal(formatBillingMonth("2027-01", issued), "January 2027");
+  assert.equal(formatBillingMonth(null, issued), "October 2026");
+});
 test("month validation and enrolment boundaries preserve service periods", () => {
   for (const v of ["2026-00", "2026-13", "2026-10-01", "26-10", "0000-01"]) assert.equal(calc.validMonth(v), false);
   assert.equal(calc.eligibleMonth("2026-09", "2026-11", "2026-09"), true);
@@ -44,6 +70,7 @@ function fixture() {
   };
   const invoices = []; let creates = 0;
   const db = { student: { findUnique: async ({ where }) => students[where.id] },
+    studentPayment: { findMany: async () => [] },
     user: { findUnique: async () => ({ id: "owner", role: "OWNER", active: true }) },
     orgSettings: { update: async () => ({ invoiceCounter: invoices.length + 1 }) },
     invoice: { findFirst: async ({ where }) => invoices.find(i => i.studentId === where.studentId && i.billingMonth === where.billingMonth),
@@ -54,6 +81,14 @@ function fixture() {
   return { lib, db, prisma, students, invoices, get creates() { return creates; } };
 }
 const input = { studentId: "ali", month: "2026-10", extras: [{ description: "Materials", unitPrice: 10, quantity: 1 }], issueDate: new Date("2026-10-01"), dueDate: null, notes: null, userId: "owner" };
+test("October enrolments cannot be billed in September", async () => {
+  const f = fixture();
+  f.students.ali.enrollments.forEach(e => { e.startMonth = "2026-10"; });
+  await assert.rejects(f.lib.resolveMonthly("ali", "2026-09"), /No eligible subject enrolments/);
+  await assert.rejects(f.lib.issueMonthly({ ...input, month: "2026-09", fingerprint: "stale" }), /No eligible subject enrolments/);
+  assert.equal(f.creates, 0);
+  assert.equal((await f.lib.resolveMonthly("ali", "2026-10")).total, 210);
+});
 test("personalised previews use each student's enrolled subjects", async () => {
   const { lib } = fixture();
   assert.equal((await lib.resolveMonthly("ali", "2026-10")).total, 210);
@@ -129,7 +164,7 @@ test("matrix saves append future rates and refuse rewriting a saved month", asyn
     },
   };
   const actions = load("src/app/actions/fee-plans.ts", { "@/lib/db": { prisma: { $transaction: async fn => fn(db) } },
-    "@/lib/auth": { requireAdmin: async () => ({ role: "OWNER" }) }, "@/config/feature-guards": { requireFeature() {} }, "next/cache": { revalidatePath() {} },
+    "@/lib/auth": { requirePermission: async key => { assert.equal(key, "fee.manage"); return { id: "owner", role: "OWNER" }; } }, "@/config/feature-guards": { requireFeature() {} }, "next/cache": { revalidatePath() {} },
   });
   const cell = { subjectId: "BM", level: "Form 1", amount: 75 };
   const refused = await actions.saveFeeMatrix({ month: "2026-09", mode: "", cells: [cell] });
@@ -156,7 +191,7 @@ test("subject editing changes future plan labels without touching stored invoice
     update: async input => labelWrites.push(input),
   } };
   const actions = load("src/app/actions/fee-plans.ts", { "@/lib/db": { prisma: { $transaction: async fn => fn(db) } },
-    "@/lib/auth": { requireAdmin: async () => ({ role: "OWNER" }) }, "@/config/feature-guards": { requireFeature() {} }, "next/cache": { revalidatePath() {} },
+    "@/lib/auth": { requirePermission: async key => { assert.equal(key, "fee.manage"); return { id: "owner", role: "OWNER" }; } }, "@/config/feature-guards": { requireFeature() {} }, "next/cache": { revalidatePath() {} },
   });
   const result = await actions.updateSubject({ id: "BM", name: "Malay Language", code: "MALAY" });
   assert.equal(result.error, undefined); assert.equal(subjectWrites[0].where.id, "BM");

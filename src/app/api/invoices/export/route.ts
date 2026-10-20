@@ -8,6 +8,7 @@ import { featureDisabledResponse } from "@/config/feature-guards";
 import { statusLabel } from "@/lib/format";
 import { isValidDateInput, parseDateRange } from "@/lib/date-range";
 import { spreadsheetText } from "@/lib/spreadsheet";
+import { invoiceBalance } from "@/lib/teacher-calculation";
 
 export async function GET(req: NextRequest) {
   const off = featureDisabledResponse("invoicing");
@@ -45,7 +46,7 @@ export async function GET(req: NextRequest) {
   const invoices = await prisma.invoice.findMany({
     where,
     orderBy: { number: "asc" },
-    include: { student: true, items: { orderBy: { sortOrder: "asc" } } },
+    include: { student: true, items: { orderBy: { sortOrder: "asc" } }, allocations: true },
   });
 
   const rows = invoices.map((inv) => {
@@ -64,8 +65,8 @@ export async function GET(req: NextRequest) {
       Status: statusLabel(inv.status),
       Items: spreadsheetText(inv.items.map((i) => i.description).join(", ")),
       Amount: total,
-      Paid: paid ? total : 0,
-      Outstanding: paid ? 0 : total,
+      Paid: invoiceBalance(inv).paid,
+      Outstanding: invoiceBalance(inv).due,
       "Paid On": inv.paidAt ? fmt(inv.paidAt) : "",
       "Payment Method": spreadsheetText(inv.paymentMethod),
       Notes: spreadsheetText(inv.notes),

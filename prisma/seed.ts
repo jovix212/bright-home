@@ -2,11 +2,13 @@ import "dotenv/config";
 import crypto from "node:crypto";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaNeon } from "@prisma/adapter-neon";
-import { FEATURES, type ModuleKey } from "../src/config/features";
+import { FEATURES } from "../src/config/features";
 
 const prisma = new PrismaClient({
   adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL! }),
 });
+
+import { DEFAULT_PERMISSIONS } from "../src/lib/permission-registry";
 
 function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -16,38 +18,7 @@ function hashPassword(password: string): string {
 
 // `feature` ties a permission to its pick-and-plug module (src/config/features.ts);
 // permissions without one are Foundation and always seed.
-const ALL_PERMISSIONS = [
-  // Tuition billing
-  { key: "invoice.monthly.create", label: "Issue Monthly Invoices", description: "Issue personalised subject invoices", category: "invoicing", sortOrder: 4, feature: "tuitionBilling" },
-  { key: "invoice.misc.add", label: "Add Monthly Miscellaneous Charges", description: "Add extras to monthly student invoices", category: "invoicing", sortOrder: 5, feature: "tuitionBilling" },
-  // Invoicing
-  { key: "invoice.create", label: "Create Invoices",       description: "Issue new invoices for one or many students", category: "invoicing", sortOrder: 1, feature: "invoicing" },
-  { key: "invoice.status", label: "Mark Sent / Paid",      description: "Move invoices through sent and paid, and reopen them", category: "invoicing", sortOrder: 2, feature: "invoicing" },
-  { key: "invoice.delete", label: "Delete Invoices",       description: "Permanently delete an invoice",     category: "invoicing", sortOrder: 3, feature: "invoicing" },
-  // Students
-  { key: "student.create", label: "Add Students",          description: "Enrol new students",                category: "students", sortOrder: 1, feature: "students" },
-  { key: "student.edit",   label: "Edit Students",         description: "Change student and parent details", category: "students", sortOrder: 2, feature: "students" },
-  { key: "student.delete", label: "Delete Students",       description: "Remove a student record",           category: "students", sortOrder: 3, feature: "students" },
-  // Expenses
-  { key: "expense.create", label: "Record Expenses",       description: "Create new expense entries",        category: "expenses", sortOrder: 1, feature: "expenses" },
-  { key: "expense.edit",   label: "Edit Expenses",         description: "Edit existing expense entries",     category: "expenses", sortOrder: 2, feature: "expenses" },
-  { key: "expense.delete", label: "Delete Expenses",       description: "Delete expense entries",            category: "expenses", sortOrder: 3, feature: "expenses" },
-  // Outreach
-  { key: "outreach.view",   label: "View Outreach",         description: "View the outreach pipeline and prospect details", category: "outreach", sortOrder: 1, feature: "outreach" },
-  { key: "outreach.create", label: "Add Outreach",          description: "Create new prospect records",                  category: "outreach", sortOrder: 2, feature: "outreach" },
-  { key: "outreach.edit",   label: "Edit Outreach",         description: "Edit prospects, statuses and outreach lists", category: "outreach", sortOrder: 3, feature: "outreach" },
-  { key: "outreach.delete", label: "Delete Outreach",       description: "Permanently delete prospect records",         category: "outreach", sortOrder: 4, feature: "outreach" },
-  // Reports
-  { key: "data.export",    label: "Export to Excel",       description: "Download student, invoice, expense and outreach spreadsheets", category: "reports", sortOrder: 1 },
-  // Settings
-  { key: "preset.manage",  label: "Manage Presets & Categories", description: "Add/edit/delete line item presets and expense categories", category: "settings", sortOrder: 1, feature: "invoicing" },
-  // Users — admin only (not editable for STAFF)
-  { key: "user.manage",    label: "Manage Users",          description: "Create and manage user accounts",   category: "admin",    sortOrder: 1, adminOnly: true },
-];
 
-const DEFAULT_PERMISSIONS = ALL_PERMISSIONS.filter(
-  (p) => !("feature" in p) || FEATURES[p.feature as ModuleKey],
-);
 
 async function main() {
   // Org settings (singleton)

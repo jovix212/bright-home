@@ -11,6 +11,7 @@ import { pageNumber } from "@/lib/date-range";
 
 import { studentBillingScope } from "@/lib/billing-access";
 import { FEATURES } from "@/config/features";
+import { invoiceBalance } from "@/lib/teacher-calculation";
 
 const PER_PAGE = 25;
 
@@ -51,7 +52,7 @@ export default async function InvoicesPage({
       prisma.invoice.findMany({
         orderBy: { createdAt: "desc" },
         where,
-        include: { student: true, items: true },
+        include: { student: true, items: true, allocations: true },
         skip: (page - 1) * PER_PAGE,
         take: PER_PAGE,
       }),
@@ -186,7 +187,7 @@ export default async function InvoicesPage({
                           </span>
                         </div>
                         <div className="md:col-start-4 md:row-start-1 text-sm text-[var(--muted)]">{formatDateShort(inv.issueDate)}</div>
-                        <div className="md:col-start-5 md:row-start-1 md:text-right text-sm font-medium tabular-nums">{formatRM(total)}</div>
+                        <div className="md:col-start-5 md:row-start-1 md:text-right text-sm font-medium tabular-nums">{formatRM(total)}{invoiceBalance(inv).paid > 0 && !isReceipt && <p className="text-[10px] text-muted font-normal">{formatRM(invoiceBalance(inv).due)} due</p>}</div>
                         <div className="md:col-start-6 md:row-start-1"><StatusPill status={inv.status} /></div>
                         <div className="md:col-start-7 md:row-start-1 md:flex md:justify-end text-[var(--muted-soft)]">
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

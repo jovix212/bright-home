@@ -6,6 +6,8 @@ import { idleState } from "@/lib/forms";
 import { SubmitButton } from "@/components/form/SubmitButton";
 import { FieldError } from "@/components/form/FieldError";
 import { FormError } from "@/components/form/FormError";
+import { FEATURES } from "@/config/features";
+import Link from "next/link";
 
 const inputCls =
   "w-full px-3 py-1.5 text-sm rounded-lg ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]";
@@ -17,6 +19,7 @@ export function UserCreateForm() {
   return (
     <form action={formAction} className="rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
       <FormError message={state.status === "error" ? state.message : undefined} />
+      {FEATURES.teachers && <p className="text-sm text-muted">Adding a teacher? <Link className="ops-link" href="/teachers?add=1#add-teacher">Set up the teacher and optional sign-in together</Link>.</p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label className="block text-xs text-[var(--muted)] mb-1">Name</label>
@@ -39,7 +42,7 @@ export function UserCreateForm() {
           <label className="block text-xs text-[var(--muted)] mb-1">Role</label>
           <select name="role" defaultValue="STAFF" className={inputCls}>
             <option value="STAFF">Staff</option>
-            <option value="TEACHER">Teacher</option>
+            {!FEATURES.teachers && <option value="TEACHER">Teacher</option>}
             <option value="OWNER">Owner</option>
           </select>
           <FieldError error={errors.role} />

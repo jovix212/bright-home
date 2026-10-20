@@ -4,6 +4,9 @@ import { Sidebar } from "@/components/Sidebar";
 import { Toast } from "@/components/Toast";
 import { readFlash } from "@/lib/flash";
 import { getOrgSettings, appIdentity } from "@/lib/org";
+import { prisma } from "@/lib/db";
+import { FEATURES } from "@/config/features";
+import { Suspense } from "react";
 
 // NOTE: do not add generateMetadata here. Next evaluates layout metadata during
 // the build's page-data pass, where DATABASE_URL may be absent — a getOrgSettings
@@ -12,19 +15,31 @@ import { getOrgSettings, appIdentity } from "@/lib/org";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const canViewOutreach = await hasPermission(user, "outreach.view");
+  const canIssueMonthlyInvoices = await hasPermission(user, "invoice.monthly.create");
+  const ownTeacher = FEATURES.teachers && user.role === "TEACHER" ? await prisma.teacher.findUnique({ where: { userId: user.id }, select: { id: true, name: true } }) : null;
+  const canViewTeachers = FEATURES.teachers && (user.role === "TEACHER" ? Boolean(ownTeacher) : await hasPermission(user, "teacher.view"));
+  const canManageTeachers = canViewTeachers && user.role !== "TEACHER" && await hasPermission(user, "teacher.assign");
+  const canViewReports = FEATURES.reports && user.role !== "TEACHER" && await hasPermission(user, "report.view");
   const flash = await readFlash();
   const { appName, appInitials } = appIdentity(await getOrgSettings());
   return (
-    <div className="flex h-screen overflow-hidden bg-[var(--background)]">
-      <Sidebar
-        userName={user.name}
+    <div className="bh-app-shell flex h-screen overflow-hidden bg-[var(--background)]">
+      <Suspense fallback={<div className="bh-sidebar-slot bh-no-print" />}><Sidebar
+        userId={user.id}
+        userName={ownTeacher?.name ?? user.name}
         userRole={user.role}
         appName={appName}
         appInitials={appInitials}
         logoutAction={logout}
         canViewOutreach={canViewOutreach}
-      />
-      <main className="flex-1 min-w-0 overflow-y-auto">
+        canIssueMonthlyInvoices={canIssueMonthlyInvoices}
+        canViewTeachers={canViewTeachers}
+        canManageTeachers={canManageTeachers}
+        canViewReports={canViewReports}
+        canManageFees={user.role !== "TEACHER" && await hasPermission(user, "fee.manage")}
+        teacherId={ownTeacher?.id}
+      /></Suspense>
+      <main className="bh-app-main flex-1 min-w-0 overflow-y-auto">
         {children}
       </main>
       <Toast flash={flash} />

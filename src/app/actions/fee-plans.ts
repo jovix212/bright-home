@@ -2,17 +2,17 @@
 import crypto from "node:crypto";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { requireFeature } from "@/config/feature-guards";
 import { prisma } from "@/lib/db";
 import { type ActionState, actionError, toFieldErrors } from "@/lib/forms";
 import { validMonth } from "@/lib/tuition-calculation";
 
-async function owner() { requireFeature("tuitionBilling"); await requireAdmin(); }
+async function catalogueManager() { requireFeature("tuitionBilling"); const user = await requirePermission("fee.manage"); if (user.role === "TEACHER") throw new Error("Authorised staff access required."); }
 const code = z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/, "Use letters, numbers, hyphens or underscores.");
 
 export async function createSubject(_prev: ActionState, form: FormData): Promise<ActionState> {
-  await owner();
+  await catalogueManager();
   const parsed = z.object({ code, name: z.string().trim().min(1).max(120) }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return toFieldErrors(parsed.error);
   if (await prisma.subject.findUnique({ where: { code: parsed.data.code } })) return actionError("That subject code already exists.");
@@ -21,7 +21,7 @@ export async function createSubject(_prev: ActionState, form: FormData): Promise
 }
 
 export async function updateSubject(input: { id: string; name: string; code: string }): Promise<{ error?: string }> {
-  await owner();
+  await catalogueManager();
   const parsed = z.object({ id: z.string().min(1), code, name: z.string().trim().min(1).max(120) }).safeParse(input);
   if (!parsed.success) return { error: "Enter a subject name and a valid unique code (letters, numbers, hyphens or underscores)." };
   try {
@@ -38,7 +38,7 @@ export async function updateSubject(input: { id: string; name: string; code: str
 }
 
 export async function createFeePlan(_prev: ActionState, form: FormData): Promise<ActionState> {
-  await owner();
+  await catalogueManager();
   const parsed = z.object({ code, label: z.string().trim().min(1).max(160), subjectId: z.string().min(1),
     level: z.string().trim().min(1).max(80), mode: z.string().trim().max(80) }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return toFieldErrors(parsed.error);
@@ -49,7 +49,7 @@ export async function createFeePlan(_prev: ActionState, form: FormData): Promise
 }
 
 export async function addFeeRate(_prev: ActionState, form: FormData): Promise<ActionState> {
-  await owner();
+  await catalogueManager();
   const parsed = z.object({ feePlanId: z.string().min(1), effectiveMonth: z.string().refine(validMonth, "Choose a valid month."),
     amount: z.coerce.number().finite().nonnegative() }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return toFieldErrors(parsed.error);
@@ -62,7 +62,7 @@ export async function addFeeRate(_prev: ActionState, form: FormData): Promise<Ac
 }
 
 export async function setCatalogueActive(_prev: ActionState, form: FormData): Promise<ActionState> {
-  await owner();
+  await catalogueManager();
   const id = String(form.get("id") ?? ""); const active = form.get("active") === "true";
   if (form.get("kind") === "subject") await prisma.subject.update({ where: { id }, data: { active } });
   else if (form.get("kind") === "plan") await prisma.feePlan.update({ where: { id }, data: { active } });
@@ -71,7 +71,7 @@ export async function setCatalogueActive(_prev: ActionState, form: FormData): Pr
 }
 
 export async function saveFeeMatrix(input: { month: string; cells: { subjectId: string; level: string; amount: number }[] }): Promise<{ error?: string }> {
-  await owner();
+  await catalogueManager();
   const parsed = z.object({ month: z.string().refine(validMonth), cells: z.array(z.object({
     subjectId: z.string().min(1), level: z.string().trim().min(1).max(80), amount: z.number().finite().nonnegative().max(1_000_000),
   })).min(1).max(500) }).safeParse(input);

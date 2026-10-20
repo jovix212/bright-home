@@ -7,6 +7,7 @@ import { getOrgSettings } from "@/lib/org";
 import { parseDateRange } from "@/lib/date-range";
 import { FEATURES } from "@/config/features";
 import { OutreachStatsFilter } from "./OutreachStatsFilter";
+import { invoiceBalance } from "@/lib/teacher-calculation";
 
 export default async function TodayPage({
   searchParams,
@@ -17,7 +18,7 @@ export default async function TodayPage({
   if (user.role === "TEACHER") {
     const { hasPermission } = await import("@/lib/auth");
     const allowed = FEATURES.tuitionBilling && await hasPermission(user, "invoice.monthly.create");
-    return <div className="p-8 space-y-4"><h1 className="text-2xl font-medium">Your billing workspace</h1>{allowed ? <><Link href="/students" className="block underline">Assigned students</Link><Link href="/invoices/monthly" className="block underline">Issue monthly invoices</Link></> : <p>Ask admin to enable your billing access and assign students.</p>}</div>;
+    return <div className="p-8 space-y-4"><h1 className="text-2xl font-medium">Your workspace</h1>{FEATURES.teachers && await prisma.teacher.findUnique({ where: { userId: user.id } }) && <Link href="/teachers" className="block underline">My teaching workload & statements</Link>}{allowed ? <><Link href="/students" className="block underline">Assigned billing students</Link><Link href="/invoices/monthly" className="block underline">Issue monthly invoices</Link></> : <p>Ask admin to enable billing access if you need to issue student invoices.</p>}</div>;
   }
   const { ofrom, oto } = await searchParams;
   const permissions = new Set(await getPermissionsForUser(user));
@@ -60,11 +61,8 @@ export default async function TodayPage({
           })
         : Promise.resolve([]),
       visible.invoicing
-        ? prisma.invoiceItem.aggregate({
-            _sum: { amount: true },
-            where: { invoice: { status: "SENT" } },
-          })
-        : Promise.resolve({ _sum: { amount: null } }),
+        ? prisma.invoice.findMany({ where: { status: "SENT" }, include: { items: true, allocations: true } })
+        : Promise.resolve([]),
       visible.invoicing
         ? prisma.invoice.count({ where: { status: "SENT" } })
         : Promise.resolve(0),
@@ -74,7 +72,7 @@ export default async function TodayPage({
             where: { status: "SENT", dueDate: { lte: windowEnd, not: null } },
             orderBy: { dueDate: "asc" },
             take: 5,
-            include: { student: true, items: { select: { amount: true } } },
+            include: { student: true, items: { select: { amount: true } }, allocations: true },
           })
         : Promise.resolve([]),
       // Money out, same month window as the revenue card beside it.
@@ -106,7 +104,7 @@ export default async function TodayPage({
     0,
   );
 
-  const unpaidTotal = unpaidAgg._sum.amount ?? 0;
+  const unpaidTotal = unpaidAgg.reduce((s, inv) => s + invoiceBalance(inv).due, 0);
 
   const spentThisMonth = spendAgg._sum.amount ?? 0;
   const spendCount = spendAgg._count;
@@ -180,13 +178,13 @@ export default async function TodayPage({
             <div className="flex items-start justify-between">
               <div>
                 <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">
-                  Revenue this month
+                  Billed this month
                 </div>
                 <div className="mt-2 text-[34px] font-semibold tracking-tight leading-none">
                   {formatRM(totalThisMonth)}
                 </div>
                 <div className="mt-1.5 text-xs text-[var(--muted)]">
-                  {monthInvoices.length} invoice{monthInvoices.length === 1 ? "" : "s"} this month
+                  {monthInvoices.length} invoice{monthInvoices.length === 1 ? "" : "s"} issued · unpaid included
                 </div>
               </div>
               <Sparkline data={sparkData} />
@@ -233,14 +231,14 @@ export default async function TodayPage({
 
           {visible.invoicing && (
           <BentoCard>
-            <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Net this month</div>
+            <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Billed less expenses</div>
             <div
               className="mt-2 text-[28px] font-semibold tracking-tight leading-none"
               style={{ color: netThisMonth < 0 ? "var(--danger)" : "var(--success)" }}
             >
               {formatRM(netThisMonth)}
             </div>
-            <div className="mt-1.5 text-xs text-[var(--muted)]">billed − spent</div>
+            <div className="mt-1.5 text-xs text-[var(--muted)]">Comparison only · not a cash P&amp;L</div>
           </BentoCard>
           )}
 
@@ -393,7 +391,7 @@ export default async function TodayPage({
           ) : (
             <ul className="divide-y divide-border -mx-1">
               {attention.map((inv) => {
-                const total = inv.items.reduce((s, it) => s + it.amount, 0);
+                const total = invoiceBalance(inv).due;
                 const due = new Date(inv.dueDate!);
                 const diffDays = Math.ceil((+due - +now) / (1000 * 60 * 60 * 24));
                 const isOverdue = diffDays < 0;

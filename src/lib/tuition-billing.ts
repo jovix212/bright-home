@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import { prisma } from "./db";
 import type { Prisma } from "@/generated/prisma/client";
 import { eligibleMonth, effectiveRate, lineAmount, validMonth } from "./tuition-calculation";
+import { FEATURES } from "@/config/features";
+import { applyAvailableStudentCredit } from "./student-accounts";
 
 export type SubjectLine = {
   description: string; unitPrice: number; quantity: number; amount: number;
@@ -70,8 +72,9 @@ export async function issueMonthly(input: {
             ...extras.map((line, i) => ({ ...line, kind: "MISC", sortOrder: preview.lines.length + i })),
           ] },
         } });
+        if (FEATURES.studentAccounts) await applyAvailableStudentCredit(tx, input.studentId, input.userId);
         return { id: invoice.id, existing: false };
-      }, { isolationLevel: "Serializable" });
+      }, { isolationLevel: "Serializable", maxWait: 10000, timeout: 30000 });
     } catch (error) {
       const code = (error as { code?: string }).code;
       if (code === "P2002") {

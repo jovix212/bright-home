@@ -1,5 +1,5 @@
 import type { TemplateDefinition, TemplateRenderProps } from "./types";
-import { formatRM, formatDate } from "@/lib/format";
+import { formatRM, formatDate, formatBillingMonth } from "@/lib/format";
 
 // Bright Home Classic — 2026-modern A4 print-ready template.
 // Design inspired by Open Design output: warm tones, dark table header, large doc title.
@@ -9,6 +9,7 @@ import { formatRM, formatDate } from "@/lib/format";
 
 function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
   const isReceipt = mode === "receipt";
+  const hasAppliedPayment = !isReceipt && (invoice.paidAmount ?? 0) > 0;
 
   // Design tokens — accent follows org brand colour; structure colours are fixed
   const accent   = org.primaryColor;
@@ -20,9 +21,7 @@ function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
   const borderMd = "#b6cdc6";
   const paidClr  = "#1a8f50";
 
-  // Month label for bill-to block
-  const issueDate = new Date(invoice.issueDate);
-  const monthStr  = issueDate.toLocaleDateString("en-MY", { month: "long", year: "numeric" });
+  const monthStr = formatBillingMonth(invoice.billingMonth, invoice.issueDate);
 
   return (
     <div
@@ -270,7 +269,8 @@ function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
               </span>
             </div>
           )}
-          {/* Grand total */}
+          {hasAppliedPayment && <div style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "8px 0", fontSize: "12px", borderBottom: `1px solid ${border}`, color: bodyCol }}><span>Less: payments / credit applied</span><span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>− {formatRM(invoice.paidAmount!)}</span></div>}
+          {/* Grand total / remaining amount */}
           <div
             style={{
               display: "flex",
@@ -280,7 +280,7 @@ function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
               paddingBottom: "6px",
             }}
           >
-            <span style={{ fontSize: "13.5px", fontWeight: 800, color: fg }}>Total</span>
+            <span style={{ fontSize: "13.5px", fontWeight: 800, color: fg }}>{hasAppliedPayment ? "Amount due" : "Total"}</span>
             <span
               style={{
                 fontSize: "16px",
@@ -289,7 +289,7 @@ function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
                 fontVariantNumeric: "tabular-nums",
               }}
             >
-              {formatRM(invoice.total)}
+              {formatRM(hasAppliedPayment ? invoice.outstandingAmount ?? Math.max(0, invoice.total - invoice.paidAmount!) : invoice.total)}
             </span>
           </div>
         </div>

@@ -40,6 +40,8 @@ export default async function InvoicePrintPage({
           docLabel={data.mode === "receipt" ? "Receipt" : "Invoice"}
           number={data.invoice.number}
           total={formatRM(data.invoice.total)}
+          applied={data.mode !== "receipt" && (data.invoice.paidAmount ?? 0) > 0 ? formatRM(data.invoice.paidAmount!) : undefined}
+          outstanding={data.invoice.outstandingAmount !== undefined ? formatRM(data.invoice.outstandingAmount) : undefined}
           parentName={data.invoice.parentName}
           studentName={data.invoice.studentName}
           orgName={data.org.name}

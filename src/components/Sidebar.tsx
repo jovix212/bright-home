@@ -1,238 +1,179 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { FEATURES, type ModuleKey } from "@/config/features";
 import { APP_DESCRIPTOR } from "@/config/app";
 import { ThemeToggle } from "@/components/ThemeToggle";
-
-// ── Nav data ────────────────────────────────────────────────────────────────
-// `feature` ties a nav entry to its module flag; entries without one are
-// Foundation and always render.
-
-const mainNav = ([
-  { href: "/",         label: "Today",    icon: "home"                          },
-  { href: "/invoices", label: "Invoices", icon: "invoice", feature: "invoicing" },
-  { href: "/students", label: "Students", icon: "users",   feature: "students"  },
-  { href: "/expenses", label: "Expenses", icon: "expense", feature: "expenses"  },
-  { href: "/outreach", label: "Outreach", icon: "outreach", feature: "outreach" },
-] as { href: string; label: string; icon: string; feature?: ModuleKey }[]).filter(
-  (item) => !item.feature || FEATURES[item.feature],
-);
+import {
+  readWorkspaceMemory, rememberWorkspaceLocation, workspaceDestination,
+  workspaceForLocation, workspaceNavigation,
+  type NavigationAccess, type NavigationItem, type Workspace, type WorkspaceMemory,
+} from "@/lib/workspace-navigation";
 
 const settingsNav = ([
-  { href: "/settings/org",                label: "Organisation",       icon: "org"                             },
+  { href: "/settings/org", label: "Organisation", icon: "org" },
   { href: "/settings/subject-fees", label: "Subject fees", icon: "listitems", feature: "tuitionBilling" },
-  { href: "/settings/presets",            label: "Line Items",         icon: "listitems", feature: "invoicing" },
-  { href: "/settings/expense-categories", label: "Expense Categories", icon: "tags",      feature: "expenses"  },
-  { href: "/settings/outreach-lists",     label: "Outreach Lists",     icon: "outreach",  feature: "outreach"  },
-  { href: "/settings/preview",            label: "Document Preview",   icon: "templates", feature: "invoicing" },
-] as { href: string; label: string; icon: string; feature?: ModuleKey }[]).filter(
-  (item) => !item.feature || FEATURES[item.feature],
-);
-
-const adminNav = [
-  { href: "/admin/users", label: "Users", icon: "usermgmt" },
-];
-
-// ── Main component ───────────────────────────────────────────────────────────
+  { href: "/settings/presets", label: "Line items", icon: "listitems", feature: "invoicing" },
+  { href: "/settings/expense-categories", label: "Expense categories", icon: "tags", feature: "expenses" },
+  { href: "/settings/outreach-lists", label: "Outreach lists", icon: "outreach", feature: "outreach" },
+  { href: "/settings/preview", label: "Document preview", icon: "templates", feature: "invoicing" },
+] as (NavigationItem & { feature?: ModuleKey })[]).filter(item => !item.feature || FEATURES[item.feature]);
 
 export function Sidebar({
-  userName,
-  userRole,
-  appName,
-  appInitials,
-  logoutAction,
-  canViewOutreach,
-}: {
+  userId, userName, userRole, appName, appInitials, logoutAction, canManageFees = false,
+  canViewOutreach, canIssueMonthlyInvoices, canViewTeachers, canManageTeachers,
+  canViewReports, teacherId,
+}: NavigationAccess & {
+  canManageFees?: boolean;
+  userId: string;
   userName: string;
-  userRole: string;
   appName: string;
   appInitials: string;
   logoutAction: () => Promise<void>;
-  canViewOutreach: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [pendingWorkspace, setPendingWorkspace] = useState<Workspace>("students");
+  const sidebarRef = useRef<HTMLElement>(null);
   const pathname = usePathname();
-
+  const searchParams = useSearchParams();
+  const query = searchParams.toString();
+  const router = useRouter();
+  const access = useMemo(() => ({ userRole, canViewOutreach, canIssueMonthlyInvoices, canViewTeachers, canManageTeachers, canViewReports, teacherId }), [userRole, canViewOutreach, canIssueMonthlyInvoices, canViewTeachers, canManageTeachers, canViewReports, teacherId]);
+  const menus = useMemo(() => workspaceNavigation(access, FEATURES), [access]);
+  const [memory, setMemory] = useState<WorkspaceMemory>(() => readWorkspaceMemory(null, access, FEATURES));
+  const memoryRef = useRef(memory);
+  const storageKey = `bh-workspaces:v1:${userId}`;
+  const routeWorkspace = workspaceForLocation(pathname, query);
+  const availableMode = routeWorkspace && menus[routeWorkspace].length ? routeWorkspace : memory.workspace;
+  const workspace = isPending ? pendingWorkspace : availableMode;
+  const hasSwitch = menus.students.length > 0 && menus.teachers.length > 0;
+  const navigationOpen = isMobile ? mobileOpen : !collapsed;
   const isOwner = userRole === "OWNER";
+  const visibleSettings = userRole === "TEACHER" ? [] : settingsNav.filter(item => (item.feature !== "outreach" || canViewOutreach) && (item.href !== "/settings/subject-fees" || canManageFees));
+  const toggleLabel = isMobile ? mobileOpen ? "Close navigation" : "Open navigation" : "Toggle navigation";
 
-  const label = (text: string) => (
-    <span
-      style={{
-        opacity: expanded ? 1 : 0,
-        transition: "opacity 0.15s ease",
-        whiteSpace: "nowrap",
-        overflow: "hidden",
-      }}
-    >
-      {text}
-    </span>
-  );
+  useEffect(() => {
+    let raw: string | null = null;
+    try { raw = sessionStorage.getItem(storageKey); } catch { /* Storage is optional. */ }
+    memoryRef.current = readWorkspaceMemory(raw, access, FEATURES);
+    setMemory(memoryRef.current);
+  }, [storageKey, access]);
 
-  const navLink = (item: { href: string; label: string; icon: string }, isSettings = false) => {
-    const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-    return (
-      <Link
-        key={item.href}
-        href={item.href}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          height: 36,
-          padding: "0 10px",
-          borderRadius: 8,
-          fontSize: 13,
-          fontWeight: 500,
-          textDecoration: "none",
-          marginBottom: 2,
-          background: active ? "var(--brand-soft)" : "transparent",
-          color: active ? "var(--brand-dark)" : "var(--muted)",
-          transition: "background 0.12s, color 0.12s",
-        }}
-      >
-        <span style={{ flexShrink: 0, display: "flex" }}>
-          {isSettings ? <SettingsIcon name={item.icon} active={active} /> : <NavIcon name={item.icon} active={active} />}
-        </span>
-        {label(item.label)}
-      </Link>
-    );
-  };
+  useEffect(() => {
+    const previous = memoryRef.current;
+    const routeMode = workspaceForLocation(pathname, query);
+    const mode = routeMode && menus[routeMode].length ? routeMode : previous.workspace;
+    const href = routeMode ? rememberWorkspaceLocation(`${pathname}${query ? `?${query}` : ""}`, routeMode, access, FEATURES) : null;
+    const next = { workspace: mode, destinations: { ...previous.destinations, ...(href && routeMode ? { [routeMode]: href } : {}) } };
+    memoryRef.current = next;
+    setMemory(next);
+    try { sessionStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Navigation still works without persistence. */ }
+  }, [pathname, query, storageKey, access, menus]);
 
-  return (
-    <aside
-      style={{
-        width: expanded ? 220 : 56,
-        transition: "width 0.2s ease",
-        flexShrink: 0,
-        height: "100vh",
-        position: "sticky",
-        top: 0,
-        display: "flex",
-        flexDirection: "column",
-        background: "var(--surface)",
-        borderRight: "1px solid var(--border)",
-        zIndex: 10,
-        overflow: "hidden",
-      }}
-      className="bh-no-print"
-      onMouseEnter={() => setExpanded(true)}
-      onMouseLeave={() => setExpanded(false)}
-    >
-      {/* ── Brand ── */}
-      <div style={{
-        height: 56,
-        display: "flex",
-        alignItems: "center",
-        gap: 10,
-        padding: "0 12px",
-        borderBottom: "1px solid var(--border)",
-        flexShrink: 0,
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)");
+    const update = () => { setIsMobile(media.matches); setMobileOpen(false); setCollapsed(true); };
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    if (!navigationOpen) return;
+    const close = () => { setMobileOpen(false); setCollapsed(true); };
+    function onOutsideClick(event: MouseEvent) {
+      const sidebar = sidebarRef.current;
+      if (event.target instanceof Node && !sidebar?.contains(event.target)
+        && (isMobile || event.detail === 0 || !sidebar?.matches(":hover"))) close();
+    }
+    function onKeyDown(event: KeyboardEvent) { if (event.key === "Escape") close(); }
+    document.addEventListener("click", onOutsideClick, true);
+    document.addEventListener("keydown", onKeyDown);
+    return () => { document.removeEventListener("click", onOutsideClick, true); document.removeEventListener("keydown", onKeyDown); };
+  }, [navigationOpen, isMobile]);
+
+  function expandNavigation() { if (isMobile) setMobileOpen(true); else setCollapsed(false); }
+  function switchWorkspace(mode: Workspace) {
+    if (!navigationOpen) { expandNavigation(); return; }
+    if (mode === workspace || isPending) return;
+    const target = workspaceDestination(mode, memoryRef.current, access, FEATURES, searchParams.get("month"));
+    if (!target) return;
+    setPendingWorkspace(mode);
+    // Keep the shell mounted so the pill moves continuously while the new page loads.
+    startTransition(() => router.push(target));
+    // Leave the phone drawer open until the new menu is visible.
+  }
+  function navLink(item: NavigationItem, settings = false) {
+    const path = item.href.split("?")[0];
+    const active = path === "/" ? pathname === "/"
+      : path === "/reports" ? pathname.startsWith("/reports") && workspaceForLocation(pathname, query) === workspace
+      : path === "/teachers" ? pathname === path || (pathname.startsWith("/teachers/") && pathname !== "/teachers/assignments")
+      : path === "/invoices" ? pathname === path || (pathname.startsWith("/invoices/") && !pathname.startsWith("/invoices/monthly"))
+      : pathname === path || pathname.startsWith(`${path}/`);
+    const month = searchParams.get("month");
+    let href = item.href;
+    if (month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && (path === "/reports" || path.startsWith("/teachers") || path === "/invoices/monthly")) {
+      const params = new URLSearchParams(item.href.split("?")[1]);
+      params.set("month", month);
+      href = `${path}?${params}`;
+    }
+    return <Link key={item.href} href={href} className="bh-sidebar-link" title={item.label} aria-label={item.label} aria-current={active ? "page" : undefined} onClick={() => setMobileOpen(false)}>
+      <span className="bh-sidebar-link-icon" aria-hidden="true">{settings ? <SettingsIcon name={item.icon} active={active} /> : <NavIcon name={item.icon} active={active} />}</span>
+      <span className="bh-sidebar-label">{item.label}</span>
+    </Link>;
+  }
+  const section = (text: string) => <div className="bh-sidebar-section"><span>{text}</span></div>;
+
+  return <div className="bh-sidebar-slot bh-no-print">
+    <aside ref={sidebarRef} id="bright-home-sidebar" className="bh-sidebar" aria-label="Main navigation" data-collapsed={!navigationOpen} data-mobile-open={mobileOpen} data-workspace={workspace}
+      onMouseEnter={() => { if (!isMobile && window.matchMedia("(hover: hover) and (pointer: fine)").matches) setCollapsed(false); }}
+      onMouseLeave={() => { if (!isMobile && window.matchMedia("(hover: hover) and (pointer: fine)").matches) setCollapsed(true); }}
+      onFocusCapture={event => { if (!isMobile && event.target instanceof HTMLElement && !event.target.closest(".bh-sidebar-brand-button") && event.target.matches(":focus-visible")) setCollapsed(false); }}
+      onBlurCapture={event => {
+        const keyboardFocus = event.target instanceof HTMLElement && event.target.matches(":focus-visible");
+        if (!isMobile && !event.currentTarget.contains(event.relatedTarget) && (keyboardFocus || !event.currentTarget.matches(":hover"))) setCollapsed(true);
       }}>
-        <div style={{
-          height: 32, width: 32, borderRadius: 8,
-          background: "var(--brand)",
-          display: "flex", alignItems: "center", justifyContent: "center",
-          color: "white", fontWeight: 700, fontSize: 12, flexShrink: 0,
-        }}>
-          {appInitials}
-        </div>
-        <div style={{ opacity: expanded ? 1 : 0, transition: "opacity 0.15s ease", overflow: "hidden" }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: "var(--foreground)", whiteSpace: "nowrap", lineHeight: 1.2 }}>
-            {appName}
-          </div>
-          <div style={{ fontSize: 10, color: "var(--muted-soft)", whiteSpace: "nowrap", lineHeight: 1.2 }}>
-            {APP_DESCRIPTOR}
-          </div>
-        </div>
+      <div className="bh-sidebar-brand">
+        <button type="button" className="bh-sidebar-brand-button" aria-label={toggleLabel} title={toggleLabel} aria-controls="bright-home-navigation" aria-expanded={navigationOpen} onClick={event => {
+          if (isMobile) setMobileOpen(open => !open);
+          // A pointer enters (and expands) the rail before its click arrives.
+          // Do not turn that same click into an unintended second toggle.
+          else if (event.detail > 0 && window.matchMedia("(hover: hover) and (pointer: fine)").matches) setCollapsed(false);
+          else setCollapsed(value => !value);
+        }}><span>{appInitials}</span></button>
+        <div className="bh-sidebar-label"><div className="bh-sidebar-brand-name">{appName}</div><div className="bh-sidebar-descriptor">{APP_DESCRIPTOR}</div></div>
       </div>
-
-      {/* ── Nav ── */}
-      <nav style={{ flex: 1, padding: "12px 8px 8px", overflowY: "auto", overflowX: "hidden" }}>
-        {/* Main nav */}
-        {mainNav.filter((item) => (userRole !== "TEACHER" || ["/", "/students", "/invoices"].includes(item.href)) && (item.feature !== "outreach" || canViewOutreach)).map((item) => navLink(item))}
-
-        {/* Divider */}
-        <div style={{ height: 1, background: "var(--border)", margin: "8px 4px" }} />
-
-        {/* Settings heading */}
-        <div style={{
-          padding: "0 10px 4px",
-          opacity: expanded ? 1 : 0,
-          transition: "opacity 0.15s ease",
-        }}>
-          <span style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--muted-soft)", fontWeight: 600 }}>
-            Settings
-          </span>
-        </div>
-
-        {/* Settings nav */}
-        {settingsNav.filter((item) => userRole !== "TEACHER" && (item.feature !== "outreach" || canViewOutreach)).map((item) => navLink(item, true))}
-
-        {/* Admin section — owners only */}
-        {isOwner && (
-          <>
-            <div style={{ height: 1, background: "var(--border)", margin: "8px 4px" }} />
-            <div style={{
-              padding: "0 10px 4px",
-              opacity: expanded ? 1 : 0,
-              transition: "opacity 0.15s ease",
-            }}>
-              <span style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--muted-soft)", fontWeight: 600 }}>
-                Admin
-              </span>
-            </div>
-            {adminNav.map((item) => navLink(item, true))}
-          </>
-        )}
+      {hasSwitch && <div className="bh-workspace-switch" role="group" aria-label="Workspace" data-workspace={workspace}>
+        <span className="bh-workspace-thumb" aria-hidden="true" />
+        {(["students", "teachers"] as const).map(mode => <button key={mode} type="button" className="bh-workspace-button" data-workspace={mode} hidden={!navigationOpen && workspace !== mode} aria-label={`${mode === "students" ? "Students" : "Teachers"} workspace`} aria-pressed={workspace === mode} aria-controls="bright-home-workspace-navigation" disabled={isPending} title={!navigationOpen ? `Expand ${mode === "students" ? "Students" : "Teachers"} workspace navigation` : undefined} onClick={() => switchWorkspace(mode)}>
+          <WorkspaceIcon mode={mode} /><span className="bh-workspace-label">{mode === "students" ? "Students" : "Teachers"}</span>
+        </button>)}
+      </div>}
+      <nav id="bright-home-navigation" className="bh-sidebar-navigation">
+        {menus[workspace].length > 0 && <>
+          {section(workspace === "students" ? "Student operations" : userRole === "TEACHER" ? "My teaching" : "Teacher management")}
+          <div id="bright-home-workspace-navigation" className="bh-workspace-links" key={workspace} aria-label={`${workspace === "students" ? "Student" : "Teacher"} modules`} aria-busy={isPending}>{menus[workspace].map(item => navLink(item))}</div>
+        </>}
+        {section("Centre")}
+        {menus.shared.map(item => navLink(item))}
+        {visibleSettings.length > 0 && <>{section("Settings")}{visibleSettings.map(item => navLink(item, true))}</>}
+        {isOwner && <>{section("Admin")}{navLink({ href: "/admin/users", label: "Users", icon: "usermgmt" }, true)}</>}
       </nav>
-
-      {/* ── Theme toggle ── */}
-      <div style={{ borderTop: "1px solid var(--border)", padding: "8px" }}>
-        <ThemeToggle expanded={expanded} />
-      </div>
-
-      {/* ── User footer ── */}
-      <div style={{
-        borderTop: "1px solid var(--border)",
-        padding: "12px 8px",
-        flexShrink: 0,
-        display: "flex",
-        alignItems: "center",
-        gap: 10,
-      }}>
-        {/* Avatar */}
-        <div style={{
-          height: 28, width: 28, borderRadius: "50%",
-          background: "var(--surface-soft)",
-          display: "flex", alignItems: "center", justifyContent: "center",
-          fontSize: 11, fontWeight: 600, color: "var(--foreground)", flexShrink: 0,
-        }}>
-          {userName.charAt(0).toUpperCase()}
-        </div>
-        {/* Name + role */}
-        <div style={{
-          flex: 1, minWidth: 0,
-          opacity: expanded ? 1 : 0,
-          transition: "opacity 0.15s ease",
-          overflow: "hidden",
-        }}>
-          <div style={{ fontSize: 12, fontWeight: 500, color: "var(--foreground)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-            {userName}
-          </div>
-          <div style={{ fontSize: 10, color: "var(--muted-soft)", whiteSpace: "nowrap" }}>
-            {userRole === "OWNER" ? "Owner" : userRole === "TEACHER" ? "Teacher" : "Staff"}
-          </div>
-        </div>
-        {/* Logout */}
-        <form action={logoutAction} style={{ opacity: expanded ? 1 : 0, transition: "opacity 0.15s ease", flexShrink: 0 }}>
-          <LogoutButton />
-        </form>
-      </div>
+      <div className="bh-sidebar-theme"><ThemeToggle expanded={navigationOpen} /></div>
+      <div className="bh-sidebar-user"><div className="bh-sidebar-avatar">{userName.charAt(0).toUpperCase()}</div><div className="bh-sidebar-label bh-sidebar-user-details"><div>{userName}</div><small>{userRole === "OWNER" ? "Owner" : userRole === "TEACHER" ? "Teacher" : "Staff"}</small></div><form action={logoutAction} className="bh-sidebar-label"><LogoutButton /></form></div>
+      <span className="sr-only" role="status">{isPending ? "Opening workspace" : workspace === "students" ? "Student workspace" : "Teacher workspace"}</span>
     </aside>
-  );
+  </div>;
+}
+
+function WorkspaceIcon({ mode }: { mode: Workspace }) {
+  const p = { width: 17, height: 17, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
+  return mode === "students" ? <svg {...p}><path d="m2 10 10-5 10 5-10 5z"/><path d="M6 12v5c4 3 8 3 12 0v-5M22 10v6"/></svg> : <svg {...p}><path d="M4 3h16v13H4zM12 16v5m-5 0 5-5 5 5M2 3h20"/></svg>;
 }
 
 // ── Logout button ────────────────────────────────────────────────────────────
@@ -265,6 +206,12 @@ function NavIcon({ name, active }: { name: string; active: boolean }) {
     return <svg {...p}><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>;
   if (name === "outreach")
     return <svg {...p}><path d="M3 11l18-5v12L3 14z"/><path d="M11.6 8.6l1.1 10.2a2 2 0 01-2 2.2H9a2 2 0 01-2-1.8L6.4 13"/></svg>;
+  if (name === "teaching")
+    return <WorkspaceIcon mode="teachers" />;
+  if (name === "reports")
+    return <svg {...p}><path d="M4 4v16h16M8 16v-4m4 4V8m4 8v-6"/></svg>;
+  if (name === "assignments")
+    return <svg {...p}><path d="m3 6 2 2 3-4m3 3h10M3 13l2 2 3-4m3 3h10M3 20l2 2 3-4m3 3h10"/></svg>;
   // users fallback
   return <svg {...p}><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>;
 }

@@ -9,6 +9,8 @@ import { PageHeader } from "@/components/PageHeader";
 import { updateStudent, deleteStudent } from "@/app/actions/students";
 import { StudentForm } from "../StudentForm";
 import { formatRM, formatDateShort, statusLabel } from "@/lib/format";
+import { StudentAccountPanel } from "@/components/StudentAccountPanel";
+import { invoiceBalance } from "@/lib/teacher-calculation";
 
 export default async function StudentEditPage({
   params,
@@ -27,7 +29,7 @@ export default async function StudentEditPage({
     include: {
       invoices: {
         orderBy: { createdAt: "desc" },
-        include: { items: true },
+        include: { items: true, allocations: true },
       },
     },
   });
@@ -40,9 +42,8 @@ export default async function StudentEditPage({
     (s, inv) => s + inv.items.reduce((a, it) => a + it.amount, 0),
     0,
   );
-  const totalPaid = student.invoices
-    .filter((inv) => inv.status === "PAID")
-    .reduce((s, inv) => s + inv.items.reduce((a, it) => a + it.amount, 0), 0);
+  const totalPaid = student.invoices.reduce((s, inv) => s + invoiceBalance(inv).paid, 0);
+  const canManageAccount = user.role !== "TEACHER" && await hasPermission(user, "account.manage");
 
   return (
     <>
@@ -73,7 +74,8 @@ export default async function StudentEditPage({
 
           {/* ── Right: Invoice history ── */}
           <div className="space-y-4">
-            {FEATURES.tuitionBilling && <EnrollmentPanel studentId={id} canManage={user.role === "OWNER"} />}
+            {FEATURES.tuitionBilling && <EnrollmentPanel studentId={id} canManage={user.role !== "TEACHER" && await hasPermission(user, "student.subject.manage")} canProgress={user.role !== "TEACHER" && await hasPermission(user, "student.progress")} />}
+            {FEATURES.studentAccounts && user.role !== "TEACHER" && <StudentAccountPanel studentId={id} canManage={canManageAccount} />}
             {/* Summary strip */}
             <div className="grid grid-cols-3 gap-3">
               <div className="rounded-xl border border-border bg-[var(--surface)] p-4">
@@ -159,6 +161,7 @@ export default async function StudentEditPage({
                             <div className="text-sm font-medium tabular-nums">
                               {formatRM(total)}
                             </div>
+                            {inv.status !== "PAID" && invoiceBalance(inv).paid > 0 && <p className="text-xs text-muted mt-1">{formatRM(invoiceBalance(inv).due)} remaining</p>}
                             <div
                               className={`text-[10px] font-medium mt-0.5 ${
                                 isPaid

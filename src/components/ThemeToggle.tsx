@@ -47,27 +47,13 @@ export function ThemeToggle({ expanded }: { expanded: boolean }) {
       onClick={toggle}
       title={label}
       aria-label={label}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 10,
-        width: "100%",
-        height: 32,
-        padding: "0 10px",
-        borderRadius: 8,
-        border: "none",
-        background: "transparent",
-        color: "var(--muted)",
-        cursor: "pointer",
-        fontSize: 13,
-        fontWeight: 500,
-        fontFamily: "inherit",
-      }}
+      className="bh-sidebar-theme-button"
     >
-      <span style={{ flexShrink: 0, display: "flex", width: 16, height: 16 }}>
+      <span className="bh-sidebar-link-icon" aria-hidden="true">
         {theme === null ? null : isDark ? <SunIcon /> : <MoonIcon />}
       </span>
       <span
+        className="bh-sidebar-theme-label"
         style={{
           opacity: expanded ? 1 : 0,
           transition: "opacity 0.15s ease",

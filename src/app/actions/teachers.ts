@@ -1,0 +1,206 @@
+"use server";
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { hashPassword, requirePermission } from "@/lib/auth";
+import { requireFeature } from "@/config/feature-guards";
+import { type ActionState, actionError } from "@/lib/forms";
+import { validMonth, eligibleMonth, monthsOverlap } from "@/lib/tuition-calculation";
+import { calculateTeacher, currentDate, currentMonth, money, settlementAmounts } from "@/lib/teacher-calculation";
+import { teacherInclude, teacherMonth, serializable, assertTeacherEditable, heldByTeacher, retainedAvailableOn, assertFinanceAccess } from "@/lib/teacher-service";
+import { isValidDateInput } from "@/lib/date-range";
+import { setFlash } from "@/lib/flash";
+import { redirect } from "next/navigation";
+import { saveTeacherIdentity, saveTeacherSignIn } from "@/lib/teacher-identity";
+
+const month = z.string().refine(validMonth, "Choose a valid month.");
+const amount = z.coerce.number().finite().min(0).max(100_000_000).refine(n => { try { money(n); return true; } catch { return false; } }, "Use at most two decimal places.");
+const id = z.string().min(1);
+async function manager(key = "teacher.manage") { requireFeature("teachers"); const user = await requirePermission(key); if (user.role === "TEACHER") throw new Error("Finance management permission required."); return user; }
+function failure(error: unknown): ActionState {
+  if (error instanceof z.ZodError) return actionError(error.issues[0]?.message ?? "Check the form.");
+  return actionError((error as { code?: string }).code === "P2002" ? "That entry already exists. Reload to see the saved record." : error instanceof Error ? error.message : "Unable to save. Try again.");
+}
+function refresh() { revalidatePath("/teachers", "layout"); revalidatePath("/reports"); revalidatePath("/students", "layout"); }
+
+export async function saveTeacher(_state: ActionState, form: FormData): Promise<ActionState> {
+  const user = await manager();
+  let teacherId: string, viewMonth: string;
+  try {
+    if (form.has("userId")) throw new Error("This form has changed. Reload the teacher page before saving.");
+    const data = z.object({ id: z.string(), name: z.string().trim().min(1).max(120), existingAccountId: z.string().optional(), reportMonth: month.optional(), startMonth: month,
+      endMonth: z.string().refine(v => !v || validMonth(v)), notes: z.string().trim().max(1000), subjectIds: z.array(id).max(100).optional(), mode: z.enum(["COMMISSION", "SALARY"]).optional(), salary: amount.optional() }).parse({ ...Object.fromEntries(form), ...(form.has("subjectsPresent") ? { subjectIds: form.getAll("subjectId").map(String) } : {}) });
+    if (data.endMonth && data.endMonth <= data.startMonth) throw new Error("End month must follow the first month. End month is not included.");
+    viewMonth = data.id ? data.reportMonth ?? currentMonth() : data.startMonth;
+    let login: { email: string; password: string } | undefined;
+    if (form.get("enableLogin") === "yes") {
+      await requirePermission("user.manage");
+      const credentials = z.object({ email: z.string().trim().toLowerCase().email("Enter a valid sign-in email."), password: z.string().min(6, "Use at least 6 characters for the password.").max(200) }).parse({ email: form.get("email"), password: form.get("password") });
+      login = { email: credentials.email, password: await hashPassword(credentials.password) };
+    }
+    teacherId = await serializable(tx => saveTeacherIdentity(tx, user.id, { ...data, login }));
+  } catch (error) { return failure(error); }
+  refresh(); revalidatePath("/admin/users"); revalidatePath("/", "layout"); await setFlash("Teacher saved");
+  redirect(`/teachers/${teacherId}?month=${viewMonth}&tab=details`);
+}
+
+export async function saveTeacherLogin(_state: ActionState, form: FormData): Promise<ActionState> {
+  requireFeature("teachers"); const user = await requirePermission("user.manage");
+  try {
+    const data = z.object({ teacherId: id, email: z.string().trim().toLowerCase().email("Enter a valid sign-in email."), active: z.enum(["true", "false"]).transform(v => v === "true"),
+      password: z.string().max(200).refine(v => !v || v.length >= 6, "Use at least 6 characters for the password.") }).parse(Object.fromEntries(form));
+    const password = data.password ? await hashPassword(data.password) : undefined;
+    await serializable(tx => saveTeacherSignIn(tx, user.id, { ...data, password }));
+  } catch (error) { return failure(error); }
+  refresh(); revalidatePath("/admin/users"); revalidatePath("/", "layout"); await setFlash("Sign-in access saved"); return { status: "idle" };
+}
+export async function savePayArrangement(_state: ActionState, form: FormData): Promise<ActionState> {
+  const user = await manager("teacher.rules.manage");
+  try {
+    const data = z.object({ teacherId: id, effectiveMonth: month, mode: z.enum(["COMMISSION", "SALARY"]), salary: amount }).parse(Object.fromEntries(form));
+    await serializable(async tx => {
+      await assertFinanceAccess(tx, user.id, "teacher.rules.manage");
+      await assertTeacherEditable(tx, data.teacherId, data.effectiveMonth);
+      const teacher = await tx.teacher.findUniqueOrThrow({ where: { id: data.teacherId } });
+      if (!eligibleMonth(teacher.startMonth, teacher.endMonth, data.effectiveMonth)) throw new Error("Choose a month within the teacher's employment period.");
+      await tx.teacherPayArrangement.create({ data: { ...data, salary: data.mode === "SALARY" ? data.salary : 0 } });
+    });
+  } catch (error) { return failure(error); }
+  refresh(); await setFlash("Dated pay arrangement saved"); return { status: "idle" };
+}
+export async function saveTeacherRates(_state: ActionState, form: FormData): Promise<ActionState> {
+  const user = await manager("teacher.rules.manage");
+  try {
+    const data = z.object({ teacherId: id, effectiveMonth: month, rates: z.array(z.object({ feePlanId: id, mode: z.enum(["PERCENT", "FIXED"]), value: amount })).min(1).max(500) }).parse({ ...Object.fromEntries(form), rates: JSON.parse(String(form.get("rates") || "[]")) });
+    if (new Set(data.rates.map(r => r.feePlanId)).size !== data.rates.length) throw new Error("A subject/form appears more than once.");
+    await serializable(async tx => {
+      await assertFinanceAccess(tx, user.id, "teacher.rules.manage");
+      await assertTeacherEditable(tx, data.teacherId, data.effectiveMonth);
+      for (const rate of data.rates) {
+        if (rate.mode === "PERCENT" && rate.value > 100) throw new Error("Percentage must be between 0 and 100.");
+        if (!(await tx.feePlan.findFirst({ where: { id: rate.feePlanId, active: true, subject: { active: true, teachers: { some: { teacherId: data.teacherId } } } } }))) throw new Error("Choose an active fee for one of this teacher’s tagged subjects. Reload the table.");
+        const existing = await tx.teacherSubjectRate.findUnique({ where: { teacherId_feePlanId_effectiveMonth: { teacherId: data.teacherId, feePlanId: rate.feePlanId, effectiveMonth: data.effectiveMonth } } });
+        if (existing) {
+          if (existing.mode !== rate.mode || existing.value !== rate.value) throw new Error("A different rule is already saved for this month. Add a new effective month to retain history.");
+        } else await tx.teacherSubjectRate.create({ data: { ...rate, teacherId: data.teacherId, effectiveMonth: data.effectiveMonth } });
+      }
+    });
+  } catch (error) { return failure(error); }
+  refresh(); await setFlash("Subject commission rules saved"); return { status: "idle" };
+}
+export async function assignTeacher(_state: ActionState, form: FormData): Promise<ActionState> {
+  const user = await manager("teacher.assign");
+  try {
+    const data = z.object({ teacherId: id, month, enrollmentIds: z.array(id).min(1).max(5000) }).parse({ ...Object.fromEntries(form), enrollmentIds: [...new Set(form.getAll("enrollmentId").map(String))] });
+    await serializable(async tx => {
+      await assertFinanceAccess(tx, user.id, "teacher.assign");
+      const teacher = await tx.teacher.findUniqueOrThrow({ where: { id: data.teacherId }, include: { subjectTags: true } });
+      if (!eligibleMonth(teacher.startMonth, teacher.endMonth, data.month)) throw new Error("The teacher is outside their employment period for this month.");
+      await assertTeacherEditable(tx, teacher.id, data.month);
+      const enrollments = await tx.studentEnrollment.findMany({ where: { id: { in: data.enrollmentIds } }, include: { teachingAssignments: true } });
+      if (enrollments.length !== data.enrollmentIds.length) throw new Error("An enrolment no longer exists. Reload the list.");
+      for (const e of enrollments) {
+        if (!teacher.subjectTags.some(tag => tag.subjectId === e.subjectId)) throw new Error("This teacher is not tagged for one of the selected subjects. Update Teaching subjects in their details first.");
+        if (!eligibleMonth(e.startMonth, e.endMonth, data.month)) throw new Error("An enrolment is outside the selected month. Reload the list.");
+        const current = e.teachingAssignments.filter(a => eligibleMonth(a.startMonth, a.endMonth, data.month));
+        if (current.length === 1 && current[0].teacherId === teacher.id) continue;
+        if (current.length > 1) throw new Error("Overlapping assignments need review before transferring this student.");
+        if (current[0]) {
+          await assertTeacherEditable(tx, current[0].teacherId, data.month);
+          if (current[0].startMonth === data.month) {
+            const endMonth = [current[0].endMonth, e.endMonth, teacher.endMonth].filter((v): v is string => Boolean(v)).sort()[0] ?? null;
+            await tx.teachingAssignment.update({ where: { id: current[0].id }, data: { teacherId: teacher.id, endMonth } });
+            continue;
+          }
+          await tx.teachingAssignment.update({ where: { id: current[0].id }, data: { endMonth: data.month } });
+        }
+        const endMonth = [e.endMonth, teacher.endMonth].filter((v): v is string => Boolean(v)).sort()[0] ?? null;
+        if (e.teachingAssignments.some(a => a.id !== current[0]?.id && monthsOverlap(data.month, endMonth, a.startMonth, a.endMonth))) throw new Error("A future assignment overlaps. End the proposed assignment before that change.");
+        await tx.teachingAssignment.create({ data: { teacherId: teacher.id, enrollmentId: e.id, startMonth: data.month, endMonth } });
+      }
+    });
+  } catch (error) { return failure(error); }
+  refresh(); await setFlash("Teaching assignments saved"); return { status: "idle" };
+}
+export async function endTeachingAssignment(_state: ActionState, form: FormData): Promise<ActionState> {
+  const user = await manager("teacher.assign");
+  try {
+    const data = z.object({ id, endMonth: month }).parse(Object.fromEntries(form));
+    await serializable(async tx => {
+      await assertFinanceAccess(tx, user.id, "teacher.assign");
+      const assignment = await tx.teachingAssignment.findUniqueOrThrow({ where: { id: data.id } });
+      if (data.endMonth <= assignment.startMonth || (assignment.endMonth && data.endMonth > assignment.endMonth)) throw new Error("Choose an end month after the first month, no later than an existing end month.");
+      await assertTeacherEditable(tx, assignment.teacherId, data.endMonth);
+      await tx.teachingAssignment.update({ where: { id: assignment.id }, data: { endMonth: data.endMonth } });
+    });
+  } catch (error) { return failure(error); }
+  refresh(); return { status: "idle" };
+}
+export async function approveTeacherStatement(_state: ActionState, form: FormData): Promise<ActionState> {
+  const user = await manager("teacher.statement.manage");
+  try {
+    const data = z.object({ teacherId: id, month, fingerprint: id }).parse(Object.fromEntries(form));
+    if (form.get("confirm") !== "yes" || data.month > currentMonth()) throw new Error("Review the statement and choose the current month or an earlier month.");
+    await serializable(async tx => {
+      await assertFinanceAccess(tx, user.id, "teacher.statement.manage");
+      const teacher = await tx.teacher.findUniqueOrThrow({ where: { id: data.teacherId }, include: teacherInclude });
+      const preview = teacherMonth(teacher, data.month);
+      if (preview.approved) return;
+      if (preview.mode === "INACTIVE") throw new Error("This teacher is inactive for the selected month.");
+      if (preview.issues.length) throw new Error(preview.issues.join(" "));
+      if (preview.fingerprint !== data.fingerprint) throw new Error("Teaching assignments, enrolments or pay rules changed. Review the refreshed statement before approving.");
+      const snapshot = calculateTeacher(teacher, data.month);
+      await tx.teacherStatement.create({ data: { teacherId: teacher.id, month: data.month, gross: snapshot.gross, snapshot, approvedById: user.id } });
+    });
+  } catch (error) { return failure(error); }
+  refresh(); await setFlash("Statement approved; monthly earnings are now preserved"); return { status: "idle" };
+}
+export async function adjustTeacherStatement(_state: ActionState, form: FormData): Promise<ActionState> {
+  const user = await manager("teacher.statement.manage");
+  try {
+    const data = z.object({ statementId: id, requestKey: z.string().min(1).max(120), amount: z.coerce.number().finite().refine(n => { try { money(n, true); return n !== 0; } catch { return false; } }), reason: z.string().trim().min(5).max(1000) }).parse(Object.fromEntries(form));
+    await serializable(async tx => {
+      await assertFinanceAccess(tx, user.id, "teacher.statement.manage");
+      const statement = await tx.teacherStatement.findUniqueOrThrow({ where: { id: data.statementId }, include: { adjustments: true, settlement: true } });
+      const previous = await tx.teacherStatementAdjustment.findUnique({ where: { id: `adjustment:${data.requestKey}` } });
+      if (previous) { if (previous.statementId !== data.statementId || previous.amount !== data.amount || previous.reason !== data.reason) throw new Error("This adjustment submission has already been saved with different details."); return; }
+      if (statement.settlement) throw new Error("This statement is settled. Record the correction against a later approved statement with a reference to this month.");
+      if (statement.gross + statement.adjustments.reduce((s, a) => s + a.amount, 0) + data.amount < 0) throw new Error("An adjustment cannot make earnings negative.");
+      await tx.teacherStatementAdjustment.create({ data: { id: `adjustment:${data.requestKey}`, statementId: data.statementId, amount: data.amount, reason: data.reason, createdById: user.id } });
+    });
+  } catch (error) { return failure(error); }
+  refresh(); return { status: "idle" };
+}
+export async function recordTeacherHandover(_state: ActionState, form: FormData): Promise<ActionState> {
+  const user = await manager("teacher.collection.manage");
+  try {
+    const data = z.object({ teacherId: id, requestKey: id, amount: amount.refine(n => n > 0), date: z.string().refine(isValidDateInput), reference: z.string().trim().min(1).max(250) }).parse(Object.fromEntries(form));
+    await serializable(async tx => {
+      await assertFinanceAccess(tx, user.id, "teacher.collection.manage");
+      if (await tx.teacherFundMovement.findUnique({ where: { requestKey: data.requestKey } })) return;
+      if (data.date > currentDate()) throw new Error("A handover cannot be future dated.");
+      if (data.amount > await heldByTeacher(tx, data.teacherId)) throw new Error("Handover exceeds verified funds still held by this teacher.");
+      if (data.amount > await retainedAvailableOn(tx, data.teacherId, data.date)) throw new Error("These funds were not available on the selected date, or are already accounted for by a later handover or offset. Check the date and amount.");
+      await tx.teacherFundMovement.create({ data: { ...data, date: new Date(`${data.date}T00:00:00+08:00`), kind: "HANDOVER", createdById: user.id } });
+    });
+  } catch (error) { return failure(error); }
+  refresh(); await setFlash("Handover recorded; student balances are unchanged"); return { status: "idle" };
+}
+export async function settleTeacherStatement(_state: ActionState, form: FormData): Promise<ActionState> {
+  const user = await manager("teacher.statement.manage");
+  try {
+    const data = z.object({ statementId: id, requestKey: id, offset: amount, date: z.string().refine(isValidDateInput), reference: z.string().trim().min(1).max(250) }).parse(Object.fromEntries(form));
+    if (form.get("confirm") !== "yes") throw new Error("Confirm that the payout has been completed.");
+    await serializable(async tx => {
+      await assertFinanceAccess(tx, user.id, "teacher.statement.manage");
+      const statement = await tx.teacherStatement.findUniqueOrThrow({ where: { id: data.statementId }, include: { adjustments: true, settlement: true } });
+      if (statement.settlement) { if (statement.settlement.requestKey === data.requestKey) return; throw new Error("This statement is already settled."); }
+      if (data.date > currentDate()) throw new Error("A settlement cannot be future dated.");
+      const gross = money(statement.gross + statement.adjustments.reduce((s, a) => s + a.amount, 0));
+      const amounts = settlementAmounts(gross, await heldByTeacher(tx, statement.teacherId), data.offset);
+      if (amounts.offsetAmount > await retainedAvailableOn(tx, statement.teacherId, data.date)) throw new Error("The collection offset would use funds unavailable on the selected payout date. Check the date and amount.");
+      const movement = amounts.offsetAmount > 0 ? await tx.teacherFundMovement.create({ data: { requestKey: `${data.requestKey}:offset`, teacherId: statement.teacherId, kind: "OFFSET", amount: amounts.offsetAmount, date: new Date(`${data.date}T00:00:00+08:00`), reference: data.reference, createdById: user.id } }) : null;
+      await tx.teacherSettlement.create({ data: { requestKey: data.requestKey, statementId: statement.id, offsetMovementId: movement?.id, offsetAmount: amounts.offsetAmount, paidAmount: amounts.paidAmount, date: new Date(`${data.date}T00:00:00+08:00`), reference: data.reference, createdById: user.id } });
+    });
+  } catch (error) { return failure(error); }
+  refresh(); await setFlash("Payout and collection offset recorded"); return { status: "idle" };
+}

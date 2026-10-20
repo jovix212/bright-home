@@ -1,13 +1,14 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/auth";
+import { requirePermission } from "@/lib/auth";
 import { requireFeature } from "@/config/feature-guards";
 import { prisma } from "@/lib/db";
 import { type ActionState, actionError } from "@/lib/forms";
+import { assertFinanceAccess } from "@/lib/teacher-service";
 import { monthsOverlap, validMonth } from "@/lib/tuition-calculation";
 
 export async function saveEnrollment(_prev: ActionState, form: FormData): Promise<ActionState> {
-  requireFeature("tuitionBilling"); await requireAdmin();
+  requireFeature("tuitionBilling"); const actor = await requirePermission("student.subject.manage"); if (actor.role === "TEACHER") throw new Error("Authorised staff access required.");
   const studentId = String(form.get("studentId") ?? "");
   const id = String(form.get("id") ?? "");
   const feePlanId = String(form.get("feePlanId") ?? "");
@@ -15,6 +16,7 @@ export async function saveEnrollment(_prev: ActionState, form: FormData): Promis
   if (!validMonth(startMonth) || (endMonth && (!validMonth(endMonth) || endMonth <= startMonth))) return actionError("Use valid months; end month must be after start month and is not billed.");
   try {
     await prisma.$transaction(async tx => {
+      await assertFinanceAccess(tx, actor.id, "student.subject.manage");
       // Serialize edits for a student's roster, so parallel forms cannot create overlapping subject enrolments.
       const locked = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Student" WHERE "id" = ${studentId} FOR UPDATE`;
       if (!locked.length) throw new Error("Student not found.");
@@ -30,14 +32,15 @@ export async function saveEnrollment(_prev: ActionState, form: FormData): Promis
       else await tx.studentEnrollment.create({ data: { studentId, subjectId: plan.subjectId, feePlanId, startMonth, endMonth } });
     });
   } catch (error) { return actionError((error as { code?: string }).code ? "Unable to save enrolment. Please retry." : error instanceof Error ? error.message : "Unable to save enrolment."); }
-  revalidatePath(`/students/${studentId}`); revalidatePath("/invoices/monthly"); return { status: "idle" };
+  revalidatePath(`/students/${studentId}`); revalidatePath("/invoices/monthly"); revalidatePath("/teachers", "layout"); revalidatePath("/reports"); return { status: "idle" };
 }
 
 export async function assignStudentSubjects(input: { studentId: string; startMonth: string; planIds: string[] }): Promise<{ error?: string }> {
-  requireFeature("tuitionBilling"); await requireAdmin();
+  requireFeature("tuitionBilling"); const actor = await requirePermission("student.subject.manage"); if (actor.role === "TEACHER") throw new Error("Authorised staff access required.");
   if (!validMonth(input.startMonth) || !Array.isArray(input.planIds) || !input.planIds.length || input.planIds.length > 30 || new Set(input.planIds).size !== input.planIds.length) return { error: "Choose at least one subject and a valid start month." };
   try {
     await prisma.$transaction(async tx => {
+      await assertFinanceAccess(tx, actor.id, "student.subject.manage");
       const locked = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Student" WHERE "id" = ${input.studentId} FOR UPDATE`;
       if (!locked.length) throw new Error("Student not found.");
       const student = await tx.student.findUnique({ where: { id: input.studentId } });
@@ -52,5 +55,5 @@ export async function assignStudentSubjects(input: { studentId: string; startMon
       }
     });
   } catch (error) { return { error: (error as { code?: string }).code ? "Subjects could not be saved. Reload and try again." : error instanceof Error ? error.message : "Unable to assign subjects." }; }
-  revalidatePath(`/students/${input.studentId}`); revalidatePath("/invoices/monthly"); return {};
+  revalidatePath(`/students/${input.studentId}`); revalidatePath("/invoices/monthly"); revalidatePath("/teachers", "layout"); revalidatePath("/reports"); return {};
 }

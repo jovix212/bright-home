@@ -38,23 +38,23 @@ export function FeeMatrix({ subjects, initialMonth }: { subjects: Subject[]; ini
   }
   return <div className="space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-4">
-      <div className="inline-flex rounded-lg border border-border bg-surface p-1">{[["secondary", "Secondary school"], ["primary", "Primary school"]].map(([value, label]) => <button key={value} disabled={pending} type="button" onClick={() => { setGroup(value); setError(""); setMessage(""); }} className={`px-4 py-2 rounded-md text-sm font-medium ${group === value ? "bg-brand-soft text-brand-dark" : "text-muted hover:text-foreground"}`}>{label}</button>)}</div>
+      <div className="inline-flex w-full sm:w-auto rounded-lg border border-border bg-surface p-1">{[["secondary", "Secondary school"], ["primary", "Primary school"]].map(([value, label]) => <button key={value} disabled={pending} type="button" onClick={() => { setGroup(value); setError(""); setMessage(""); }} className={`min-w-0 flex-1 sm:flex-none px-3 py-2 rounded-md text-sm font-medium ${group === value ? "bg-brand-soft text-brand-dark" : "text-muted hover:text-foreground"}`}>{label}</button>)}</div>
       <div className="flex gap-2"><button type="button" onClick={() => setHistory(!history)} className={`${field} hover:bg-surface-soft`}>{history ? "Hide price history" : "Price history"}</button><button type="button" onClick={() => { setAdding(!adding); setEditing(null); }} className={`${field} font-medium`}>{adding ? "Close" : "+ Add subject"}</button></div>
     </div>
     {adding && <div className="rounded-xl border border-border bg-surface p-5"><BillingActionForm action={createSubject} label="Add subject"><div className="grid sm:grid-cols-2 gap-4 max-w-xl"><label className="text-sm">Subject name<input className={`${field} block w-full mt-1`} name="name" required placeholder="Bahasa Melayu" /></label><label className="text-sm">Short code<input className={`${field} block w-full mt-1`} name="code" required placeholder="BM" /></label></div></BillingActionForm></div>}
     {editing && subjects.find(s => s.id === editing) && <SubjectEditor key={editing} subject={subjects.find(s => s.id === editing)!} onClose={() => setEditing(null)} />}
     <section className="rounded-xl border border-border bg-surface overflow-hidden">
       <div className="flex flex-wrap items-end gap-4 px-5 py-4 border-b border-border bg-surface-soft">
-        <label className="text-xs font-medium text-muted">Prices effective from<MonthYearPicker label="Prices effective from" value={month} required onChange={value => { setMonth(value); reset(); }} disabled={pending || changes.length > 0} className="mt-1 w-56 text-foreground" /></label>
+        <label className="block min-w-0 w-full sm:w-auto text-xs font-medium text-muted">Prices effective from<MonthYearPicker label="Prices effective from" value={month} required onChange={value => { setMonth(value); reset(); }} disabled={pending || changes.length > 0} className="mt-1 w-full sm:w-56 text-foreground" /></label>
 
         <div className="flex-1 min-w-48 text-sm text-muted pb-2">Enter RM per month. A blank cell means no price is set; enter 0 for a free subject.</div>
       </div>
       {error && <p role="alert" className="px-5 py-3 text-sm bg-danger/10 text-danger">{error}</p>}
       {message && <p role="status" className="px-5 py-3 text-sm bg-success/10 text-success">{message}</p>}
       <div className="overflow-x-auto"><table className="w-full text-sm border-collapse">
-        <thead><tr className="bg-surface-soft border-b border-border"><th className="text-left px-5 py-3 min-w-52 sticky left-0 bg-surface-soft z-10">Subject</th>{levels.map(l => <th key={l} className="text-left px-3 py-3 min-w-36 font-medium">{l}<span className="block text-xs text-muted font-normal">RM / month</span></th>)}</tr></thead>
+        <thead><tr className="bg-surface-soft border-b border-border"><th className="text-left px-5 py-3 min-w-36 sm:min-w-52 sm:sticky sm:left-0 bg-surface-soft z-10">Subject</th>{levels.map(l => <th key={l} className="text-left px-3 py-3 min-w-36 font-medium">{l}<span className="block text-xs text-muted font-normal">RM / month</span></th>)}</tr></thead>
         <tbody>{active.map(s => <tr key={s.id} className="border-b border-border last:border-0 hover:bg-surface-soft/50">
-          <th className="px-5 py-4 text-left sticky left-0 bg-surface z-10"><div className="font-medium">{s.name}</div><div className="text-xs text-muted mt-1 font-normal">{s.code}</div><button type="button" disabled={pending} onClick={() => { setEditing(s.id); setAdding(false); }} className="text-xs text-brand-dark font-normal mt-2 hover:underline">Edit subject</button></th>
+          <th className="px-5 py-4 text-left sm:sticky sm:left-0 bg-surface z-10"><div className="font-medium">{s.name}</div><div className="text-xs text-muted mt-1 font-normal">{s.code}</div><button type="button" disabled={pending} onClick={() => { setEditing(s.id); setAdding(false); }} className="text-xs text-brand-dark font-normal mt-2 hover:underline">Edit subject</button></th>
           {levels.map(level => {
             const plans = s.feePlans.filter(p => p.active && p.level === level && p.mode === "");
             const rate = effectiveRate(plans[0]?.rates ?? [], month);

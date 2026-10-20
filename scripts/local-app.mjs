@@ -1,0 +1,10 @@
+import { config } from "dotenv";
+import { spawn } from "node:child_process";
+config({ path: ".env.development.local", override: true, quiet: true });
+const url = new URL(process.env.DATABASE_URL || "");
+if (!["localhost", "127.0.0.1"].includes(url.hostname) || process.env.NEON_LOCAL !== "1") throw new Error("Requires the local Docker dev configuration.");
+const mode = process.argv[2];
+if (!["dev", "build-check"].includes(mode)) throw new Error("Choose dev or build-check.");
+const env = { ...process.env, BRIGHT_HOME_QA: mode === "build-check" ? "1" : "0" };
+const child = mode === "build-check" ? spawn("npm", ["run", "build"], { env, stdio: "inherit" }) : spawn("node_modules/.bin/next", ["dev", "--port", "3015"], { env, stdio: "inherit" });
+child.on("exit", code => { process.exitCode = code ?? 1; });

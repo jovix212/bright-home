@@ -24,9 +24,22 @@ export default async function StudentsPage({
   const { q, page } = await searchParams;
   const searchQuery = (q ?? "").trim();
   const currentPage = pageNumber(page);
+  const monthToday = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kuala_Lumpur",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const currentMonth = monthToday.slice(0, 7);
 
   const where: Prisma.StudentWhereInput = searchQuery
-    ? { name: { contains: searchQuery, mode: "insensitive" } }
+    ? {
+        OR: [
+          { name: { contains: searchQuery, mode: "insensitive" } },
+          { parentName: { contains: searchQuery, mode: "insensitive" } },
+          { parentPhone: { contains: searchQuery, mode: "insensitive" } },
+        ],
+      }
     : {};
 
   Object.assign(where, await studentBillingScope(user));
@@ -34,7 +47,16 @@ export default async function StudentsPage({
     prisma.student.findMany({
       where,
       orderBy: [{ active: "desc" }, { name: "asc" }],
-      include: { _count: { select: { invoices: true } } },
+      include: {
+        _count: { select: { invoices: true } },
+        enrollments: {
+          where: {
+            startMonth: { lte: currentMonth },
+            OR: [{ endMonth: null }, { endMonth: { gt: currentMonth } }],
+          },
+          select: { feePlan: { select: { level: true, subject: { select: { name: true } } } } },
+        },
+      },
       skip: (currentPage - 1) * PER_PAGE,
       take: PER_PAGE,
     }),
@@ -71,7 +93,7 @@ export default async function StudentsPage({
         <div className="mb-5 flex flex-col sm:flex-row sm:items-center gap-3">
           <div className="w-full sm:max-w-xs">
             <Suspense>
-              <SearchInput placeholder="Search student name…" />
+              <SearchInput placeholder="Search student, parent or phone…" />
             </Suspense>
           </div>
           <div className="sm:flex-1" />
@@ -97,10 +119,10 @@ export default async function StudentsPage({
         ) : (
           <div className="rounded-2xl border border-border bg-[var(--surface)] overflow-hidden">
             {/* Header — desktop only */}
-            <div className="hidden md:grid md:grid-cols-[1fr_1fr_150px_80px_110px_44px] md:items-center px-5 py-3 border-b border-border bg-[var(--surface-soft)]">
+            <div className="hidden lg:grid lg:grid-cols-[minmax(130px,1.1fr)_minmax(150px,1.1fr)_minmax(190px,1.5fr)_72px_92px_24px] lg:items-center px-5 py-3 border-b border-border bg-[var(--surface-soft)]">
               <div className="text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-semibold">Student</div>
-              <div className="text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-semibold">Parent</div>
-              <div className="text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-semibold">Phone</div>
+              <div className="text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-semibold">Parent contact</div>
+              <div className="text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-semibold">Current subjects</div>
               <div className="text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-semibold text-center">Invoices</div>
               <div className="text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-semibold">Status</div>
               <div />
@@ -112,35 +134,43 @@ export default async function StudentsPage({
                 <li key={s.id}>
                   <Link
                     href={`/students/${s.id}`}
-                    className="block md:grid md:grid-cols-[1fr_1fr_150px_80px_110px_44px] md:items-center px-5 py-3.5 hover:bg-[var(--surface-soft)] transition"
+                    className="block lg:grid lg:grid-cols-[minmax(130px,1.1fr)_minmax(150px,1.1fr)_minmax(190px,1.5fr)_72px_92px_24px] lg:items-center px-5 py-3.5 hover:bg-[var(--surface-soft)] transition"
                   >
-                    {/* Mobile: student + parent + phone + invoices */}
-                    <div className="md:col-start-1 md:row-start-1 flex items-center gap-3 min-w-0 mb-2 md:mb-0">
+                    {/* Keep the student identifier first at both screen sizes. */}
+                    <div className="lg:col-start-1 lg:row-start-1 flex items-center gap-3 min-w-0 mb-2 lg:mb-0">
                       <div className="h-8 w-8 rounded-full bg-[var(--brand-soft)] flex items-center justify-center text-[12px] font-semibold text-[var(--brand-dark)] shrink-0">
                         {s.name.charAt(0).toUpperCase()}
                       </div>
                       <div className="text-sm font-medium truncate">{s.name}</div>
                     </div>
-                    <div className="md:col-start-2 md:row-start-1 text-sm text-[var(--foreground)] truncate mb-1 md:mb-0">
+                    <div className="lg:col-start-2 lg:row-start-1 text-sm text-[var(--foreground)] truncate mb-1 lg:mb-0">
                       {s.parentName}
+                      <span className="block text-xs text-[var(--muted)] mt-1">{s.parentPhone}</span>
                     </div>
 
-                    {/* Mobile: metadata row */}
-                    <div className="md:contents flex flex-wrap items-center gap-3 text-xs">
-                      <div className="md:col-start-3 md:row-start-1 text-sm text-[var(--muted)]">
-                        {s.parentPhone}
-                      </div>
-                      <div className="md:col-start-4 md:row-start-1 text-sm text-[var(--muted)] tabular-nums md:text-center">
+                    <div className="lg:col-start-3 lg:row-start-1 text-xs text-[var(--muted)] mb-2 lg:mb-0">
+                      {[...new Set(s.enrollments.map((e) => e.feePlan.level))].join(", ") || "No current subjects"}
+                      {s.enrollments.length > 0 && (
+                        <span className="block text-[11px] mt-1 truncate">
+                          {[...new Set(s.enrollments.map((e) => e.feePlan.subject.name))].join(" · ")}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Mobile: compact status metadata */}
+                    <div className="lg:contents flex flex-wrap items-center gap-3 text-xs">
+                      <div className="lg:col-start-4 lg:row-start-1 text-sm text-[var(--muted)] tabular-nums lg:text-center">
+                        <span className="lg:sr-only">Invoices: </span>
                         {s._count.invoices}
                       </div>
-                      <div className="md:col-start-5 md:row-start-1">
+                      <div className="lg:col-start-5 lg:row-start-1">
                         {s.active ? (
                           <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-[var(--success)]/10 text-[var(--success)]">Active</span>
                         ) : (
                           <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-[var(--border)] text-[var(--muted)]">Inactive</span>
                         )}
                       </div>
-                      <div className="md:col-start-6 md:row-start-1 md:flex md:justify-end text-[var(--muted-soft)]">
+                      <div className="lg:col-start-6 lg:row-start-1 lg:flex lg:justify-end text-[var(--muted-soft)]">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <polyline points="9 18 15 12 9 6" />
                         </svg>

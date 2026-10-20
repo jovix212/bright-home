@@ -63,6 +63,6 @@ export async function issueMonthlyInvoices(input: {
       results.push({ studentId: entry.studentId, error: message.startsWith("NEXT_") ? "Billing access changed. Ask the owner to review your access." : (error as { code?: string }).code ? "Unable to issue this invoice. Preview and retry; existing monthly charges will not duplicate." : message });
     }
   }
-  revalidatePath("/invoices"); revalidatePath("/students"); revalidatePath("/");
+  revalidatePath("/invoices", "layout"); revalidatePath("/students", "layout"); revalidatePath("/payments", "layout"); revalidatePath("/reports", "layout"); revalidatePath("/");
   return results;
 }

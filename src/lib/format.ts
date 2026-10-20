@@ -2,6 +2,8 @@
 // documents alike. Do not add a local variant in a page: two competing
 // formatters is exactly how this drifted into "RM650" here and "RM 650.00"
 // there. Whole ringgit print without decimals; anything else gets two.
+import { validMonth } from "./tuition-calculation";
+
 export function formatRM(amount: number): string {
   return `RM ${amount.toLocaleString("en-MY", {
     minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
@@ -25,6 +27,13 @@ export function formatDateShort(date: Date | string): string {
     month: "short",
     day: "numeric",
   });
+}
+
+export function formatBillingMonth(billingMonth: string | null | undefined, issueDate: Date | string): string {
+  const date = billingMonth && validMonth(billingMonth)
+    ? new Date(`${billingMonth}-01T12:00:00+08:00`)
+    : new Date(issueDate);
+  return date.toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", month: "long", year: "numeric" });
 }
 
 export function statusLabel(status: string): string {

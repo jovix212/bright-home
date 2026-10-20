@@ -1,10 +1,12 @@
 "use client";
 
-export function PrintButton({ phone, docLabel, number, total, parentName, studentName, orgName }: {
+export function PrintButton({ phone, docLabel, number, total, applied, outstanding, parentName, studentName, orgName }: {
   phone?: string;
   docLabel?: string;
   number?: number;
   total?: string;
+  applied?: string;
+  outstanding?: string;
   parentName?: string;
   studentName?: string;
   orgName?: string;
@@ -15,7 +17,7 @@ export function PrintButton({ phone, docLabel, number, total, parentName, studen
     const wa = intl.startsWith("0") ? `60${intl.slice(1)}` : intl;
     const signOff = orgName?.trim() ? `\n\nThank you,\n${orgName.trim()}` : "\n\nThank you";
     const msg = encodeURIComponent(
-      `Hi ${parentName ?? ""},\n\nPlease find attached your ${docLabel ?? "Invoice"} #${number} for ${studentName ?? ""}.\nTotal: ${total}${signOff}`
+      `Hi ${parentName ?? ""},\n\nPlease find attached your ${docLabel ?? "Invoice"} #${number} for ${studentName ?? ""}.\nTotal: ${total}${applied ? `\nPayments / credit applied: ${applied}\nAmount due: ${outstanding}` : ""}${signOff}`
     );
     window.open(`https://wa.me/${wa}?text=${msg}`, "_blank");
   }

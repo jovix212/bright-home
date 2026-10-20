@@ -24,7 +24,13 @@ export async function GET(req: NextRequest) {
 
   // Mirrors the students page filter, so the spreadsheet matches the screen.
   const where: Prisma.StudentWhereInput = {};
-  if (q) where.name = { contains: q, mode: "insensitive" };
+  if (q) {
+    where.OR = [
+      { name: { contains: q, mode: "insensitive" } },
+      { parentName: { contains: q, mode: "insensitive" } },
+      { parentPhone: { contains: q, mode: "insensitive" } },
+    ];
+  }
   if (status === "active") where.active = true;
   if (status === "inactive") where.active = false;
 

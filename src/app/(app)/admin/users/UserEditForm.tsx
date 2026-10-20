@@ -6,6 +6,7 @@ import { idleState } from "@/lib/forms";
 import { SubmitButton } from "@/components/form/SubmitButton";
 import { FieldError } from "@/components/form/FieldError";
 import { FormError } from "@/components/form/FormError";
+import { FEATURES } from "@/config/features";
 
 const inputCls =
   "w-full px-3 py-1.5 text-sm rounded-lg ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]";
@@ -33,7 +34,7 @@ export function UserEditForm({
           <select name="role" defaultValue={user.role} className={inputCls}>
             <option value="OWNER">Owner</option>
             <option value="STAFF">Staff</option>
-            <option value="TEACHER">Teacher</option>
+            {!FEATURES.teachers && <option value="TEACHER">Teacher</option>}
           </select>
           <FieldError error={errors.role} />
         </div>

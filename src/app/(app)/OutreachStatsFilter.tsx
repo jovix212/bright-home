@@ -20,25 +20,25 @@ export function OutreachStatsFilter({ from, to }: { from: string; to: string }) 
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-[var(--surface)] px-3 py-2 py-1.5">
-        <label className="text-[11px] text-[var(--muted)] shrink-0">From</label>
-        <DatePicker label="From" value={fromValue} onChange={setFromValue} className="w-56" />
-        <span className="text-[var(--muted-soft)] text-xs">—</span>
-        <label className="text-[11px] text-[var(--muted)] shrink-0">To</label>
-        <DatePicker label="To" value={toValue} onChange={setToValue} className="w-56" />
-      </div>
-      <button onClick={() => apply(fromValue, toValue)} className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white transition">
+    <div className="flex w-full flex-wrap items-end gap-3">
+      <label className="block w-full min-w-0 sm:w-56 text-[11px] text-muted">From
+        <DatePicker label="From" value={fromValue} onChange={setFromValue} className="mt-1 w-full" />
+      </label>
+      <label className="block w-full min-w-0 sm:w-56 text-[11px] text-muted">To
+        <DatePicker label="To" value={toValue} onChange={setToValue} className="mt-1 w-full" />
+      </label>
+      <button type="button" onClick={() => apply(fromValue, toValue)} className="h-9 px-4 text-xs font-medium rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white transition">
         Apply
       </button>
       {(fromValue || toValue) && (
         <button
+          type="button"
           onClick={() => {
             setFromValue("");
             setToValue("");
             apply("", "");
           }}
-          className="px-3 py-1.5 text-xs text-[var(--muted)] hover:text-[var(--foreground)] rounded-lg border border-border transition"
+          className="h-9 px-4 text-xs text-[var(--muted)] hover:text-[var(--foreground)] rounded-lg border border-border transition"
         >
           Clear
         </button>

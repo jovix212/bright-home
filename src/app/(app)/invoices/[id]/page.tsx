@@ -6,6 +6,9 @@ import { getTemplate } from "@/lib/templates/registry";
 import { PageHeader } from "@/components/PageHeader";
 import { DocPreview } from "@/components/DocPreview";
 import { formatRM, formatDateShort, statusLabel } from "@/lib/format";
+import { FEATURES } from "@/config/features";
+import { prisma } from "@/lib/db";
+import { invoiceBalance } from "@/lib/teacher-calculation";
 import {
   markInvoiceSent,
   markInvoicePaid,
@@ -24,6 +27,9 @@ export default async function InvoiceDetailPage({
   const canDelete = await hasPermission(user, "invoice.delete");
   const data = await loadRenderData(id);
   if (!data) notFound();
+  const accountInvoice = await prisma.invoice.findUniqueOrThrow({ where: { id }, include: { items: true, allocations: true } });
+  const balance = invoiceBalance(accountInvoice);
+  const canPayment = FEATURES.studentAccounts && user.role !== "TEACHER" && await hasPermission(user, "account.manage");
 
   const Template = getTemplate(data.templateKey).Component;
   const isPaid    = data.invoice.status === "PAID";
@@ -77,6 +83,7 @@ export default async function InvoiceDetailPage({
               <SummaryRow label="Phone"    value={data.invoice.parentPhone} />
               <div className="pt-1 border-t border-border">
                 <SummaryRow label="Total" value={formatRM(data.invoice.total)} bold />
+                {FEATURES.studentAccounts && <><SummaryRow label="Paid / credit applied" value={formatRM(balance.paid)} /><SummaryRow label="Outstanding" value={formatRM(balance.due)} /></>}
               </div>
               {/* Status pill */}
               <div className="flex items-center justify-between pt-0.5">
@@ -86,13 +93,13 @@ export default async function InvoiceDetailPage({
             </div>
 
             {/* Actions */}
-            {!isPaid ? canStatus && (
+            {!isPaid ? (canStatus || canPayment) && (
               <div className="rounded-2xl border border-border bg-[var(--surface)] p-5 space-y-3">
                 <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">
                   Actions
                 </div>
 
-                {isDraft && (
+                {isDraft && canStatus && (
                   <form action={markInvoiceSent}>
                     <input type="hidden" name="id" value={id} />
                     <button className="w-full px-3 py-2 rounded-lg text-sm font-medium border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 transition">
@@ -101,7 +108,7 @@ export default async function InvoiceDetailPage({
                   </form>
                 )}
 
-                <form action={markInvoicePaid} className="space-y-2">
+                {FEATURES.studentAccounts ? <div className="space-y-2">{canPayment && <Link className="ops-button-secondary w-full" href={`/students/${accountInvoice.studentId}#student-account`}>Record payment / apply credit</Link>}<p className="ops-note">Partial payments and excess credit are recorded in the student&apos;s account. Issue draft invoices before applying a payment.</p></div> : <form action={markInvoicePaid} className="space-y-2">
                   <input type="hidden" name="id" value={id} />
                   <input
                     name="paymentMethod"
@@ -119,7 +126,7 @@ export default async function InvoiceDetailPage({
                   <p className="text-xs text-[var(--muted)]">
                     When marked paid, this document re-renders as a Receipt.
                   </p>
-                </form>
+                </form>}
               </div>
             ) : (
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 space-y-2">
@@ -131,7 +138,7 @@ export default async function InvoiceDetailPage({
                     Received on {formatDateShort(data.invoice.paidAt)}
                   </div>
                 )}
-                {canStatus && <form action={reopenInvoice}>
+                {canStatus && !accountInvoice.allocations.length && <form action={reopenInvoice}>
                   <input type="hidden" name="id" value={id} />
                   <button className="text-xs text-emerald-700 underline hover:no-underline transition">
                     Re-open this invoice
@@ -141,7 +148,7 @@ export default async function InvoiceDetailPage({
             )}
 
             {/* Danger zone */}
-            {canDelete && !data.invoice.billingMonth && <div className="rounded-2xl border border-border bg-[var(--surface)] p-5">
+            {canDelete && !data.invoice.billingMonth && !accountInvoice.allocations.length && <div className="rounded-2xl border border-border bg-[var(--surface)] p-5">
               <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium mb-3">
                 Danger zone
               </div>
@@ -188,7 +195,7 @@ function shareWhatsAppLink(data: NonNullable<Awaited<ReturnType<typeof loadRende
   const docLabel = data.mode === "receipt" ? "Receipt" : "Invoice";
   const phone = data.invoice.parentPhone.replace(/\D/g, "");
   const msg = encodeURIComponent(
-    `Hi ${data.invoice.parentName}, here's ${docLabel} #${data.invoice.number} for ${data.invoice.studentName}. Total: ${formatRM(data.invoice.total)}. Thank you!`,
+    `Hi ${data.invoice.parentName}, here's ${docLabel} #${data.invoice.number} for ${data.invoice.studentName}. Total: ${formatRM(data.invoice.total)}.${data.mode !== "receipt" && (data.invoice.paidAmount ?? 0) > 0 ? ` Payments / credit applied: ${formatRM(data.invoice.paidAmount!)}. Amount due: ${formatRM(data.invoice.outstandingAmount ?? data.invoice.total)}.` : ""} Thank you!`,
   );
   const intl = phone.startsWith("0") ? `60${phone.slice(1)}` : phone;
   return `https://wa.me/${intl}?text=${msg}`;

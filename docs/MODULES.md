@@ -32,7 +32,16 @@ Login & roles (`src/lib/auth.ts` — **HMAC cookie sessions, needs
 `src/lib/org.ts`, `OrgSettings`), dashboard shell (`src/app/(app)/page.tsx` —
 cards inside are flag-gated), admin user management (`src/app/(app)/admin/`),
 shared UI kit (`src/components/`), shared date controls (`src/components/form/DatePicker.tsx`: date and month/year selectors), shared libs (`db.ts`, `flash.ts`,
-`format.ts`, `forms.ts`, `users.ts`).
+`format.ts`, `forms.ts`, `users.ts`, `workspace-navigation.ts`).
+
+The sidebar groups student operations and teacher management with a sliding
+workspace pill when both are available. `workspace-navigation.ts` derives menus
+from existing feature flags and access; it does not grant permissions. Shared
+centre tools/settings stay singular. Per-user, per-tab browser memory restores
+each workspace's last safe view/month and is revalidated against current access.
+Creation forms and exports are never restored. The fixed 64px rail reserves page
+width; the 256px expanded sidebar overlays it. Preserve the shared layout QA gate
+in `AGENTS.md` when copying or modifying this shell.
 
 Foundation env vars: `DATABASE_URL`, `SESSION_SECRET` (+ optional
 `OWNER_EMAIL`/`OWNER_PASSWORD`/`OWNER_NAME` for seeding).
@@ -148,6 +157,66 @@ real client's database by accident.
   HMAC sessions, `OWNER`, Sidebar navigation, branded export filenames, and the
   shared local-day date parser.
 
+### Teacher remuneration — flag `teachers`
+
+- **Depends on:** `tuitionBilling`, `studentAccounts`, `invoicing`, `students`.
+- **Routes:** `src/app/(app)/teachers/` (overview, assignments, individual profile).
+- **Actions:** `src/app/actions/teachers.ts`.
+- **Lib:** `teacher-calculation.ts`, `teacher-service.ts`, `teacher-access.ts`, `teacher-subjects.ts`, `permission-registry.ts`.
+- **UI:** `src/components/operations/` shared controls plus teacher forms.
+- **Models:** `Teacher`, `TeacherSubject`, `TeacherPayArrangement`, `TeacherSubjectRate`,
+  `TeachingAssignment`, `TeacherStatement`, `TeacherStatementAdjustment`,
+  `TeacherFundMovement`, `TeacherSettlement`.
+- **Permissions:** `teacher.view`, profile/subject-tag `teacher.manage`, `teacher.assign`, `teacher.rules.manage`, `teacher.statement.manage`, `teacher.collection.manage`; owner has access by default.
+  Teachers get only their linked own profile, with no finance management.
+- **Integration:** optional `User.teacherProfile`; teaching assignments reference
+  `StudentEnrollment`. These do not replace `StudentBillingAccess`.
+- **History:** exclusive end months; percentage on normal subject fee; fixed
+  RM/student or salary. Approved JSON snapshots remain immutable, with explicit
+  adjustments. Retained student collections and payouts are separate records.
+
+### Student payment accounts — flag `studentAccounts`
+
+- **Depends on:** `invoicing`, `students`.
+- **Routes:** student detail account panel; `src/app/(app)/payments/[id]/` receipt.
+- **Actions/lib:** `src/app/actions/student-accounts.ts`,
+  `src/lib/student-accounts.ts`, shared financial helpers in `teacher-service.ts`
+  and `teacher-calculation.ts`.
+- **UI:** `StudentAccountPanel.tsx`, `operations/StudentPaymentForm.tsx`.
+- **Models:** `StudentPayment`, `PaymentAllocation`.
+- **Permission:** `account.manage` for verified writes and payment receipts.
+- **Integration:** `Student.payments`, `Invoice.allocations`; invoice detail,
+  invoice export, student totals and dashboard use allocated balances.
+- **Rules:** suggest oldest service month first, editable before saving;
+  partial payments and unused credit remain distinct. Applying carried credit
+  records no new cash. Legacy paid invoices remain settled without fake payments.
+  Issuing a monthly invoice or a manual draft automatically allocates available
+  credit to the oldest issued debt in the same serializable transaction. Drafts
+  do not consume credit. Original fees and teacher fund custody stay unchanged;
+  partial invoice previews/printouts show fees, applied amount and amount due.
+  Teachers inform finance staff; they cannot self-verify collections.
+- **Env:** existing local/Neon database and HMAC session configuration only.
+
+### Tuition reports — flag `reports`
+
+- **Depends on:** teachers, tuition billing, accounts, invoices, students, expenses.
+- **Routes:** `src/app/(app)/reports/`, printable report under `reports/print/`.
+- **API:** `src/app/api/reports/export/` (`xlsx`, `csv`). PDF uses the branded
+  printable page and browser Save as PDF, following the portfolio print pattern.
+- **Lib:** `tuition-reports.ts` is the shared report model; `report-access.ts`
+  scopes both downloads and printable reports. Teacher reports remain available
+  with `teachers` enabled even when centre Reports is disabled.
+- **UI:** `operations/ReportTable.tsx`, `EnrolmentChart.tsx`, period/print controls.
+- **Permissions:** centre `report.view` plus `data.export` for downloads/print;
+  individual teacher report uses `teacher.view` plus `data.export`, or linked own
+  teacher scope. No centre-wide report permission is inherited by teachers.
+- **Exports:** same filters/calculations, all pages, numeric amounts and context
+  (period, scope, comparison, basis, generation time). UI tables paginate 50 rows.
+- **Financial basis:** fees less recorded costs is a management comparison,
+  not formal P&L. Unknown setup/history is N/A; partial months are labelled.
+- **Schema migration:** `20261015000000_add_teachers_accounts_reports` is additive
+  and inserts only the new permissions; it never resets user/student data.
+
 ## Fork divergences to respect when copying modules
 
 Same table as `threer-lab/docs/MODULES.md` — the key ones for this repo:
@@ -179,3 +248,24 @@ seconds. bright-home ran on `iad1` until Aug 2026 for exactly that reason.
 
 **Check this on every new client build.** Vercel's account default is not
 `sin1`, and the setting only takes effect on the next deployment.
+
+### Teacher identity integration (15 Oct 2026)
+
+The Teachers workflow owns teacher creation and optional sign-in setup. Include
+`src/lib/teacher-identity.ts`, `src/components/operations/TeacherLoginForm.tsx`,
+the updated teacher profile form/actions and Users guards when assembling it.
+The `Teacher.userId` relationship is internal and is not exposed as a selector.
+Users links to the teacher's Sign-in & billing section. With Teachers disabled,
+the foundation's legacy Teacher-role/billing-access workflow remains available.
+
+
+### Tuition workflow refinements (18 Oct 2026)
+
+- Migration `20261017000000_teacher_subjects_permissions` adds `TeacherSubject`, derives tags from existing assignment/rule subjects, and preserves legacy teacher-management grants across the new independent actions. It preserves student/invoice/payment records.
+- `src/lib/permission-registry.ts` is shared by seeding, permission editing and enabled-module validation. `StaffPermissionEditor` groups current modules, automatically includes teacher viewing for teacher management, and cannot grant owner-only access. New student/fee capabilities are not granted by default.
+- Tuition permissions now include `student.subject.manage`, `student.progress`, `fee.manage`. Matching server routes/actions and student controls enforce them.
+- Student advancement: `StudentProgression.tsx`, actions `student-progression.ts`, lib `student-progression.ts`; preview, dated next-form enrolments and eligible teacher carry-forward. Missing/ambiguous fees, conflicting future enrolments/assignments, existing future invoices, stale reviews and approved teacher periods block the operation. All subjects commit in one serializable transaction. No new fees, receipts or invoice rewrites represent progression.
+- Reports use distinct views: centre summary, enrolment demand/chart, teaching workload matrix, billing/collections, fees/costs. `window=6|12` applies to trend data and all exports. `report-trend.ts` is shared by on-screen/CSV/Excel/print data. Enrolment supports Bars/Line; Teachers uses subject/form monthly counts and has no repeated generic bar chart or middle teacher-link list.
+- Teacher details and creation contain subject tags. Commission and teaching assignment actions validate matching tags on the server. Approved historical statements are unaffected; ongoing student assignments must end/transfer before removing a tag.
+- The separate interactive handbook is updated to 41 steps and 18 embedded fictional screenshots. Original printable files remain the 17 Oct edition.
+- QA evidence and commands: `docs/MODULE_REVAMP_QA_20261018.md`.

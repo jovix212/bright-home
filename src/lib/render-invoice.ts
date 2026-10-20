@@ -2,6 +2,7 @@ import { prisma } from "./db";
 import { studentBillingScope } from "./billing-access";
 import { requireUser } from "./auth";
 import type { InvoiceRenderData, OrgRenderData, RenderMode } from "./templates/types";
+import { invoiceBalance } from "./teacher-calculation";
 
 /** Maps an OrgSettings row onto the shape templates render from. */
 export function toOrgRenderData(org: {
@@ -65,12 +66,14 @@ export async function loadRenderData(invoiceId: string): Promise<{
       include: {
         student: true,
         items: { orderBy: { sortOrder: "asc" } },
+        allocations: true,
       },
     }),
   ]);
   if (!org || !inv) return null;
 
-  const total = inv.items.reduce((sum, i) => sum + i.amount, 0);
+  const balance = invoiceBalance(inv);
+  const total = balance.total;
 
   return {
     templateKey: inv.templateKey,
@@ -106,6 +109,8 @@ export async function loadRenderData(invoiceId: string): Promise<{
         amount: i.amount,
       })),
       total,
+      paidAmount: balance.paid,
+      outstandingAmount: balance.due,
     },
   };
 }

@@ -9,6 +9,9 @@ import { requireFeature } from "@/config/feature-guards";
 import { isValidDateInput } from "@/lib/date-range";
 import { setFlash } from "@/lib/flash";
 import { ActionState, actionError, toFieldErrors } from "@/lib/forms";
+import { FEATURES } from "@/config/features";
+import { applyAvailableStudentCredit } from "@/lib/student-accounts";
+import { serializable, assertFinanceAccess } from "@/lib/teacher-service";
 
 interface ItemInput {
   description: string;
@@ -112,22 +115,30 @@ export async function createInvoice(
 
 export async function markInvoiceSent(formData: FormData) {
   requireFeature("invoicing");
-  await requirePermission("invoice.status");
+  const user = await requirePermission("invoice.status");
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Invoice id required.");
-  const result = await prisma.invoice.updateMany({
-    where: { id, status: "DRAFT" },
-    data: { status: "SENT" },
+  const { studentId, applied } = await serializable(async tx => {
+    await assertFinanceAccess(tx, user.id, "invoice.status");
+    const result = await tx.invoice.updateMany({ where: { id, status: "DRAFT" }, data: { status: "SENT" } });
+    if (result.count !== 1) throw new Error("Only draft invoices can be marked as sent.");
+    const invoice = await tx.invoice.findUniqueOrThrow({ where: { id }, select: { studentId: true } });
+    const applied = FEATURES.studentAccounts ? await applyAvailableStudentCredit(tx, invoice.studentId, user.id) : 0;
+    return { studentId: invoice.studentId, applied };
   });
-  if (result.count !== 1) throw new Error("Only draft invoices can be marked as sent.");
-  await setFlash("Marked as sent");
+  await setFlash(applied > 0 ? "Invoice issued; existing credit applied" : "Marked as sent");
   revalidatePath(`/invoices/${id}`);
-  revalidatePath("/invoices");
+  revalidatePath("/invoices", "layout");
+  revalidatePath("/payments", "layout");
+  revalidatePath(`/students/${studentId}`);
+  revalidatePath("/reports", "layout");
+  revalidatePath("/");
 }
 
 export async function markInvoicePaid(formData: FormData) {
   requireFeature("invoicing");
   await requirePermission("invoice.status");
+  if (FEATURES.studentAccounts) throw new Error("Record the payment or apply existing credit from the student's account so the balance and receipt stay linked.");
   const id = String(formData.get("id") ?? "");
   const paymentMethod = String(formData.get("paymentMethod") ?? "").trim() || null;
   const paymentProofUrl = String(formData.get("paymentProofUrl") ?? "").trim() || null;
@@ -153,6 +164,7 @@ export async function reopenInvoice(formData: FormData) {
   await requirePermission("invoice.status");
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Invoice id required.");
+  if (await prisma.paymentAllocation.findFirst({ where: { invoiceId: id } })) throw new Error("This invoice has recorded payments. It cannot be reopened without a separate payment correction.");
   await prisma.invoice.update({
     where: { id },
     data: { status: "DRAFT", paidAt: null, paymentMethod: null, paymentProofUrl: null },
@@ -169,6 +181,7 @@ export async function deleteInvoice(formData: FormData) {
   if (!id) throw new Error("Invoice id required.");
   const invoice = await prisma.invoice.findUnique({ where: { id }, select: { billingMonth: true } });
   if (invoice?.billingMonth) throw new Error("Monthly invoices cannot be deleted or reissued. Ask owner to review the existing document.");
+  if (await prisma.paymentAllocation.findFirst({ where: { invoiceId: id } })) throw new Error("Invoices with recorded payments cannot be deleted.");
   await prisma.invoice.delete({ where: { id } });
   await setFlash("Invoice deleted", "info");
   revalidatePath("/invoices");

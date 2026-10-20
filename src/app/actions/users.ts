@@ -1,10 +1,13 @@
 "use server";
+import { normaliseStaffPermissions, DEFAULT_PERMISSIONS } from "@/lib/permission-registry";
+import { setFlash } from "@/lib/flash";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { hashPassword, requireAdmin, requirePermission } from "@/lib/auth";
 import { ActionState, actionError, toFieldErrors } from "@/lib/forms";
+import { FEATURES } from "@/config/features";
 
 const createUserSchema = z.object({
   email: z
@@ -34,6 +37,7 @@ export async function createUser(
   const parsed = createUserSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return toFieldErrors(parsed.error);
   const d = parsed.data;
+  if (FEATURES.teachers && d.role === "TEACHER") return actionError("Add teachers from Teachers so their teaching details and sign-in are set up together.");
 
   const existing = await prisma.user.findUnique({ where: { email: d.email } });
   if (existing) return actionError("A user with that email already exists.");
@@ -65,6 +69,7 @@ export async function updateUser(
 
   const target = await prisma.user.findUnique({ where: { id } });
   if (!target) return actionError("User not found.");
+  if (FEATURES.teachers && (target.role === "TEACHER" || role === "TEACHER" || await prisma.teacher.findUnique({ where: { userId: id }, select: { id: true } }))) return actionError("Manage this teacher from Teachers. Teacher roles and identities cannot be changed separately in Users.");
 
   // Prevent demoting or deactivating the last active owner
   if (target.role === "OWNER" && (role !== "OWNER" || !active)) {
@@ -112,6 +117,7 @@ export async function deleteUser(formData: FormData) {
 
   const target = await prisma.user.findUnique({ where: { id } });
   if (!target) throw new Error("User not found.");
+  if (FEATURES.teachers && (target.role === "TEACHER" || await prisma.teacher.findUnique({ where: { userId: id }, select: { id: true } }))) throw new Error("Manage sign-in access from Teachers. Teacher records are retained for teaching and payroll history.");
 
   if (target.role === "OWNER") {
     const ownerCount = await prisma.user.count({ where: { role: "OWNER", active: true } });
@@ -120,16 +126,17 @@ export async function deleteUser(formData: FormData) {
 
   await prisma.user.delete({ where: { id } });
   revalidatePath("/admin/users");
+  revalidatePath("/", "layout");
 }
 
 export async function updateRolePermissions(formData: FormData) {
   await requireAdmin();
 
-  const permissionKeys = formData.getAll("permissions").map(String);
+  const permissionKeys = normaliseStaffPermissions(formData.getAll("permissions").map(String));
 
   // Get all permissions
   const allPerms = await prisma.permission.findMany({
-    where: { adminOnly: false },
+    where: { adminOnly: false, key: { in: DEFAULT_PERMISSIONS.map(p => p.key) } },
   });
 
   const granted = allPerms.filter((p) => permissionKeys.includes(p.key));
@@ -143,5 +150,7 @@ export async function updateRolePermissions(formData: FormData) {
     }
   });
 
+  await setFlash("Staff permissions saved");
   revalidatePath("/admin/users");
+  revalidatePath("/", "layout");
 }

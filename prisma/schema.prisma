@@ -51,6 +51,7 @@ model User {
   createdAt       DateTime               @default(now())
   permissions     UserPermission[]
   billingStudents StudentBillingAccess[]
+  teacherProfile  Teacher?
 }
 
 model Permission {
@@ -164,6 +165,7 @@ model Student {
   invoices        Invoice[]
   enrollments     StudentEnrollment[]
   billingTeachers StudentBillingAccess[]
+  payments        StudentPayment[]
 }
 
 model LineItemPreset {
@@ -177,23 +179,24 @@ model LineItemPreset {
 }
 
 model Invoice {
-  id              String        @id @default(cuid())
-  number          Int           @unique
+  id              String              @id @default(cuid())
+  number          Int                 @unique
   studentId       String
   billingMonth    String?
-  student         Student       @relation(fields: [studentId], references: [id])
-  issueDate       DateTime      @default(now())
+  student         Student             @relation(fields: [studentId], references: [id])
+  issueDate       DateTime            @default(now())
   dueDate         DateTime?
-  status          String        @default("DRAFT")
+  status          String              @default("DRAFT")
   paidAt          DateTime?
   paymentMethod   String?
   paymentProofUrl String?
   notes           String?
-  templateKey     String        @default("brighthome-classic")
+  templateKey     String              @default("brighthome-classic")
   items           InvoiceItem[]
+  allocations     PaymentAllocation[]
   createdById     String?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
 
   @@unique([studentId, billingMonth])
 }
@@ -221,21 +224,23 @@ model Subject {
   code        String              @unique
   name        String
   active      Boolean             @default(true)
+  teachers    TeacherSubject[]
   plans       FeePlan[]
   enrollments StudentEnrollment[]
 }
 
 model FeePlan {
-  id          String              @id @default(cuid())
-  code        String              @unique
-  label       String
-  level       String
-  mode        String              @default("")
-  active      Boolean             @default(true)
-  subjectId   String
-  subject     Subject             @relation(fields: [subjectId], references: [id], onDelete: Restrict)
-  rates       FeePlanRate[]
-  enrollments StudentEnrollment[]
+  id           String               @id @default(cuid())
+  code         String               @unique
+  label        String
+  level        String
+  mode         String               @default("")
+  active       Boolean              @default(true)
+  subjectId    String
+  subject      Subject              @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  rates        FeePlanRate[]
+  enrollments  StudentEnrollment[]
+  teacherRates TeacherSubjectRate[]
 }
 
 model FeePlanRate {
@@ -250,16 +255,17 @@ model FeePlanRate {
 }
 
 model StudentEnrollment {
-  id         String        @id @default(cuid())
-  studentId  String
-  student    Student       @relation(fields: [studentId], references: [id], onDelete: Restrict)
-  subjectId  String
-  subject    Subject       @relation(fields: [subjectId], references: [id], onDelete: Restrict)
-  feePlanId  String
-  feePlan    FeePlan       @relation(fields: [feePlanId], references: [id], onDelete: Restrict)
-  startMonth String
-  endMonth   String?
-  items      InvoiceItem[]
+  id                  String               @id @default(cuid())
+  studentId           String
+  student             Student              @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  subjectId           String
+  subject             Subject              @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  feePlanId           String
+  feePlan             FeePlan              @relation(fields: [feePlanId], references: [id], onDelete: Restrict)
+  startMonth          String
+  endMonth            String?
+  items               InvoiceItem[]
+  teachingAssignments TeachingAssignment[]
 
   @@index([studentId, subjectId])
 }
@@ -282,4 +288,160 @@ model StudentBillingAccess {
   student   Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([userId, studentId])
+}
+
+// Teaching and billing permissions intentionally have separate relationships.
+model Teacher {
+  id              String                  @id @default(cuid())
+  name            String
+  userId          String?                 @unique
+  user            User?                   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  startMonth      String
+  endMonth        String?
+  notes           String?
+  createdAt       DateTime                @default(now())
+  payArrangements TeacherPayArrangement[]
+  subjectTags     TeacherSubject[]
+  subjectRates    TeacherSubjectRate[]
+  assignments     TeachingAssignment[]
+  statements      TeacherStatement[]
+  collections     StudentPayment[]
+  movements       TeacherFundMovement[]
+}
+
+model TeacherPayArrangement {
+  id             String  @id @default(cuid())
+  teacherId      String
+  teacher        Teacher @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  effectiveMonth String
+  mode           String // COMMISSION or SALARY
+  salary         Float   @default(0)
+
+  @@unique([teacherId, effectiveMonth])
+}
+
+model TeacherSubjectRate {
+  id             String  @id @default(cuid())
+  teacherId      String
+  teacher        Teacher @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  feePlanId      String
+  feePlan        FeePlan @relation(fields: [feePlanId], references: [id], onDelete: Restrict)
+  effectiveMonth String
+  mode           String // PERCENT or FIXED
+  value          Float
+
+  @@unique([teacherId, feePlanId, effectiveMonth])
+}
+
+model TeachingAssignment {
+  id           String            @id @default(cuid())
+  teacherId    String
+  teacher      Teacher           @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  enrollmentId String
+  enrollment   StudentEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+  startMonth   String
+  endMonth     String? // exclusive, as for StudentEnrollment
+
+  @@index([enrollmentId, startMonth])
+  @@index([teacherId, startMonth])
+}
+
+model TeacherStatement {
+  id           String                       @id @default(cuid())
+  teacherId    String
+  teacher      Teacher                      @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  month        String
+  gross        Float
+  snapshot     Json
+  approvedById String
+  approvedAt   DateTime                     @default(now())
+  adjustments  TeacherStatementAdjustment[]
+  settlement   TeacherSettlement?
+
+  @@unique([teacherId, month])
+}
+
+model TeacherStatementAdjustment {
+  id          String           @id @default(cuid())
+  statementId String
+  statement   TeacherStatement @relation(fields: [statementId], references: [id], onDelete: Restrict)
+  amount      Float
+  reason      String
+  createdById String
+  createdAt   DateTime         @default(now())
+}
+
+model StudentPayment {
+  id          String              @id @default(cuid())
+  requestKey  String              @unique
+  studentId   String
+  student     Student             @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  amount      Float
+  receivedAt  DateTime
+  method      String
+  reference   String?
+  holder      String // CENTRE or TEACHER; recorded by authorised finance staff
+  teacherId   String?
+  teacher     Teacher?            @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  createdById String
+  createdAt   DateTime            @default(now())
+  allocations PaymentAllocation[]
+
+  @@index([studentId, receivedAt])
+  @@index([teacherId])
+}
+
+model PaymentAllocation {
+  id          String         @id @default(cuid())
+  paymentId   String
+  payment     StudentPayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  invoiceId   String
+  invoice     Invoice        @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  amount      Float
+  createdAt   DateTime       @default(now())
+  createdById String
+
+  @@index([invoiceId])
+  @@index([paymentId])
+}
+
+model TeacherFundMovement {
+  id          String             @id @default(cuid())
+  requestKey  String             @unique
+  teacherId   String
+  teacher     Teacher            @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  kind        String // HANDOVER or OFFSET
+  amount      Float
+  date        DateTime
+  reference   String
+  createdById String
+  createdAt   DateTime           @default(now())
+  settlement  TeacherSettlement?
+
+  @@index([teacherId, date])
+}
+
+model TeacherSettlement {
+  id               String               @id @default(cuid())
+  requestKey       String               @unique
+  statementId      String               @unique
+  statement        TeacherStatement     @relation(fields: [statementId], references: [id], onDelete: Restrict)
+  offsetMovementId String?              @unique
+  offsetMovement   TeacherFundMovement? @relation(fields: [offsetMovementId], references: [id], onDelete: Restrict)
+  offsetAmount     Float
+  paidAmount       Float
+  date             DateTime
+  reference        String
+  createdById      String
+  createdAt        DateTime             @default(now())
+}
+
+// Teaching subjects are configuration, separate from dated student assignments.
+model TeacherSubject {
+  teacherId String
+  subjectId String
+  teacher Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  @@id([teacherId, subjectId])
+  @@index([subjectId])
 }

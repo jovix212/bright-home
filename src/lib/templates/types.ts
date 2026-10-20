@@ -44,6 +44,8 @@ export interface InvoiceRenderData {
   notes: string | null;
   items: InvoiceItemRenderData[];
   total: number;
+  paidAmount?: number;
+  outstandingAmount?: number;
 }
 
 export interface TemplateRenderProps {
