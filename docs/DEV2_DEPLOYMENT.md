@@ -87,13 +87,31 @@ Completed before deployment:
   `DATABASE_URL_UNPOOLED` and `SESSION_SECRET` exist only as `Preview (dev2)`
   overrides. A new session secret is used.
 
-Still required before reporting deployment complete:
+Live verification:
 
-- Commit/push the version to `dev2` and wait for Vercel Ready.
-- Verify sign-in and key billing, student, teacher and report routes on the
-  deployed URL; check that the deployed commit and database are correct.
-- Record the verified deployment URL and commit below.
+- Git-triggered preview reached Vercel Ready for application commit
+  `cebc7d0a75db71af58104c67f52e9d6860b9acea`.
+- Normal copied staff sign-in succeeded. Dashboard, Students (200 records),
+  Invoices & Receipts and Expenses rendered the copied data without application
+  errors. Normal sign-out returned to the login page.
+- Normal copied teacher sign-in succeeded. Teacher access redirected to that
+  teacher's own workload/statements. The yearly trend rendered subject/form
+  student counts without earnings columns.
+- Owner-only live administration and centre reports were not retested: creating
+  a credential-derived test session was rejected by automatic approval review.
+  No authentication bypass or password change was performed. The existing owner
+  credentials are copied unchanged and can be used for further owner review.
+- The local 87-test suite and previous local module/report QA remain the broader
+  functional verification; this release smoke check is not a new exhaustive
+  production UAT.
+- Screenshot: `tuition-ux-review/qa-20261020-dev2-live.png`.
 
 ## Deployment result
 
-Pending database provisioning and deployment.
+- Stable URL: https://bright-home-git-dev2-xxjovix96xx-9244s-projects.vercel.app
+- Initial verified deployment: `dpl_FfKSvJiaSk68hPzvvLqBpb8CQM7x`.
+- Initial immutable URL:
+  https://bright-home-19rpigjnw-xxjovix96xx-9244s-projects.vercel.app
+- Database: `bright_home_dev2` on the isolated Neon `dev2` branch.
+- Source accounts and passwords are unchanged. Vercel preview protection remains
+  enabled. No Telegram bot or parent portal has been deployed.
