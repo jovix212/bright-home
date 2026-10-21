@@ -35,6 +35,12 @@ database copied from the existing local test database. Do not promote this
 deployment to `dev` or `main`, and do not apply its migrations or data copy to
 their databases. Keep the local Docker configuration unchanged.
 
+Scoped promotion authorised on 21 Oct 2026: promote the verified tuition code
+from `dev2` to `dev` for external demo review. Configure `dev` with its own Neon
+branch copied from `dev2` and a dev-only shareable address. This supersedes the
+20 Oct restriction for `dev` only; do not promote to `main`. Retain `dev2` as an
+active isolated deployment, rather than treating it as a merged feature branch.
+
 ## Product model
 
 3R Strategy Lab sells a **"1+3 package"**: the client picks features from a
