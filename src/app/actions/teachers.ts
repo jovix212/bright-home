@@ -194,25 +194,49 @@ export async function endTeachingAssignmentInPlace(_state: ContextMutationState<
     return { status: "error", message: state.status === "error" ? state.message : "Unable to save the end month." };
   }
 }
+/** One approval, used by both the single statement and the "approve selected" list. */
+async function approveOne(user: { id: string; name: string; role: string }, teacherId: string, statementMonth: string, fingerprint: string) {
+  await serializable(async tx => {
+    await assertFinanceAccess(tx, user.id, "teacher.statement.manage");
+    const teacher = await tx.teacher.findUniqueOrThrow({ where: { id: teacherId }, include: teacherInclude });
+    const preview = teacherMonth(teacher, statementMonth);
+    if (preview.approved) return;
+    if (preview.mode === "INACTIVE") throw new Error("This teacher is inactive for the selected month.");
+    if (preview.issues.length) throw new Error(preview.issues.join(" "));
+    if (preview.fingerprint !== fingerprint) throw new Error("Teaching assignments, enrolments or pay rules changed. Review the refreshed statement before approving.");
+    const snapshot = calculateTeacher(teacher, statementMonth);
+    const statement = await tx.teacherStatement.create({ data: { teacherId: teacher.id, month: statementMonth, gross: snapshot.gross, snapshot, approvedById: user.id } });
+    await writeAudit(tx, { entity: "TeacherStatement", entityId: statement.id, action: "APPROVE", actor: user, summary: `Approved ${teacher.name}'s ${statementMonth} statement: ${auditMoney(snapshot.gross)}` });
+  });
+}
 export async function approveTeacherStatement(_state: ActionState, form: FormData): Promise<ActionState> {
   const user = await manager("teacher.statement.manage");
   try {
     const data = z.object({ teacherId: id, month, fingerprint: id }).parse(Object.fromEntries(form));
     if (form.get("confirm") !== "yes" || data.month > currentMonth()) throw new Error("Review the statement and choose the current month or an earlier month.");
-    await serializable(async tx => {
-      await assertFinanceAccess(tx, user.id, "teacher.statement.manage");
-      const teacher = await tx.teacher.findUniqueOrThrow({ where: { id: data.teacherId }, include: teacherInclude });
-      const preview = teacherMonth(teacher, data.month);
-      if (preview.approved) return;
-      if (preview.mode === "INACTIVE") throw new Error("This teacher is inactive for the selected month.");
-      if (preview.issues.length) throw new Error(preview.issues.join(" "));
-      if (preview.fingerprint !== data.fingerprint) throw new Error("Teaching assignments, enrolments or pay rules changed. Review the refreshed statement before approving.");
-      const snapshot = calculateTeacher(teacher, data.month);
-      const statement = await tx.teacherStatement.create({ data: { teacherId: teacher.id, month: data.month, gross: snapshot.gross, snapshot, approvedById: user.id } });
-      await writeAudit(tx, { entity: "TeacherStatement", entityId: statement.id, action: "APPROVE", actor: user, summary: `Approved ${teacher.name}'s ${data.month} statement: ${auditMoney(snapshot.gross)}` });
-    });
+    await approveOne(user, data.teacherId, data.month, data.fingerprint);
   } catch (error) { return failure(error); }
   refresh(); await setFlash("Statement approved; monthly earnings are now preserved"); return { status: "idle" };
+}
+/** Approve several reviewed statements; each is checked and saved on its own. */
+export async function approveTeacherStatements(_state: ActionState, form: FormData): Promise<ActionState> {
+  const user = await manager("teacher.statement.manage");
+  const approved: string[] = [], failed: string[] = [];
+  try {
+    const statementMonth = month.parse(form.get("month"));
+    if (form.get("confirm") !== "yes" || statementMonth > currentMonth()) throw new Error("Confirm you have checked the ticked statements, for the current month or an earlier month.");
+    const picks = form.getAll("pick").map(String).map(v => { const [teacherId, fingerprint] = v.split(":"); return { teacherId: id.parse(teacherId), fingerprint: id.parse(fingerprint) }; });
+    if (!picks.length) throw new Error("Tick at least one teacher to approve.");
+    if (picks.length > 100) throw new Error("Approve at most 100 statements at a time.");
+    for (const pick of picks) {
+      try { await approveOne(user, pick.teacherId, statementMonth, pick.fingerprint); approved.push(pick.teacherId); }
+      catch (error) { failed.push(error instanceof Error ? error.message : "Could not approve."); }
+    }
+  } catch (error) { return failure(error); }
+  refresh();
+  if (failed.length) return { status: "error", message: `${approved.length} approved. ${failed.length} not approved: ${[...new Set(failed)].join(" ")}` };
+  await setFlash(`${approved.length} ${approved.length === 1 ? "statement" : "statements"} approved; their earnings are now preserved`);
+  return { status: "idle" };
 }
 export async function adjustTeacherStatement(_state: ActionState, form: FormData): Promise<ActionState> {
   const user = await manager("teacher.statement.manage");

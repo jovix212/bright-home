@@ -15,7 +15,7 @@ import {
 export function Sidebar({
   userId, userName, userRole, appName, appInitials, logoutAction, settingsItems,
   canViewOutreach, canIssueMonthlyInvoices, canViewTeachers, canManageTeachers,
-  canViewReports, teacherId, canViewOutstanding,
+  canViewReports, teacherId, canViewOutstanding, canRecordPayments,
 }: NavigationAccess & {
   settingsItems: NavigationItem[];
   userId: string;
@@ -27,6 +27,9 @@ export function Sidebar({
   const [collapsed, setCollapsed] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  // Until the browser reports its width, narrow screens keep the rail (CSS below), so
+  // the open menu never flashes over the page on phones and tablets.
+  const [ready, setReady] = useState(false);
   const [temporaryPin, setTemporaryPin] = useState<{ key: string; value: boolean } | null>(null);
   const [isPending, startTransition] = useTransition();
   const [pendingWorkspace, setPendingWorkspace] = useState<Workspace>("students");
@@ -35,7 +38,7 @@ export function Sidebar({
   const searchParams = useSearchParams();
   const query = searchParams.toString();
   const router = useRouter();
-  const access = useMemo(() => ({ userRole, canViewOutreach, canIssueMonthlyInvoices, canViewTeachers, canManageTeachers, canViewReports, teacherId, canViewOutstanding }), [userRole, canViewOutreach, canIssueMonthlyInvoices, canViewTeachers, canManageTeachers, canViewReports, teacherId, canViewOutstanding]);
+  const access = useMemo(() => ({ userRole, canViewOutreach, canIssueMonthlyInvoices, canViewTeachers, canManageTeachers, canViewReports, teacherId, canViewOutstanding, canRecordPayments }), [userRole, canViewOutreach, canIssueMonthlyInvoices, canViewTeachers, canManageTeachers, canViewReports, teacherId, canViewOutstanding, canRecordPayments]);
   const menus = useMemo(() => workspaceNavigation(access, FEATURES), [access]);
   const [memory, setMemory] = useState<WorkspaceMemory>(() => readWorkspaceMemory(null, access, FEATURES));
   const memoryRef = useRef(memory);
@@ -48,14 +51,24 @@ export function Sidebar({
     return () => { window.removeEventListener("storage", onStorage); window.removeEventListener("bh-navigation-change", notify); };
   }, [pinKey]);
   const storedPin = useSyncExternalStore(subscribeToPin, () => {
-    try { return localStorage.getItem(pinKey) === "pinned"; } catch { return false; }
-  }, () => false);
+    // Labels stay open on wide screens unless someone chose the icon rail;
+    // on tablets the rail keeps room for the page.
+    try { const saved = localStorage.getItem(pinKey); return saved ? saved === "pinned" : window.matchMedia("(min-width: 1100px)").matches; } catch { return true; }
+  }, () => true);
   const pinned = temporaryPin?.key === pinKey ? temporaryPin.value : storedPin;
   const desktopPinned = pinned && !isMobile;
   const routeWorkspace = workspaceForLocation(pathname);
   const availableMode = routeWorkspace && menus[routeWorkspace].length ? routeWorkspace : memory.workspace;
   const workspace = isPending ? pendingWorkspace : availableMode;
   const hasSwitch = menus.students.length > 0 && menus.teachers.length > 0;
+  const [settle, setSettle] = useState<{ students: number; teachers: number } | null>(null);
+  useEffect(() => {
+    if (userRole === "TEACHER") return;
+    let live = true;
+    // Refresh the "to settle" counts after each page change; failures just hide them.
+    fetch("/api/to-settle", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => { if (live && v) setSettle(v); }).catch(() => {});
+    return () => { live = false; };
+  }, [pathname, userRole]);
   const navigationOpen = isMobile ? mobileOpen : desktopPinned || !collapsed;
   const toggleLabel = isMobile ? mobileOpen ? "Close navigation" : "Open navigation" : desktopPinned ? "Collapse navigation" : "Toggle navigation";
 
@@ -88,7 +101,7 @@ export function Sidebar({
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 767px)");
-    const update = () => { setIsMobile(media.matches); setMobileOpen(false); setCollapsed(true); };
+    const update = () => { setIsMobile(media.matches); setMobileOpen(false); setCollapsed(true); setReady(true); };
     update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
@@ -121,15 +134,20 @@ export function Sidebar({
   }
   function navLink(item: NavigationItem, settings = false) {
     const path = item.href.split("?")[0];
+    const view = searchParams.get("view");
     const active = settings ? pathname.startsWith("/settings/") || pathname === "/admin/users" || pathname.startsWith("/admin/users/")
       : path === "/" ? pathname === "/"
+      : path.endsWith("/to-settle") ? pathname === path
+      : item.href.includes("view=payments") ? pathname === "/invoices/monthly" && view === "payments"
+      : path === "/invoices/monthly" ? pathname === path && view !== "payments"
+      : path === "/students" ? pathname === path || (pathname.startsWith("/students/") && pathname !== "/students/to-settle")
       : path === "/reports" ? pathname === "/reports"
-      : path === "/teachers" ? pathname === path || (pathname.startsWith("/teachers/") && pathname !== "/teachers/assignments" && pathname !== "/teachers/pay" && !pathname.startsWith("/teachers/pay/"))
+      : path === "/teachers" ? pathname === path || (pathname.startsWith("/teachers/") && !["/teachers/assignments", "/teachers/movement", "/teachers/to-settle"].includes(pathname))
       : path === "/invoices" ? pathname === path || (pathname.startsWith("/invoices/") && !pathname.startsWith("/invoices/monthly"))
       : pathname === path || pathname.startsWith(`${path}/`);
     const month = searchParams.get("month");
     let href = path === "/reports" ? reportsDestination(memory, access, FEATURES, month) ?? item.href : item.href;
-    if (month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && (path.startsWith("/teachers") || path === "/invoices/monthly")) {
+    if (month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && !path.endsWith("/to-settle") && (path.startsWith("/teachers") || path === "/invoices/monthly")) {
       const params = new URLSearchParams(item.href.split("?")[1]);
       params.set("month", month);
       href = `${path}?${params}`;
@@ -137,11 +155,12 @@ export function Sidebar({
     return <Link key={item.href} href={href} className="bh-sidebar-link" title={item.label} aria-label={item.label} aria-current={active ? "page" : undefined} onClick={() => setMobileOpen(false)}>
       <span className="bh-sidebar-link-icon" aria-hidden="true">{settings ? <SettingsIcon name={item.icon} active={active} /> : <NavIcon name={item.icon} active={active} />}</span>
       <span className="bh-sidebar-label">{item.label}</span>
+      {path.endsWith("/to-settle") && settle && settle[path.startsWith("/teachers") ? "teachers" : "students"] > 0 && <span className="bh-sidebar-count bh-sidebar-label">{settle[path.startsWith("/teachers") ? "teachers" : "students"]}</span>}
     </Link>;
   }
   const section = (text: string) => <div className="bh-sidebar-section"><span>{text}</span></div>;
 
-  return <div className="bh-sidebar-slot bh-no-print" data-pinned={desktopPinned}>
+  return <div className="bh-sidebar-slot bh-no-print" data-pinned={desktopPinned} data-ready={ready || undefined}>
     <aside ref={sidebarRef} id="bright-home-sidebar" className="bh-sidebar" aria-label="Main navigation" data-collapsed={!navigationOpen} data-mobile-open={mobileOpen} data-workspace={workspace}
       onMouseEnter={() => { if (!isMobile && window.matchMedia("(hover: hover) and (pointer: fine)").matches) setCollapsed(false); }}
       onMouseLeave={() => { if (!isMobile && !desktopPinned && window.matchMedia("(hover: hover) and (pointer: fine)").matches) setCollapsed(true); }}
@@ -167,7 +186,7 @@ export function Sidebar({
       {hasSwitch && <div className="bh-workspace-switch" role="group" aria-label="Workspace" data-workspace={workspace}>
         <span className="bh-workspace-thumb" aria-hidden="true" />
         {(["students", "teachers"] as const).map(mode => <button key={mode} type="button" className="bh-workspace-button" data-workspace={mode} hidden={!navigationOpen && workspace !== mode} aria-label={`${mode === "students" ? "Students" : "Teachers"} workspace`} aria-pressed={workspace === mode} aria-controls="bright-home-workspace-navigation" disabled={isPending} title={!navigationOpen ? `Expand ${mode === "students" ? "Students" : "Teachers"} workspace navigation` : undefined} onClick={() => switchWorkspace(mode)}>
-          <WorkspaceIcon mode={mode} /><span className="bh-workspace-label">{mode === "students" ? "Students" : "Teachers"}</span>
+          <WorkspaceIcon mode={mode} /><span className="bh-workspace-label">{mode === "students" ? "Students" : "Teachers"}{settle && userRole !== "TEACHER" && <small className="bh-workspace-count">{settle[mode] ? <><b>{settle[mode]}</b> to settle</> : "All settled"}</small>}</span>
         </button>)}
       </div>}
       <nav id="bright-home-navigation" className="bh-sidebar-navigation">

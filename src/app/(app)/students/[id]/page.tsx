@@ -8,9 +8,12 @@ import { prisma } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
 import { updateStudentInPlace, changeStudentStatus, addStudentRemark } from "@/app/actions/students";
 import { StudentContactEditor, StudentProfileFacts } from "../StudentForm";
-import { formatRM, formatDateShort, statusLabel as invoiceStatusLabel } from "@/lib/format";
+import { formatRM, formatDateShort, formatBillingMonth, statusLabel as invoiceStatusLabel } from "@/lib/format";
 import { StudentAccountPanel } from "@/components/StudentAccountPanel";
-import { invoiceBalance, currentDate, currentMonth, shiftMonth } from "@/lib/teacher-calculation";
+import { invoiceBalance, currentDate, currentMonth, shiftMonth, roundMoney } from "@/lib/teacher-calculation";
+import { studentAccount } from "@/lib/student-accounts";
+import { resolveMonthly } from "@/lib/tuition-billing";
+import { StudentPaymentContext } from "@/components/operations/StudentPaymentContext";
 import { validMonth, eligibleMonth } from "@/lib/tuition-calculation";
 import { StudentAccountAnchor } from "../StudentDetailTabs";
 import { ChangeStatusButton, StatusPill } from "@/components/students/StudentLifecycle";
@@ -37,17 +40,18 @@ export default async function StudentPage({ params, searchParams }: {
   ]);
   const student = await prisma.student.findUnique({ where: { id }, include: {
     invoices: { orderBy: { createdAt: "desc" }, include: { items: true, allocations: true } },
-    enrollments: { select: { startMonth: true, endMonth: true } },
+    enrollments: { select: { startMonth: true, endMonth: true, feePlan: { select: { subject: { select: { name: true } } } } } },
   } });
   if (!student) notFound();
   const sp = await searchParams;
-  const requested = (TABS as readonly string[]).includes(sp.tab ?? "") ? sp.tab as Tab : FEATURES.tuitionBilling ? "subjects" : "account";
   const showHistory = staff && (canAudit || canEdit);
+  const financeAccount = FEATURES.studentAccounts && staff;
+  const canManageAccount = financeAccount && await hasPermission(user, "account.manage");
+  // Finance staff open a record to deal with money; everyone else starts on subjects.
+  const requested = (TABS as readonly string[]).includes(sp.tab ?? "") ? sp.tab as Tab : canManageAccount || !FEATURES.tuitionBilling ? "account" : "subjects";
   const tab: Tab = requested === "history" && !showHistory ? "subjects" : requested === "subjects" && !FEATURES.tuitionBilling ? "account" : requested;
   const canMonthly = student.active && monthlyPermission;
   const canManual = student.active && manualPermission;
-  const financeAccount = FEATURES.studentAccounts && staff;
-  const canManageAccount = financeAccount && await hasPermission(user, "account.manage");
   const activity = sp.activity === "payments" ? "payments" : "invoices";
   const month = currentMonth();
   const currentSubjects = student.enrollments.filter(e => eligibleMonth(e.startMonth, e.endMonth, month) || e.startMonth > month).length;
@@ -61,10 +65,16 @@ export default async function StudentPage({ params, searchParams }: {
   // Money history needs finance or audit access; profile history is visible to student editors.
   const financeHistory = canAudit || canManageAccount;
   const hiddenEntities = financeHistory ? [] : ["Payment", "Invoice"];
-  const [recentChange, remarkCount] = await Promise.all([
+  const [recentChange, remarkCount, account, monthPreview, attendance] = await Promise.all([
     staff ? prisma.auditLog.findFirst({ where: { studentId: id, createdAt: { gte: daysAgo(7) }, action: { not: "CREATE" }, entity: { notIn: hiddenEntities } }, orderBy: { createdAt: "desc" } }) : null,
     prisma.studentRemark.count({ where: { studentId: id, ...(staff ? {} : { audience: "TEAM" }) } }),
+    financeAccount ? studentAccount(id) : null,
+    FEATURES.tuitionBilling && student.active && (student.enrollments.some(e => eligibleMonth(e.startMonth, e.endMonth, month)) || student.invoices.some(i => i.billingMonth === month)) ? resolveMonthly(id, month).catch((error: unknown) => ({ error: error instanceof Error ? error.message : "Fees could not be calculated." })) : null,
+    prisma.attendanceRecord.findMany({ where: { studentId: id, session: { status: "HELD" } }, select: { status: true, session: { select: { date: true } } }, take: 400 }),
   ]);
+  const thisMonthSubjects = student.enrollments.filter(e => eligibleMonth(e.startMonth, e.endMonth, month)).map(e => e.feePlan.subject.name);
+  const attendanceStats = attendanceSummary(attendance.map(r => ({ status: r.status, date: r.session.date })));
+  const monthInvoice = monthPreview && "existingId" in monthPreview && monthPreview.existingId ? student.invoices.find(i => i.id === monthPreview.existingId) : undefined;
 
   const invoiceHistory = <section className="min-w-0">
     <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
@@ -87,7 +97,7 @@ export default async function StudentPage({ params, searchParams }: {
   </section>;
 
   const tabs: [Tab, string][] = [
-    ...(FEATURES.tuitionBilling ? [["subjects", "Subjects & classes"] as [Tab, string]] : []),
+    ...(FEATURES.tuitionBilling ? [["subjects", "Subjects"] as [Tab, string]] : []),
     ["account", financeAccount ? "Account" : "Invoices & receipts"],
     ...(staff ? [["family", "Family"] as [Tab, string]] : []),
     ["attendance", "Attendance"],
@@ -113,6 +123,35 @@ export default async function StudentPage({ params, searchParams }: {
         <span className="min-w-0 flex-1">{recentChange.summary} · {recentChange.actorName}, {recentChange.createdAt.toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short" })}{recentChange.reason ? ` — “${recentChange.reason}”` : ""}</span>
         {showHistory && <Link className="ops-link" href={viewLink("history")}>View history</Link>}
       </div>}
+      <section className="stu-glance" aria-label="At a glance">
+        {account && <div className="stu-glance-card">
+          <p className="stu-glance-label">Balance</p>
+          <p className={`stu-glance-value ${account.outstanding > account.credit ? "text-warning" : ""}`}>{account.outstanding > account.credit ? `Owes ${formatRM(roundMoney(account.outstanding - account.credit))}` : account.credit > account.outstanding ? `${formatRM(roundMoney(account.credit - account.outstanding))} credit` : "Nothing owed"}</p>
+          <p className="stu-glance-sub">{account.invoices.filter(i => i.status !== "DRAFT" && i.due > 0).length} unpaid invoice{account.invoices.filter(i => i.status !== "DRAFT" && i.due > 0).length === 1 ? "" : "s"}{account.payments[account.payments.length - 1] ? ` · last paid ${formatDateShort(account.payments[account.payments.length - 1].receivedAt)}` : ""}</p>
+          <div className="stu-glance-actions">{canManageAccount && <StudentPaymentContext studentId={id} />}{tab !== "account" && <Link className="ops-link text-sm" href={viewLink("account")}>View account</Link>}</div>
+        </div>}
+        {monthPreview && <div className="stu-glance-card">
+          <p className="stu-glance-label">{formatBillingMonth(month, new Date())} fees</p>
+          {"error" in monthPreview && monthPreview.error ? <><p className="stu-glance-value text-warning">Needs fixing</p><p className="stu-glance-sub">{monthPreview.error}</p>
+            <div className="stu-glance-actions"><Link className="ops-link text-sm" href={viewLink("subjects")}>Check subjects</Link></div></>
+          : monthInvoice ? <><p className="stu-glance-value">Invoiced · {formatRM(invoiceBalance(monthInvoice).total)}</p><p className="stu-glance-sub">#{monthInvoice.number} · {invoiceBalance(monthInvoice).due > 0 ? `${formatRM(invoiceBalance(monthInvoice).due)} unpaid` : "paid"}</p>
+            <div className="stu-glance-actions"><Link className="ops-link text-sm" href={`/invoices/${monthInvoice.id}`}>Open invoice</Link></div></>
+          : "total" in monthPreview ? <><p className="stu-glance-value">{formatRM(monthPreview.total)}</p><p className="stu-glance-sub">Not invoiced yet</p>
+            <div className="stu-glance-actions">{canMonthly && <Link className="ops-button-secondary" href={`/invoices/monthly?month=${month}&student=${id}`}>Issue invoice</Link>}</div></> : null}
+        </div>}
+        {FEATURES.tuitionBilling && <div className="stu-glance-card">
+          <p className="stu-glance-label">Subjects this month</p>
+          <p className="stu-glance-value">{thisMonthSubjects.length ? `${thisMonthSubjects.length} subject${thisMonthSubjects.length === 1 ? "" : "s"}` : "None"}</p>
+          <p className="stu-glance-sub">{thisMonthSubjects.join(", ") || (student.active ? "Assign subjects to bill this student" : "Not attending")}</p>
+          {tab !== "subjects" && <div className="stu-glance-actions"><Link className="ops-link text-sm" href={viewLink("subjects")}>{thisMonthSubjects.length ? "View subjects" : "Assign subjects"}</Link></div>}
+        </div>}
+        <div className="stu-glance-card">
+          <p className="stu-glance-label">Attendance</p>
+          <p className="stu-glance-value">{attendanceStats.rate === null ? "No classes yet" : `${attendanceStats.rate}%`}</p>
+          <p className="stu-glance-sub">{attendanceStats.total ? `${attendanceStats.attended} of ${attendanceStats.attended + attendanceStats.absent} attended${attendanceStats.lastAttended ? ` · last ${formatDateShort(attendanceStats.lastAttended)}` : ""}` : "Recorded classes appear here"}</p>
+          {tab !== "attendance" && attendanceStats.total > 0 && <div className="stu-glance-actions"><Link className="ops-link text-sm" href={viewLink("attendance")}>View attendance</Link></div>}
+        </div>
+      </section>
       <section className="ops-card p-5">
         {canEdit && staff ? <StudentContactEditor compact action={updateStudentInPlace} initial={profile} /> : <StudentProfileFacts student={profile} />}
       </section>
@@ -121,7 +160,7 @@ export default async function StudentPage({ params, searchParams }: {
           {tabs.map(([key, label]) => <Link key={key} className="ops-tab" aria-current={tab === key ? "page" : undefined} href={viewLink(key)}>{label}</Link>)}
         </nav>
         {tab === "subjects" && <EnrollmentPanel studentId={id} month={validMonth(sp.month ?? "") ? sp.month : undefined} canManage={staff && await hasPermission(user, "student.subject.manage")} canProgress={staff && await hasPermission(user, "student.progress")} />}
-        {tab === "account" && (financeAccount ? <StudentAccountPanel studentId={id} canManage={canManageAccount} invoiceHistory={invoiceHistory} activity={activity}
+        {tab === "account" && (financeAccount ? <StudentAccountPanel studentId={id} canManage={canManageAccount} summary={false} invoiceHistory={invoiceHistory} activity={activity}
           navigation={<nav className="ops-tabs" aria-label="Account activity"><Link className="ops-tab" aria-current={activity === "invoices" ? "page" : undefined} href={viewLink("account", "invoices")}>Invoices & receipts</Link><Link className="ops-tab" aria-current={activity === "payments" ? "page" : undefined} href={viewLink("account", "payments")}>Payments</Link></nav>} />
           : <div className="ops-card p-5">{invoiceHistory}</div>)}
         {tab === "family" && staff && <FamilyTab studentId={id} phoneKey={student.phoneKey} canLink={await hasPermission(user, "parent.access.manage")} />}

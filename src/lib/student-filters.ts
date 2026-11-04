@@ -58,7 +58,9 @@ export function studentWhere(f: StudentFilters, month = currentMonth()): Prisma.
   // and any past enrolment for former students so history stays searchable.
   const enrolmentScope = f.status === "former" ? {} : current;
   if (f.level) and.push({ OR: [{ schoolLevel: { equals: f.level, mode: "insensitive" } }, { enrollments: { some: { ...enrolmentScope, feePlan: { level: f.level } } } }] });
-  if (f.subjectId) and.push({ enrollments: { some: { ...enrolmentScope, subjectId: f.subjectId } } });
+  // "none" lists students with no subject at all — they cannot be billed.
+  if (f.subjectId === "none") and.push({ enrollments: { none: {} } });
+  else if (f.subjectId) and.push({ enrollments: { some: { ...enrolmentScope, subjectId: f.subjectId } } });
   if (f.teacherId) and.push({ enrollments: { some: { ...enrolmentScope, teachingAssignments: { some: { teacherId: f.teacherId, ...(f.status === "former" ? {} : current) } } } } });
   return and.length ? { AND: and } : {};
 }

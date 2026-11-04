@@ -85,7 +85,7 @@ export default async function InvoicesPage({
   const filters = [
     { key: "all",   label: "All"   },
     { key: "draft", label: "Draft" },
-    { key: "sent",  label: "Sent"  },
+    { key: "sent",  label: "Unpaid" },
     { key: "paid",  label: "Paid"  },
   ];
 
@@ -93,10 +93,10 @@ export default async function InvoicesPage({
     <>
       <BillingNavigation view="documents" wide={false} />
       <PageHeader
-        title="Documents"
-        subtitle="Invoices and receipts for the students you can access."
+        title="Invoices & receipts"
+        subtitle="Find any invoice or receipt. To see who owes money, open Unpaid fees."
         actions={
-          canMonthly ? <Link href="/invoices/monthly" className="px-4 py-2 rounded-lg bg-[var(--brand)] text-white">Monthly invoices</Link> : canCreate ? (
+          canMonthly ? <Link href="/invoices/outstanding" className="ops-button-secondary">Unpaid fees</Link> : canCreate ? (
             <Link href="/invoices/new"
               className="px-4 py-2 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white text-sm font-medium transition">
               + New Invoice

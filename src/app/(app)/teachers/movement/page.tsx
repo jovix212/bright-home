@@ -134,7 +134,7 @@ function TeacherDetail({ all, events, scope, month, list, href }: {
         <tr><th scope="row">Left</th>{trend.map(t => <td key={t.month}><Num value={t.left} tone="down" href={href({ month: t.month, list: "left" })} /></td>)}</tr>
         <tr className="font-semibold"><th scope="row">End</th>{trend.map(t => <td key={t.month}><Num value={t.closing} href={href({ month: t.month, list: "closing" })} /></td>)}</tr>
       </tbody></table></div>
-      <p className="ops-note px-5 py-3 border-t border-border">Counts come from dated subject enrolments and teaching assignments. Ending a subject or changing status with an effective month updates later months only.</p>
+      <p className="ops-note px-5 py-3 border-t border-border">Counts come from each student’s subjects and teachers, month by month. Ending a subject or changing a student’s status only affects the months after it.</p>
     </section>
   </>;
 }

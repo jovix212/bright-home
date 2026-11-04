@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AutoSubmitForm } from "@/components/operations/AutoSubmitForm";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { PageHeader } from "@/components/PageHeader";
@@ -47,10 +48,10 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       <PageHeader wide title="Activity" subtitle="Who signed in, when, and from which device. Repeated failures lock an email for 15 minutes." />
       <div className="ops-page space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">{tabs}
-          <form method="get" className="ops-inline-form"><input type="hidden" name="view" value="signins" />
+          <AutoSubmitForm className="ops-inline-form"><input type="hidden" name="view" value="signins" />
             <input className="ops-field" name="q" defaultValue={q} placeholder="Filter by email" />
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="failed" value="1" defaultChecked={sp.failed === "1"} />Failed only</label>
-            <button className="ops-button-secondary">Filter</button></form></div>
+            <button className="ops-button-secondary">Search</button></AutoSubmitForm></div>
         <section className="ops-card overflow-hidden"><div className="ops-scroll"><table className="ops-table"><thead><tr><th>When</th><th>Email</th><th>Result</th><th>Device</th><th>IP address</th></tr></thead><tbody>
           {events.map(e => <tr key={e.id}><td className="whitespace-nowrap">{when(e.createdAt)}</td><td>{e.email}</td>
             <td>{e.userAgent === "sign-out" ? <span className="ops-pill">Signed out</span> : e.success ? <span className="ops-pill" data-tone="success">Signed in</span> : <span className="ops-pill" data-tone="danger">Failed</span>}</td>
@@ -70,7 +71,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
     <PageHeader wide title="Activity" subtitle="Every recorded change: who changed what, the old and new values, and the reason given." />
     <div className="ops-page space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">{tabs}
-        <form method="get" className="ops-inline-form"><select className="ops-field" name="area" defaultValue={area}><option value="">All areas</option><option value="students">Students & subjects</option><option value="money">Fees, invoices & payments</option><option value="teachers">Teachers & classes</option><option value="access">Users & settings</option></select><input className="ops-field" name="q" defaultValue={q} placeholder="Search change, person or reason" /><button className="ops-button-secondary">Search</button></form></div>
+        <AutoSubmitForm className="ops-inline-form"><select className="ops-field" name="area" defaultValue={area}><option value="">All areas</option><option value="students">Students & subjects</option><option value="money">Fees, invoices & payments</option><option value="teachers">Teachers & classes</option><option value="access">Users & settings</option></select><input className="ops-field" name="q" defaultValue={q} placeholder="Search change, person or reason" /><button className="ops-button-secondary">Search</button></AutoSubmitForm></div>
       <section className="ops-card overflow-hidden">
         <ol className="divide-y divide-border">{entries.map(e => { const changes = auditChanges(e.changes); const student = students.find(s => s.id === e.studentId); return <li key={e.id} className="ops-activity-row">
           <div className="ops-note tabular-nums">{when(e.createdAt)}{e.createdAt.getTime() > recent && <span className="ops-pill ml-2" data-tone="info">New</span>}</div>

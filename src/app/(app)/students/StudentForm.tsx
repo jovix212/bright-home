@@ -121,12 +121,14 @@ export function StudentContactEditor({ initial, action, compact = false }: {
   const trigger = useRef<HTMLButtonElement>(null);
   const router = useRouter();
   return <section className={compact ? "" : "ops-card p-5 space-y-3"}>
-    <h2 className="sr-only">Profile details</h2>
-    <StudentProfileFacts student={initial} />
-    <div className="mt-4 flex flex-wrap items-center gap-3">
-      <button ref={trigger} type="button" className="ops-button-secondary" onClick={() => { setDirty(false); setSaved(false); setOpen(true); }}>Edit profile</button>
-      {saved && <p role="status" className="text-sm text-brand-dark">Profile saved.</p>}
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <h2 className={compact ? "text-sm font-semibold" : "sr-only"}>Profile</h2>
+      <div className="flex flex-wrap items-center gap-3">
+        {saved && <p role="status" className="text-sm text-brand-dark">Profile saved.</p>}
+        <button ref={trigger} type="button" className="ops-button-secondary" onClick={() => { setDirty(false); setSaved(false); setOpen(true); }}>Edit profile</button>
+      </div>
     </div>
+    <StudentProfileFacts student={initial} compact={compact} />
     <ContextEditor open={open} title="Edit student profile" description="Changes are recorded in the change history with old and new values."
       dirty={dirty} pending={pending} returnFocus={trigger} onRequestClose={() => setOpen(false)}>
       <ContextActionForm action={action} onDirtyChange={setDirty} onPendingChange={setPending} editorLayout submit="Save profile"
@@ -140,7 +142,7 @@ export function StudentContactEditor({ initial, action, compact = false }: {
   </section>;
 }
 
-export function StudentProfileFacts({ student }: { student: StudentInitial }) {
+export function StudentProfileFacts({ student, compact = false }: { student: StudentInitial; compact?: boolean }) {
   const facts: [string, ReactNode][] = [
     ["Parent", student.parentName],
     ["Mobile", student.parentPhone],
@@ -158,7 +160,7 @@ export function StudentProfileFacts({ student }: { student: StudentInitial }) {
     ...(student.address ? [["Address", student.address] as [string, ReactNode]] : []),
     ["Marketing", MARKETING_LABELS[student.marketingStatus as keyof typeof MARKETING_LABELS] ?? "Not recorded"],
   ];
-  return <dl className="ops-facts">
+  return <dl className={compact ? "ops-facts ops-facts-compact" : "ops-facts"}>
     {[...facts, ...extra].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     {student.notes && <div className="ops-facts-wide"><dt>Notes</dt><dd className="whitespace-pre-wrap">{student.notes}</dd></div>}
   </dl>;

@@ -22,10 +22,10 @@ export async function saveEnrollment(_prev: ActionState, form: FormData): Promis
       const locked = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Student" WHERE "id" = ${studentId} FOR UPDATE`;
       if (!locked.length) throw new Error("Student not found.");
       const plan = await tx.feePlan.findUnique({ where: { id: feePlanId }, include: { subject: true } });
-      if (!plan || !plan.active || !plan.subject.active) throw new Error("Choose an active subject price tag.");
+      if (!plan || !plan.active || !plan.subject.active) throw new Error("Choose a subject that has a fee and is switched on.");
       if (id) {
         const existing = await tx.studentEnrollment.findUnique({ where: { id } });
-        if (!existing || existing.studentId !== studentId || existing.feePlanId !== feePlanId) throw new Error("Enrolment does not match this student and price tag.");
+        if (!existing || existing.studentId !== studentId || existing.feePlanId !== feePlanId) throw new Error("This subject doesn’t belong to this student any more. Refresh and try again.");
       }
       const others = await tx.studentEnrollment.findMany({ where: { studentId, subjectId: plan.subjectId, ...(id ? { id: { not: id } } : {}) } });
       if (others.some(e => monthsOverlap(startMonth, endMonth, e.startMonth, e.endMonth))) throw new Error("This student's subject enrolment overlaps an existing one. End the earlier enrolment before adding its replacement.");

@@ -14,7 +14,7 @@ export function TeacherPayArrangementForm({ teacherId, month, recovery }: { teac
       <label className="ops-label">Structure<select name="mode" className="ops-field" defaultValue={recovery ? "" : "COMMISSION"} required>{recovery && <option value="" disabled>Choose pay structure</option>}<option value="COMMISSION">Subject commission</option><option value="SALARY">Fixed monthly salary</option></select></label>
       <label className="ops-label">Monthly salary (RM, salary only)<input name="salary" type="number" min="0" step="0.01" defaultValue="0" className="ops-field" required /></label>
     </div>
-    {recovery && <p className="ops-note">Subject commission uses the teacher’s dated subject rules. Salary is a fixed monthly amount; attendance and parent payments do not change this structure.</p>}
+    {recovery && <p className="ops-note">Commission is worked out each month from the teacher’s subject rules. Salary is a fixed monthly amount. Attendance and parent payments don’t change either.</p>}
   </>;
   return recovery ? <ContextActionForm action={savePayArrangementInPlace} editorLayout submit="Save pay arrangement" {...recovery}>{() => fields}</ContextActionForm> : <ActionForm action={savePayArrangement}>{fields}</ActionForm>;
 }

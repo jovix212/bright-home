@@ -14,7 +14,7 @@ export type StudentPaymentContext = {
   credits: { id: string; label: string; credit: number }[];
 };
 
-export function StudentPaymentEditor({ context }: { context: StudentPaymentContext }) {
+export function StudentPaymentEditor({ context, autoOpen = false }: { context: StudentPaymentContext; autoOpen?: boolean }) {
   const [open, setOpen] = useState(false), [dirty, setDirty] = useState(false), [pending, setPending] = useState(false);
   const [requestKey, setRequestKey] = useState("");
   const [result, setResult] = useState<StudentPaymentResult | null>(null);
@@ -22,6 +22,9 @@ export function StudentPaymentEditor({ context }: { context: StudentPaymentConte
   const trigger = useRef<HTMLElement>(null), router = useRouter();
   const resultHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (result) resultHeading.current?.focus(); }, [result]);
+  const recordButton = useRef<HTMLButtonElement>(null), opened = useRef(false);
+  // Opened from "Record a payment": go straight to the form once.
+  useEffect(() => { if (autoOpen && !opened.current && recordButton.current) { opened.current = true; startDraft(recordButton.current, "new"); } });
   function startDraft(element: HTMLElement, mode: "new" | "credit") {
     trigger.current = element;
     // One key for a deliberate draft; errors and rerenders keep this key.
@@ -30,7 +33,7 @@ export function StudentPaymentEditor({ context }: { context: StudentPaymentConte
   }
   return <>
     <div className="flex flex-wrap items-center gap-3">
-      <button type="button" className="ops-button-primary" onClick={event => startDraft(event.currentTarget, "new")}>Record payment</button>
+      <button ref={recordButton} type="button" className="ops-button-primary" onClick={event => startDraft(event.currentTarget, "new")}>Record payment</button>
       {context.credits.length > 0 && <button type="button" className="ops-link text-sm" onClick={event => startDraft(event.currentTarget, "credit")}>Apply existing credit</button>}
     </div>
     <ContextEditor open={open} title={`Payment · ${context.studentName}`} description="Verify received funds and review the invoice allocations before saving."

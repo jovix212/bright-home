@@ -37,7 +37,8 @@ export function formatBillingMonth(billingMonth: string | null | undefined, issu
 }
 
 export function statusLabel(status: string): string {
-  return { DRAFT: "Draft", SENT: "Sent", PAID: "Paid" }[status] ?? status;
+  // "Sent" read as if the system had messaged the parent; it only means issued and not fully paid.
+  return { DRAFT: "Draft", SENT: "Unpaid", PAID: "Paid" }[status] ?? status;
 }
 
 export function statusColor(status: string): string {

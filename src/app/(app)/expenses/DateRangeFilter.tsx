@@ -21,12 +21,22 @@ export function DateRangeFilter({
   const [fromVal, setFromVal] = useState(from);
   const [toVal, setToVal] = useState(to);
 
-  function applyFilter() {
+  function applyFilter(nextFrom = fromVal, nextTo = toVal) {
     const params = new URLSearchParams(searchParams.toString());
-    if (fromVal) params.set("from", fromVal); else params.delete("from");
-    if (toVal) params.set("to", toVal); else params.delete("to");
+    if (nextFrom) params.set("from", nextFrom); else params.delete("from");
+    if (nextTo) params.set("to", nextTo); else params.delete("to");
     params.delete("page");
     router.push(`${pathname}?${params.toString()}`);
+  }
+
+  // One-click ranges for the questions staff usually ask.
+  function quickRange(offset: number) {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const d = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 + offset, 1);
+    const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0");
+    const last = new Date(y, d.getMonth() + 1, 0).getDate();
+    const nextFrom = `${y}-${m}-01`, nextTo = `${y}-${m}-${String(last).padStart(2, "0")}`;
+    setFromVal(nextFrom); setToVal(nextTo); applyFilter(nextFrom, nextTo);
   }
 
   function clearFilter() {
@@ -78,13 +88,9 @@ export function DateRangeFilter({
         <DatePicker label="To" value={toVal} onChange={setToVal} className="w-full mt-1.5" />
       </label>
 
-      <button
-        type="button"
-        onClick={applyFilter}
-        className="h-10 px-4 text-sm font-medium rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white transition shrink-0"
-      >
-        Filter
-      </button>
+      <button type="button" onClick={() => applyFilter()} className="ops-button-secondary h-10 shrink-0">Show these dates</button>
+      <button type="button" onClick={() => quickRange(0)} className="ops-button-secondary h-10 shrink-0">This month</button>
+      <button type="button" onClick={() => quickRange(-1)} className="ops-button-secondary h-10 shrink-0">Last month</button>
 
       {hasFilter && (
         <button

@@ -5,6 +5,8 @@ import { requireUser, hasPermission } from "@/lib/auth";
 import { requireFeature } from "@/config/feature-guards";
 import { PageHeader } from "@/components/PageHeader";
 import { MonthYearPicker } from "@/components/form/DatePicker";
+import { AutoSubmitForm } from "@/components/operations/AutoSubmitForm";
+import { monthName } from "@/lib/to-settle";
 import { currentDate, currentMonth, shiftMonth } from "@/lib/teacher-calculation";
 import { validMonth, eligibleMonth } from "@/lib/tuition-calculation";
 import { attendanceSummary, SESSION_KIND_LABELS, type SessionKind } from "@/lib/attendance";
@@ -53,26 +55,25 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
 
   return <>
     <PageHeader wide title={ownTeacherId ? "My classes & attendance" : teacherName ? `Attendance · ${teacherName}` : "Attendance"}
-      subtitle="Record each class, mark Present, Late, Absent or Excused, and note replacement teachers. Attendance does not change fees or pay." />
+      subtitle="Record a class, then tick who came. Attendance doesn’t change fees or pay." />
     <div className="ops-page space-y-5">
-      <form method="get" className="ops-card p-4"><div className="ops-filter-row">
+      <AutoSubmitForm className="ops-card p-4"><div className="ops-filter-row">
         <label className="ops-label ops-filter-wide">Month<MonthYearPicker label="Attendance month" name="month" defaultValue={month} required /></label>
         {!ownTeacherId && <label className="ops-label">Teacher<select className="ops-field" name="teacherId" defaultValue={teacherId}><option value="">All teachers</option>{teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
-        <div className="flex items-end"><button className="ops-button-primary w-full">Show classes</button></div>
-      </div></form>
+      </div></AutoSubmitForm>
       <div className="ops-metrics">
         {[["Classes held", held.length], ["Cancelled", sessions.length - held.length], ["Replacement classes", replacements.length], ["Attendance rate", summary.rate === null ? "—" : `${summary.rate}%`]].map(([label, value]) =>
           <div key={label} className="ops-metric"><p className="ops-metric-label">{label}</p><p className="ops-metric-value">{value}</p></div>)}
       </div>
       <div className={canRecord ? "ops-split" : ""}>
         <section className="ops-card overflow-hidden">
-          <h2 className="ops-card-title">{month} classes · {sessions.length}<span className="ops-note">{summary.present} present · {summary.late} late · {summary.absent} absent · {summary.excused} excused</span></h2>
-          <div className="ops-scroll"><table className="ops-table"><thead><tr><th>Date</th><th>Class</th><th>Teacher</th><th>Marked</th></tr></thead><tbody>
+          <h2 className="ops-card-title">{sessions.length} {sessions.length === 1 ? "class" : "classes"} in {monthName(month)}<span className="ops-note">{summary.present} present · {summary.late} late · {summary.absent} absent · {summary.excused} excused</span></h2>
+          <div className="ops-scroll"><table className="ops-table"><thead><tr><th>Date</th><th>Class</th><th>Teacher</th><th>Attendance</th></tr></thead><tbody>
             {sessions.map(s => <tr key={s.id}>
-              <td className="tabular-nums whitespace-nowrap">{canRecord ? <Link className="ops-link font-medium" href={`/attendance/${s.id}`}>{s.date}</Link> : <span className="font-medium">{s.date}</span>}{s.startTime && <span className="block ops-note">{s.startTime}</span>}</td>
+              <td className="tabular-nums whitespace-nowrap">{canRecord ? <Link className="ops-link font-medium" href={`/attendance/${s.id}`}>{dayLabel(s.date)}</Link> : <span className="font-medium">{dayLabel(s.date)}</span>}{s.startTime && <span className="block ops-note">{s.startTime}</span>}</td>
               <td>{s.feePlan.subject.name} · {s.feePlan.level}<span className="block ops-note">{SESSION_KIND_LABELS[s.kind as SessionKind] ?? s.kind}</span></td>
               <td>{s.taughtBy.name}{s.taughtById !== s.teacherId && <span className="block ops-note">Replacing {s.teacher.name}</span>}</td>
-              <td>{s.status === "CANCELLED" ? <span className="ops-pill" data-tone="danger">Cancelled</span> : s.records.length ? <span className="ops-pill" data-tone="success">{s.records.length} marked</span> : <span className="ops-pill" data-tone="warning">Not marked</span>}</td>
+              <td>{s.status === "CANCELLED" ? <span className="ops-pill" data-tone="danger">Cancelled</span> : s.records.length ? <span className="ops-pill" data-tone="success">{s.records.filter(r => r.status === "PRESENT" || r.status === "LATE").length} of {s.records.length} came</span> : canRecord ? <Link className="ops-pill" data-tone="warning" href={`/attendance/${s.id}`}>Not marked · mark now</Link> : <span className="ops-pill" data-tone="warning">Not marked</span>}</td>
             </tr>)}
             {!sessions.length && <tr><td colSpan={4} className="ops-empty">No classes recorded for {month}.{canRecord ? " Use “Record a class” to start." : ""}</td></tr>}
           </tbody></table></div>
@@ -84,4 +85,8 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
       </div>
     </div>
   </>;
+}
+
+function dayLabel(date: string) {
+  return new Date(`${date}T12:00:00+08:00`).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kuala_Lumpur" });
 }

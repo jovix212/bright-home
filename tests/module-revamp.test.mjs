@@ -30,7 +30,7 @@ test("teacher action permissions are split by responsibility, rather than profil
     "@/lib/forms": {}, "@/lib/tuition-calculation": tuition, "@/lib/teacher-calculation": calc,
     "@/lib/teacher-service": {}, "@/lib/date-range": {}, "@/lib/flash": {}, "@/lib/teacher-identity": {},
   });
-  for (const [name, key] of [["saveTeacher", "teacher.manage"], ["assignTeacher", "teacher.assign"], ["endTeachingAssignment", "teacher.assign"], ["savePayArrangement", "teacher.rules.manage"], ["saveTeacherRates", "teacher.rules.manage"], ["approveTeacherStatement", "teacher.statement.manage"], ["settleTeacherStatement", "teacher.statement.manage"], ["recordTeacherHandover", "teacher.collection.manage"]]) {
+  for (const [name, key] of [["saveTeacher", "teacher.manage"], ["assignTeacher", "teacher.assign"], ["endTeachingAssignment", "teacher.assign"], ["savePayArrangement", "teacher.rules.manage"], ["saveTeacherRates", "teacher.rules.manage"], ["approveTeacherStatement", "teacher.statement.manage"], ["approveTeacherStatements", "teacher.statement.manage"], ["settleTeacherStatement", "teacher.statement.manage"], ["recordTeacherHandover", "teacher.collection.manage"]]) {
     await assert.rejects(actions[name]({}, new FormData()), /denied/); assert.equal(seen.at(-1), key);
   }
 });

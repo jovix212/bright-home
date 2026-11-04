@@ -84,10 +84,26 @@ const input = { studentId: "ali", month: "2026-10", extras: [{ description: "Mat
 test("October enrolments cannot be billed in September", async () => {
   const f = fixture();
   f.students.ali.enrollments.forEach(e => { e.startMonth = "2026-10"; });
-  await assert.rejects(f.lib.resolveMonthly("ali", "2026-09"), /No eligible subject enrolments/);
-  await assert.rejects(f.lib.issueMonthly({ ...input, month: "2026-09", fingerprint: "stale" }), /No eligible subject enrolments/);
+  await assert.rejects(f.lib.resolveMonthly("ali", "2026-09"), /No subjects this month/);
+  await assert.rejects(f.lib.issueMonthly({ ...input, month: "2026-09", fingerprint: "stale" }), /No subjects this month/);
   assert.equal(f.creates, 0);
   assert.equal((await f.lib.resolveMonthly("ali", "2026-10")).total, 210);
+});
+test("whole-month preview matches the single-student preview and can still be issued", async () => {
+  const f = fixture();
+  f.db.student.findMany = async ({ where }) => Object.values(f.students).filter(st => where.id.in.includes(st.id) && st.active);
+  f.db.invoice.findMany = async ({ where }) => f.invoices.filter(i => where.studentId.in.includes(i.studentId) && i.billingMonth === where.billingMonth).map(i => ({ id: i.id, studentId: i.studentId }));
+  f.students.broken = { id: "broken", name: "Broken", active: true, enrollments: [enrollment("BM", 60), enrollment("BM2", 50, "BM")] };
+  const batch = await f.lib.previewMonthlyBatch(["ali", "other", "broken"], "2026-10");
+  const single = await f.lib.resolveMonthly("ali", "2026-10");
+  const ali = batch.find(p => p.studentId === "ali");
+  assert.equal(ali.fingerprint, single.fingerprint);
+  assert.equal(ali.total, 210);
+  assert.match(batch.find(p => p.studentId === "broken").error, /same subject twice/i);
+  await f.lib.issueMonthly({ ...input, fingerprint: ali.fingerprint });
+  assert.equal(f.creates, 1);
+  const after = await f.lib.previewMonthlyBatch(["ali"], "2026-10");
+  assert.equal(after[0].existingId, "invoice-1");
 });
 test("personalised previews use each student's enrolled subjects", async () => {
   const { lib } = fixture();
@@ -110,7 +126,7 @@ test("stale preview and conflicting enrolments cannot create charges", async () 
   await assert.rejects(f.lib.issueMonthly({ ...input, fingerprint: preview.fingerprint }), /Preview again/);
   assert.equal(f.creates, 0);
   f.students.ali.enrollments.push(enrollment("second-BM", 65, "BM"));
-  await assert.rejects(f.lib.resolveMonthly("ali", "2026-10"), /Conflicting/);
+  await assert.rejects(f.lib.resolveMonthly("ali", "2026-10"), /same subject twice/i);
 });
 test("serialization conflicts retry and a uniqueness collision returns the winning invoice", async () => {
   const f = fixture(); const preview = await f.lib.resolveMonthly("ali", "2026-10");
@@ -127,9 +143,9 @@ test("serialization conflicts retry and a uniqueness collision returns the winni
 });
 test("missing rates and inactive catalogue entries are errors, not zero-priced invoices", async () => {
   const f = fixture(); f.students.ali.enrollments[0].feePlan.rates = [];
-  await assert.rejects(f.lib.resolveMonthly("ali", "2026-10"), /No price/);
+  await assert.rejects(f.lib.resolveMonthly("ali", "2026-10"), /No fee set/);
   f.students.ali.enrollments[0].feePlan.active = false;
-  await assert.rejects(f.lib.resolveMonthly("ali", "2026-10"), /inactive/);
+  await assert.rejects(f.lib.resolveMonthly("ali", "2026-10"), /switched off/);
 });
 test("revoked teacher assignment is checked within invoice transaction", async () => {
   const f = fixture(); const preview = await f.lib.resolveMonthly("ali", "2026-10");

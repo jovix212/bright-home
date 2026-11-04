@@ -32,6 +32,15 @@ test('the two menus keep shared centre tools singular', () => {
   assert.equal([...nav.students, ...nav.teachers].some(item => item.href.startsWith('/reports')), false);
   assert.equal(nav.teachers.some(item => item.href === '/teachers/assignments'), true);
 });
+test('staff menus open on "To settle" and list each job once', () => {
+  const staff = { ...owner, canViewOutstanding: true, canRecordPayments: true };
+  const nav = workspaceNavigation(staff, features);
+  assert.deepEqual(Array.from(nav.students, item => item.label), ['To settle', 'Students', 'Monthly billing', 'Payments', 'Unpaid fees']);
+  assert.deepEqual(Array.from(nav.teachers, item => item.label), ['To settle', 'Teachers & pay', 'Attendance', 'Student headcount', 'Teaching assignments']);
+  assert.equal(nav.shared.some(item => item.href === '/'), false);
+  // Without monthly billing, documents need their own menu entry.
+  assert.equal(workspaceNavigation({ ...staff, canIssueMonthlyInvoices: false }, features).students.some(item => item.href === '/invoices'), true);
+});
 test('teacher sign-in exposes only own pay and existing student billing grants', () => {
   const nav = workspaceNavigation(teacher, features);
   assert.deepEqual(Array.from(nav.teachers, item => item.href), ['/teachers/own-profile', '/teachers/pay', '/teachers/movement', '/attendance']);
@@ -77,14 +86,17 @@ test('canonical teacher tasks restore their local section without restoring own 
 });
 test('the first switch carries a valid month to a permitted starting page', () => {
   const empty = readWorkspaceMemory(null, owner, features);
-  assert.equal(workspaceDestination('teachers', empty, owner, features, '2026-09'), '/teachers?month=2026-09');
-  assert.equal(workspaceDestination('students', empty, owner, features, 'invalid'), '/invoices/monthly');
+  // Staff start on each workspace's "To settle" page, which picks its own period.
+  assert.equal(workspaceDestination('teachers', empty, owner, features, '2026-09'), '/teachers/to-settle');
+  assert.equal(workspaceDestination('students', empty, owner, features, 'invalid'), '/students/to-settle');
+  const ownTeacher = readWorkspaceMemory(null, teacher, features);
+  assert.equal(workspaceDestination('teachers', ownTeacher, teacher, features, '2026-09'), '/teachers/own-profile?month=2026-09');
 });
 test('restoration rechecks revoked permissions and feature flags', () => {
   const restricted = { ...owner, canIssueMonthlyInvoices: false, canManageTeachers: false, canViewReports: false };
   const memory = readWorkspaceMemory(JSON.stringify({ workspace: 'teachers', destinations: { students: '/invoices/monthly?month=2026-09', teachers: '/teachers/assignments' } }), restricted, features);
-  assert.equal(workspaceDestination('students', memory, restricted, features), '/students');
-  assert.equal(workspaceDestination('teachers', memory, restricted, features), '/teachers');
+  assert.equal(workspaceDestination('students', memory, restricted, features), '/students/to-settle');
+  assert.equal(workspaceDestination('teachers', memory, restricted, features), '/teachers/to-settle');
   const disabled = readWorkspaceMemory(JSON.stringify({ workspace: 'teachers' }), owner, { ...features, teachers: false });
   assert.equal(disabled.workspace, 'students');
   assert.equal(workspaceDestination('teachers', disabled, owner, { ...features, teachers: false }), null);
@@ -110,8 +122,8 @@ test('Reports restores its own filters without replacing either operational dest
 
 test('legacy Reports workspace slots are discarded while legacy route URLs remain valid shared destinations', () => {
   const memory = readWorkspaceMemory(JSON.stringify({ workspace: 'teachers', destinations: { students: '/reports?kind=enrolment', teachers: '/reports?kind=teachers&month=2026-09' } }), owner, features);
-  assert.equal(workspaceDestination('teachers', memory, owner, features), '/teachers');
-  assert.equal(workspaceDestination('students', memory, owner, features), '/invoices/monthly');
+  assert.equal(workspaceDestination('teachers', memory, owner, features), '/teachers/to-settle');
+  assert.equal(workspaceDestination('students', memory, owner, features), '/students/to-settle');
   assert.equal(reportsDestination(memory, owner, features), '/reports');
   for (const kind of ['overview', 'enrolment', 'teachers', 'billing', 'finance']) {
     const href = `/reports?kind=${kind}&month=2026-09&window=12`;
@@ -165,6 +177,6 @@ test('unavailable and malformed browser memory have a usable default', () => {
   for (const raw of [null, '', '{bad', 'null', '12', JSON.stringify({ workspace: 'fake', destinations: { teachers: 'javascript:alert(1)' } })]) {
     const memory = readWorkspaceMemory(raw, owner, features);
     assert.equal(memory.workspace, 'students');
-    assert.equal(workspaceDestination('teachers', memory, owner, features), '/teachers');
+    assert.equal(workspaceDestination('teachers', memory, owner, features), '/teachers/to-settle');
   }
 });

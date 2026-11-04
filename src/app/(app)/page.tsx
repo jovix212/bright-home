@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getPermissionsForUser, requireUser } from "@/lib/auth";
 import { formatRM, formatDateShort, formatBillingMonth, statusLabel } from "@/lib/format";
@@ -27,6 +28,10 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         {!keys.includes("invoice.monthly.create") && FEATURES.tuitionBilling && <p className="ops-note">An administrator can enable billing access if issuing student invoices is part of your work.</p>}
       </div></>;
   }
+
+  // Staff start on a workspace's "To settle" page, which replaces this overview.
+  if (FEATURES.students) redirect("/students/to-settle");
+  if (FEATURES.teachers && (user.role === "OWNER" || keys.includes("teacher.view"))) redirect("/teachers/to-settle");
 
   const { ofrom, oto } = await searchParams;
   const allowed = (key: string) => user.role === "OWNER" || keys.includes(key);

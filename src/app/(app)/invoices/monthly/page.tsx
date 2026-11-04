@@ -1,26 +1,74 @@
 import { prisma } from "@/lib/db";
 import { requirePermission, hasPermission } from "@/lib/auth";
 import { requireFeature } from "@/config/feature-guards";
+import { FEATURES } from "@/config/features";
 import { studentBillingScope } from "@/lib/billing-access";
-import { PageHeader } from "@/components/PageHeader";
-import { MonthlyInvoiceForm } from "./MonthlyInvoiceForm";
+import { MonthlyBillingWorkspace, type BillingRow } from "./MonthlyBillingWorkspace";
 import { notFound } from "next/navigation";
-import { validMonth } from "@/lib/tuition-calculation";
+import { eligibleMonth, studentsForBillingMonth, validMonth } from "@/lib/tuition-calculation";
+import { previewMonthlyBatch } from "@/lib/tuition-billing";
+import { invoiceBalance, roundMoney } from "@/lib/teacher-calculation";
 import { BillingNavigation, BillingPaymentsView } from "@/components/operations/BillingViewController";
 
-export default async function MonthlyInvoicesPage({ searchParams }: { searchParams: Promise<{ student?: string; month?: string; view?: string; q?: string; from?: string; to?: string; page?: string }> }) {
+export default async function MonthlyInvoicesPage({ searchParams }: { searchParams: Promise<{ student?: string; month?: string; view?: string; q?: string; from?: string; to?: string; page?: string; find?: string; pay?: string; fix?: string }> }) {
   const params = await searchParams;
   if (params.view === "payments") return <BillingPaymentsView params={params} />;
   if (params.view) notFound();
   requireFeature("tuitionBilling");
   const user = await requirePermission("invoice.monthly.create");
-  const students = await prisma.student.findMany({ where: { active: true, ...await studentBillingScope(user) }, select: { id: true, name: true, parentName: true, parentPhone: true, invoices: { where: { billingMonth: { not: null } }, select: { billingMonth: true } }, enrollments: { select: { subjectId: true, startMonth: true, endMonth: true, feePlan: { select: { level: true, subject: { select: { name: true } } } } } } }, orderBy: { name: "asc" } });
-  const canManageSubjects = user.role !== "TEACHER" && await hasPermission(user, "student.subject.manage");
-  const setupPlans = canManageSubjects ? await prisma.feePlan.findMany({ where: { active: true, subject: { active: true } }, select: { id: true, subjectId: true, level: true, mode: true, subject: { select: { name: true } }, rates: { select: { amount: true, effectiveMonth: true } } }, orderBy: { label: "asc" } }) : [];
-  if (params.student && !students.some(s => s.id === params.student)) notFound();
+  const scope = await studentBillingScope(user);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const month = validMonth(params.month ?? "") ? params.month! : today.slice(0, 7);
-  return <><BillingNavigation view="monthly" month={month} /><PageHeader wide title="Monthly billing" subtitle="Review enrolled students for the month and issue their invoices together." />
-    <div className="ops-page"><MonthlyInvoiceForm key={params.student ?? ""} students={students.map(({ invoices, ...student }) => ({ ...student, invoicedMonths: invoices.flatMap(invoice => invoice.billingMonth ? [invoice.billingMonth] : []) }))} initialStudent={params.student ?? ""} initialMonth={month} today={today} canMisc={await hasPermission(user, "invoice.misc.add")} canManageSubjects={canManageSubjects} setupPlans={setupPlans} /></div>
+
+  const students = await prisma.student.findMany({ where: { active: true, ...scope }, orderBy: { name: "asc" }, select: {
+    id: true, name: true, studentCode: true, schoolLevel: true, parentName: true, parentPhone: true, phoneKey: true,
+    invoices: { where: { billingMonth: { not: null } }, select: { billingMonth: true } },
+    enrollments: { select: { subjectId: true, startMonth: true, endMonth: true, feePlan: { select: { level: true, subject: { select: { name: true } } } } } },
+  } });
+  if (params.student && !students.some(s => s.id === params.student)) notFound();
+  const withMonths = students.map(({ invoices, ...student }) => ({ ...student, invoicedMonths: invoices.flatMap(invoice => invoice.billingMonth ? [invoice.billingMonth] : []) }));
+  const monthStudents = studentsForBillingMonth(withMonths, month);
+  const ids = monthStudents.map(s => s.id);
+
+  const canAccounts = FEATURES.studentAccounts && user.role !== "TEACHER" && await hasPermission(user, "account.manage");
+  const [previews, invoices, openInvoices, payments] = await Promise.all([
+    previewMonthlyBatch(ids, month),
+    prisma.invoice.findMany({ where: { studentId: { in: ids }, billingMonth: month }, select: { id: true, studentId: true, number: true, status: true } }),
+    canAccounts ? prisma.invoice.findMany({ where: { studentId: { in: ids }, status: "SENT", NOT: { billingMonth: month } }, select: { studentId: true, status: true, items: { select: { amount: true } }, allocations: { select: { amount: true } } } }) : [],
+    canAccounts ? prisma.studentPayment.findMany({ where: { studentId: { in: ids } }, select: { studentId: true, amount: true, allocations: { select: { amount: true } } } }) : [],
+  ]);
+
+  // Previous balance excludes this month's invoice so "after issue" adds it once.
+  const owing = new Map<string, number>(), credit = new Map<string, number>();
+  for (const invoice of openInvoices) owing.set(invoice.studentId, roundMoney((owing.get(invoice.studentId) ?? 0) + invoiceBalance(invoice).due));
+  for (const payment of payments) credit.set(payment.studentId, roundMoney((credit.get(payment.studentId) ?? 0) + Math.max(0, payment.amount - payment.allocations.reduce((s, a) => s + a.amount, 0))));
+  const previewById = new Map(previews.map(p => [p.studentId, p]));
+  const invoiceById = new Map(invoices.map(i => [i.studentId, i]));
+
+  const rows: BillingRow[] = monthStudents.map(s => {
+    const preview = previewById.get(s.id);
+    const invoice = invoiceById.get(s.id);
+    const enrolled = s.enrollments.filter(e => eligibleMonth(e.startMonth, e.endMonth, month));
+    return {
+      id: s.id, name: s.name, code: s.studentCode, level: s.schoolLevel || [...new Set(enrolled.map(e => e.feePlan.level))].join(", "),
+      parentName: s.parentName, parentPhone: s.parentPhone, family: s.phoneKey || `student:${s.id}`,
+      subjects: enrolled.map(e => e.feePlan.subject.name),
+      state: invoice ? "invoiced" : !preview || preview.error ? "attention" : "ready",
+      error: preview?.error ?? (preview ? undefined : "Unable to calculate this student's fees."),
+      lines: (preview?.lines ?? []).map(l => ({ description: l.description, amount: l.amount })),
+      total: preview?.total ?? 0, fingerprint: preview?.fingerprint ?? "",
+      invoice: invoice ? { id: invoice.id, number: invoice.number, status: invoice.status } : undefined,
+      owing: owing.get(s.id) ?? 0, credit: credit.get(s.id) ?? 0,
+    };
+  });
+
+  const canManageSubjects = user.role !== "TEACHER" && await hasPermission(user, "student.subject.manage");
+  const setupPlans = canManageSubjects ? await prisma.feePlan.findMany({ where: { active: true, subject: { active: true } }, select: { id: true, subjectId: true, level: true, mode: true, subject: { select: { name: true } }, rates: { select: { amount: true, effectiveMonth: true } } }, orderBy: { label: "asc" } }) : [];
+  const setupStudents = canManageSubjects ? withMonths.filter(s => ids.includes(s.id)).map(s => ({ id: s.id, name: s.name, enrollments: s.enrollments })) : [];
+
+  return <><BillingNavigation view="monthly" month={month} />
+    <MonthlyBillingWorkspace key={month} rows={rows} month={month} today={today} focusStudent={params.student ?? ""} initialTab={params.fix ? "attention" : "all"}
+      unassigned={students.filter(s => !s.enrollments.length).length} showBalances={canAccounts}
+      canMisc={await hasPermission(user, "invoice.misc.add")} canManageSubjects={canManageSubjects} setupPlans={setupPlans} setupStudents={setupStudents} />
   </>;
 }

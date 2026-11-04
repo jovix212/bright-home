@@ -77,7 +77,7 @@ export async function setCatalogueActive(_prev: ActionState, form: FormData): Pr
   if (form.get("kind") === "subject") await prisma.subject.update({ where: { id }, data: { active } });
   else if (form.get("kind") === "plan") await prisma.feePlan.update({ where: { id }, data: { active } });
   else return actionError("Invalid catalogue entry.");
-  await auditAfterCommit(prisma, { entity: form.get("kind") === "subject" ? "Subject" : "FeePlan", entityId: id, action: active ? "RESTORE" : "ARCHIVE", actor, summary: `${active ? "Restored" : "Archived"} a ${form.get("kind") === "subject" ? "subject" : "price tag"}` });
+  await auditAfterCommit(prisma, { entity: form.get("kind") === "subject" ? "Subject" : "FeePlan", entityId: id, action: active ? "RESTORE" : "ARCHIVE", actor, summary: `${active ? "Restored" : "Archived"} a ${form.get("kind") === "subject" ? "subject" : "subject fee"}` });
   revalidatePath("/settings/subject-fees"); return { status: "idle" };
 }
 
@@ -99,7 +99,7 @@ export async function saveFeeMatrix(input: { month: string; cells: { subjectId: 
         const subject = await tx.subject.findUnique({ where: { id: cell.subjectId } });
         if (!subject?.active) throw new Error("A subject was archived. Reload the table before saving.");
         const plans = await tx.feePlan.findMany({ where: { subjectId: cell.subjectId, level: cell.level, mode: "", active: true } });
-        if (plans.length > 1) throw new Error(`${subject.name}, ${cell.level} has multiple price tags. Archive the extra tag in Price history.`);
+        if (plans.length > 1) throw new Error(`${subject.name}, ${cell.level} has more than one fee. Archive the extra one in Price history.`);
         const plan = plans[0] ?? await tx.feePlan.create({ data: { subjectId: subject.id, level: cell.level,
           code: `fee-${crypto.randomUUID()}`, label: `${subject.name} · ${cell.level}` } });
         const priorRates = await tx.feePlanRate.findMany({ where: { feePlanId: plan.id } });

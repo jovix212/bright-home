@@ -111,7 +111,7 @@ function pageFixture({ role = 'OWNER', keys = [], flags = features, profile = { 
   };
   const stub = () => null;
   const page = compile('../src/app/(app)/page.tsx', {
-    react: React, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children) },
+    react: React, 'react/jsx-runtime': jsxRuntime, 'next/navigation': { redirect: url => { throw Error(`REDIRECT:${url}`); } }, 'next/link': { default: ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children) },
     '@/lib/db': { prisma: db }, '@/lib/auth': { requireUser: async () => ({ id: 'actor', role }), getPermissionsForUser: async () => keys },
     '@/lib/org': { getOrgSettings: role === 'TEACHER' ? denied('org') : async () => ({ attentionDays: 7 }) },
     '@/lib/format': formats, '@/lib/date-range': dates, '@/config/features': { FEATURES: flags },
@@ -120,6 +120,17 @@ function pageFixture({ role = 'OWNER', keys = [], flags = features, profile = { 
   }).default;
   return { calls, render: async (search = {}) => renderToStaticMarkup(await page({ searchParams: Promise.resolve(search) })) };
 }
+
+// The centre overview remains only for builds without the student/teacher workspaces.
+const centreOnly = { ...features, students: false, teachers: false };
+
+test('staff open the Students "To settle" page instead of the centre overview, before any centre query', async () => {
+  const f = pageFixture({ role: 'STAFF', keys: ['report.view'] });
+  await assert.rejects(f.render(), /REDIRECT:\/students\/to-settle/);
+  assert.equal(f.calls.length, 0);
+  const teachersOnly = pageFixture({ role: 'OWNER', flags: { ...features, students: false } });
+  await assert.rejects(teachersOnly.render(), /REDIRECT:\/teachers\/to-settle/);
+});
 
 test('actual Today Teacher branch returns before every centre/org query even with centre grant strings', async () => {
   const f = pageFixture({ role: 'TEACHER', keys: ['report.view', 'teacher.view', 'outreach.view', 'invoice.monthly.create'] });
@@ -137,7 +148,7 @@ test('unlinked/disabled Teacher workspace stays safe and gives an honest recover
 });
 
 test('actual centre reader scopes both issue/expense dates to linked month, debt independently and minimal document DTOs', async () => {
-  const f = pageFixture({ populated: true });
+  const f = pageFixture({ populated: true, flags: centreOnly });
   const html = await f.render({ ofrom: '2026-10-01', oto: '2026-10-31' });
   const issued = f.calls.find(c => c.invoice?.where?.issueDate).invoice;
   assert.deepEqual(Array.from(issued.where.status.in), ['SENT', 'PAID']);
@@ -155,12 +166,12 @@ test('actual centre reader scopes both issue/expense dates to linked month, debt
 });
 
 test('empty and disabled centre modules neither fabricate readiness nor query disabled data', async () => {
-  const empty = pageFixture();
+  const empty = pageFixture({ flags: centreOnly });
   const html = await empty.render();
   assert.match(html, /No sent invoices have a due date in this window/); assert.match(html, /No invoices have been created yet/);
   assert.doesNotMatch(html, /on track|ready to bill|all clear/i);
   const disabled = pageFixture({ role: 'STAFF', flags: Object.fromEntries(Object.keys(features).map(key => [key, false])) });
   assert.match(await disabled.render(), /No task shortcuts are available/); assert.equal(disabled.calls.length, 0);
-  const restricted = pageFixture({ role: 'STAFF', keys: [] });
+  const restricted = pageFixture({ role: 'STAFF', keys: [], flags: centreOnly });
   await restricted.render(); assert.equal(restricted.calls.some(c => c.outreach), false);
 });

@@ -5,15 +5,15 @@ import { StudentPaymentContext } from "./operations/StudentPaymentContext";
 import { roundMoney } from "@/lib/teacher-calculation";
 import type { ReactNode } from "react";
 
-export async function StudentAccountPanel({ studentId, canManage, invoiceHistory, activity = "invoices", navigation }: {
-  studentId: string; canManage: boolean; invoiceHistory?: ReactNode;
+export async function StudentAccountPanel({ studentId, canManage, invoiceHistory, activity = "invoices", navigation, summary = true }: {
+  studentId: string; canManage: boolean; invoiceHistory?: ReactNode; summary?: boolean;
   activity?: "invoices" | "payments"; navigation?: ReactNode;
 }) {
   const account = await studentAccount(studentId);
   const issued = account.invoices.filter(invoice => invoice.status !== "DRAFT");
   return <section id="student-account" className="min-w-0 space-y-5" aria-labelledby="student-account-title">
     <h2 id="student-account-title" className="sr-only">Student account</h2>
-    <div className="ops-card overflow-hidden">
+    {summary && <div className="ops-card overflow-hidden">
       <div className="ops-account-summary">
         <div><p className="ops-metric-label">Outstanding on issued invoices</p><p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{formatRM(account.outstanding)}</p><p className="ops-note mt-1">All issued periods · drafts excluded</p></div>
         <dl className="ops-account-facts">
@@ -23,11 +23,11 @@ export async function StudentAccountPanel({ studentId, canManage, invoiceHistory
         </dl>
       </div>
       <p className="ops-note border-t border-border px-6 py-3">Issued charges exclude drafts. Applied / settled includes previously paid invoices without account-ledger receipts; it is not a cash collections total.</p>
-    </div>
+    </div>}
     <div className="ops-card overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border p-5">
-        <div><h3 className="font-semibold">Account activity</h3><p className="ops-note mt-1">Original invoices and payment records stay linked to this student.</p></div>
-        {canManage && <StudentPaymentContext studentId={studentId} />}
+        <div><h3 className="font-semibold">Invoices and payments</h3>{summary && <p className="ops-note mt-1">Original invoices and payment records stay linked to this student.</p>}</div>
+        {canManage && summary && <StudentPaymentContext studentId={studentId} />}
       </div>
       <div className="p-5 space-y-4">
         {navigation}

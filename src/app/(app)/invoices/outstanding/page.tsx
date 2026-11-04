@@ -9,6 +9,7 @@ import { invoiceBalance, currentMonth, roundMoney } from "@/lib/teacher-calculat
 import { eligibleMonth } from "@/lib/tuition-calculation";
 import { AGE_BUCKETS, AGE_LABELS, AGE_TONES, ageBucket, isAgeBucket, type AgeBucket } from "@/lib/outstanding";
 import { StatusPill } from "@/components/students/StudentLifecycle";
+import { AutoSubmitForm } from "@/components/operations/AutoSubmitForm";
 
 function dateMonth(d: Date) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit" }).format(d).slice(0, 7);
@@ -26,6 +27,7 @@ export default async function OutstandingPage({ searchParams }: { searchParams: 
   } else if (!(await hasPermission(user, "student.outstanding.view")) && !(await hasPermission(user, "account.manage")) && !(await hasPermission(user, "report.view"))) notFound();
   const sp = await searchParams;
   const month = currentMonth();
+  const canRecord = !teacher && await hasPermission(user, "account.manage");
   const bucket = isAgeBucket(sp.age) ? sp.age : "";
   const teacherId = ownTeacherId ?? (sp.teacherId || "");
   const subjectId = sp.subjectId || "";
@@ -67,23 +69,23 @@ export default async function OutstandingPage({ searchParams }: { searchParams: 
   const link = (extra: Record<string, string>) => { const p = new URLSearchParams({ ...(q ? { q } : {}), ...(teacherId && !teacher ? { teacherId } : {}), ...(subjectId ? { subjectId } : {}), ...(bucket ? { age: bucket } : {}), ...extra }); for (const [k, v] of [...p]) if (!v) p.delete(k); return `/invoices/outstanding?${p}`; };
 
   return <>
-    <PageHeader wide title={teacher ? "Unpaid months · my students" : "Outstanding fees"}
-      subtitle={teacher ? "Students you teach who still have unpaid months, so you can remind parents." : "Unpaid issued invoices by age. Colour shows how long each month has been outstanding."} />
+    <PageHeader wide title={teacher ? "Unpaid months · my students" : "Unpaid fees"}
+      subtitle={teacher ? "Students you teach who still have unpaid months, so you can remind parents." : "Who still owes, and for which months. Oldest first."}
+      actions={teacher ? undefined : <Link className="ops-button-secondary" href="/invoices">Find an invoice or receipt</Link>} />
     <div className="ops-page space-y-5">
       <nav className="ops-status-strip" aria-label="Filter by age">
-        <Link href={link({ age: "" })} aria-current={!bucket ? "true" : undefined}><span>All outstanding</span><strong>{formatRM(grand)}</strong></Link>
+        <Link href={link({ age: "" })} aria-current={!bucket ? "true" : undefined}><span>All unpaid</span><strong>{formatRM(grand)}</strong></Link>
         {AGE_BUCKETS.map(k => <Link key={k} href={link({ age: k })} aria-current={bucket === k ? "true" : undefined} data-tone={AGE_TONES[k]}><span>{AGE_LABELS[k]}</span><strong>{formatRM(totals[k])}</strong></Link>)}
       </nav>
-      <form method="get" className="ops-card p-4"><div className="ops-filter-row">
+      <AutoSubmitForm className="ops-card p-4"><div className="ops-filter-row">
         {bucket && <input type="hidden" name="age" value={bucket} />}
-        <label className="ops-label ops-filter-search">Student or parent<input className="ops-field" name="q" defaultValue={q} placeholder="Name or mobile" /></label>
+        <label className="ops-label ops-filter-search">Student or parent<span className="flex gap-2"><input className="ops-field" type="search" name="q" defaultValue={q} placeholder="Name or mobile" /><button className="ops-button-secondary">Search</button></span></label>
         {!teacher && <label className="ops-label">Teacher<select className="ops-field" name="teacherId" defaultValue={teacherId}><option value="">All teachers</option>{teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
         <label className="ops-label">Subject<select className="ops-field" name="subjectId" defaultValue={subjectId}><option value="">All subjects</option>{subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-        <div className="flex items-end"><button className="ops-button-primary w-full">Apply filters</button></div>
-      </div></form>
+      </div></AutoSubmitForm>
       <section className="ops-card overflow-hidden">
         <h2 className="ops-card-title">{rows.length} student{rows.length === 1 ? "" : "s"} with unpaid months<span className="ops-note">Oldest first</span></h2>
-        <div className="ops-scroll"><table className="ops-table"><thead><tr><th>Student</th><th>Parent</th>{!teacher && <th>Teacher</th>}<th>Unpaid months</th><th className="text-right">Outstanding</th></tr></thead><tbody>
+        <div className="ops-scroll"><table className="ops-table"><thead><tr><th>Student</th><th>Parent</th>{!teacher && <th>Teacher</th>}<th>Unpaid months</th><th className="text-right">Owes</th>{canRecord && <th />}</tr></thead><tbody>
           {rows.map(r => <tr key={r.student.id}>
             <td>{teacher ? <span className="font-medium">{r.student.name}</span> : <Link className="ops-link font-medium" href={`/students/${r.student.id}?tab=account`}>{r.student.name}</Link>}<span className="block ops-note">{r.student.studentCode}</span>{r.student.status !== "ACTIVE" && <span className="mt-1 inline-block"><StatusPill status={r.student.status} /></span>}</td>
             <td>{r.student.parentName}<span className="block ops-note">{r.student.parentPhone}</span></td>
@@ -92,11 +94,12 @@ export default async function OutstandingPage({ searchParams }: { searchParams: 
               ? <span key={m.invoiceId} className="ops-pill" data-tone={AGE_TONES[m.bucket]} title={`${formatRM(m.due)} unpaid`}>{m.month}</span>
               : <Link key={m.invoiceId} href={`/invoices/${m.invoiceId}`} className="ops-pill" data-tone={AGE_TONES[m.bucket]} title={`Invoice #${m.number} · ${formatRM(m.due)} unpaid`}>{m.month} · {formatRM(m.due)}</Link>)}</div></td>
             <td className="text-right tabular-nums font-semibold">{formatRM(r.total)}</td>
+            {canRecord && <td className="text-right"><Link className="ops-button-secondary whitespace-nowrap" href={`/invoices/monthly?view=payments&pay=${r.student.id}`}>Record payment</Link></td>}
           </tr>)}
-          {!rows.length && <tr><td colSpan={teacher ? 4 : 5} className="ops-empty">No outstanding fees match these filters.</td></tr>}
+          {!rows.length && <tr><td colSpan={teacher ? 4 : canRecord ? 6 : 5} className="ops-empty">Nobody owes fees for these filters.</td></tr>}
         </tbody></table></div>
       </section>
-      <p className="ops-note">Age is counted from each invoice’s service month to {month}. Drafts and fully paid invoices are excluded. Partly paid invoices show the remaining amount.</p>
+      <p className="ops-note">How overdue a month is counts from the month the lessons were for. Partly paid months show what’s left to pay.</p>
     </div>
   </>;
 }

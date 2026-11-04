@@ -11,6 +11,7 @@ export type NavigationAccess = {
   canViewReports: boolean;
   canViewOutreach: boolean;
   canViewOutstanding?: boolean;
+  canRecordPayments?: boolean;
   teacherId?: string;
 };
 export type NavigationFeatures = {
@@ -35,18 +36,25 @@ export function workspaceForLocation(pathname: string): Workspace | null {
 export function workspaceNavigation(access: NavigationAccess, features: NavigationFeatures) {
   const students: NavigationItem[] = [], teachers: NavigationItem[] = [];
   const teacher = access.userRole === "TEACHER";
-  if (features.tuitionBilling && access.canIssueMonthlyInvoices) students.push({ href: "/invoices/monthly", label: "Monthly billing", icon: "invoice" });
+  // Staff land on each workspace's "To settle" page; teachers keep their own views.
+  if (features.students && !teacher) students.push({ href: "/students/to-settle", label: "To settle", icon: "home" });
   if (features.students) students.push({ href: "/students", label: "Students", icon: "users" });
-  if (features.invoicing) students.push({ href: "/invoices", label: "Invoices & receipts", icon: "invoice" });
-  if (features.invoicing && access.canViewOutstanding) students.push({ href: "/invoices/outstanding", label: teacher ? "Unpaid months" : "Outstanding fees", icon: "reports" });
+  if (features.tuitionBilling && access.canIssueMonthlyInvoices) students.push({ href: "/invoices/monthly", label: "Monthly billing", icon: "invoice" });
+  if (access.canRecordPayments && !teacher) students.push({ href: "/invoices/monthly?view=payments", label: "Payments", icon: "expense" });
+  if (features.invoicing && access.canViewOutstanding) students.push({ href: "/invoices/outstanding", label: teacher ? "Unpaid months" : "Unpaid fees", icon: "reports" });
+  // Documents stay one tab away inside billing; list them only when billing is not available.
+  if (features.invoicing && !(features.tuitionBilling && access.canIssueMonthlyInvoices)) students.push({ href: "/invoices", label: "Invoices & receipts", icon: "invoice" });
   if (features.teachers && access.canViewTeachers) {
-    teachers.push({ href: teacher && access.teacherId ? `/teachers/${encodeURIComponent(access.teacherId)}` : "/teachers", label: teacher ? "My teaching & pay" : "Teachers", icon: "teaching" });
-    teachers.push({ href: "/teachers/pay", label: teacher ? "My monthly pay" : "Monthly pay", icon: "invoice" });
-    teachers.push({ href: "/teachers/movement", label: teacher ? "My student headcount" : "Student headcount", icon: "reports" });
-    if (features.teachers) teachers.push({ href: "/attendance", label: teacher ? "My classes & attendance" : "Attendance", icon: "assignments" });
+    if (!teacher) teachers.push({ href: "/teachers/to-settle", label: "To settle", icon: "home" });
+    teachers.push({ href: teacher && access.teacherId ? `/teachers/${encodeURIComponent(access.teacherId)}` : "/teachers", label: teacher ? "My teaching & pay" : "Teachers & pay", icon: "teaching" });
+    if (teacher) teachers.push({ href: "/teachers/pay", label: "My monthly pay", icon: "invoice" });
+    // Teachers keep their established order; staff see attendance before headcount.
+    const attendance = { href: "/attendance", label: teacher ? "My classes & attendance" : "Attendance", icon: "assignments" };
+    const headcount = { href: "/teachers/movement", label: teacher ? "My student headcount" : "Student headcount", icon: "reports" };
+    teachers.push(...(teacher ? [headcount, attendance] : [attendance, headcount]));
     if (access.canManageTeachers && !teacher) teachers.push({ href: "/teachers/assignments", label: "Teaching assignments", icon: "assignments" });
   }
-  const shared: NavigationItem[] = [{ href: "/", label: "Today", icon: "home" }];
+  const shared: NavigationItem[] = teacher ? [{ href: "/", label: "Today", icon: "home" }] : [];
   // Centre reports are independent of both operational workspaces/profile access.
   if (features.reports && access.canViewReports && !teacher) shared.push({ href: "/reports", label: "Reports", icon: "reports" });
   if (features.expenses && !teacher) shared.push({ href: "/expenses", label: "Expenses", icon: "expense" });
@@ -136,7 +144,8 @@ export function workspaceDestination(mode: Workspace, memory: WorkspaceMemory, a
   }
   const first = workspaceNavigation(access, features)[mode][0]?.href;
   if (!first) return null;
-  if (!validMonth(month)) return first;
+  // "To settle" chooses its own period (teacher pay settles last month).
+  if (!validMonth(month) || first.endsWith("/to-settle")) return first;
   const [path, query] = first.split("?");
   const params = new URLSearchParams(query);
   params.set("month", month);
