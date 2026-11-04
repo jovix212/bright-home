@@ -19,7 +19,7 @@ export async function saveTeacherAccess(_prev: ActionState, form: FormData): Pro
   if (permissions.length !== keys.length) return actionError("Billing permissions have not been installed. Apply the tuition billing migration.");
   try { await prisma.$transaction(async tx => {
     const currentActor = await tx.user.findUnique({ where: { id: actor.id } });
-    if (!currentActor?.active || currentActor.role !== "OWNER") throw new Error("Owner access is required to change invoice permissions.");
+    if (!currentActor?.active || currentActor.role !== "OWNER") throw new Error("Only a Super Admin can change invoice permissions.");
     if (!(await tx.user.findFirst({ where: { id: userId, role: "TEACHER" } }))) throw new Error("The teacher account has changed. Reload before saving.");
     await tx.userPermission.deleteMany({ where: { userId } });
     await tx.studentBillingAccess.deleteMany({ where: { userId } });

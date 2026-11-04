@@ -199,7 +199,7 @@ export function Sidebar({
         {settingsItems.length > 0 && navLink({ href: settingsItems[0].href, label: "Settings", icon: "org" }, true)}
       </nav>
       <div className="bh-sidebar-theme"><ThemeToggle expanded={navigationOpen} /></div>
-      <div className="bh-sidebar-user"><div className="bh-sidebar-avatar">{userName.charAt(0).toUpperCase()}</div><div className="bh-sidebar-label bh-sidebar-user-details"><div>{userName}</div><small>{userRole === "OWNER" ? "Owner" : userRole === "TEACHER" ? "Teacher" : "Staff"}</small></div><form action={logoutAction} className="bh-sidebar-label"><LogoutButton /></form></div>
+      <div className="bh-sidebar-user"><div className="bh-sidebar-avatar">{userName.charAt(0).toUpperCase()}</div><div className="bh-sidebar-label bh-sidebar-user-details"><div>{userName}</div><small>{userRole === "OWNER" ? "Super Admin" : userRole === "TEACHER" ? "Teacher" : "Staff"}</small></div><form action={logoutAction} className="bh-sidebar-label"><LogoutButton /></form></div>
       <span className="sr-only" role="status">{isPending ? "Opening workspace" : workspace === "students" ? "Student workspace" : "Teacher workspace"}</span>
     </aside>
   </div>;

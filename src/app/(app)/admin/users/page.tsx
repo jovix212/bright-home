@@ -50,7 +50,7 @@ export default async function UsersPage() {
                       ? "bg-[var(--brand-soft)] text-[var(--brand-dark)]"
                       : "bg-[var(--surface-soft)] text-[var(--muted)]"
                   }`}>
-                    {u.role === "OWNER" ? "Owner" : u.role === "TEACHER" ? "Teacher" : "Staff"}
+                    {u.role === "OWNER" ? "Super Admin" : u.role === "TEACHER" ? "Teacher" : "Staff"}
                   </span>
                   {!u.active && (
                     <span className="text-xs px-2 py-0.5 rounded-full bg-red-50 text-red-600 font-medium">{u.role === "TEACHER" ? "Sign-in blocked" : "Inactive"}</span>
@@ -79,8 +79,8 @@ export default async function UsersPage() {
         {allPermissions.length > 0 && (
           <section>
             <h2 className="text-sm font-semibold text-[var(--foreground)] mb-1">Staff Permissions</h2>
-            <p className="text-xs text-[var(--muted)] mb-3">Owners always have full access. Configure what Staff members can do.</p>
-            <div className="ops-card p-4 text-sm space-y-2 mb-4"><p><strong>Owners:</strong> full access, including account and permission management.</p><p><strong>Staff:</strong> shared permissions configured below, checked again when saving changes.</p><p><strong>Teachers:</strong> their own teaching and pay only. Optional invoice access stays in that teacher’s Sign-in & billing section.</p></div>
+            <p className="text-xs text-[var(--muted)] mb-3">Super Admins always have full access. Configure what Staff members can do.</p>
+            <div className="ops-card p-4 text-sm space-y-2 mb-4"><p><strong>Super Admin:</strong> full access, including account and permission management.</p><p><strong>Staff:</strong> shared permissions configured below, checked again when saving changes.</p><p><strong>Teachers:</strong> their own teaching and pay only. Optional invoice access stays in that teacher’s Sign-in & billing section.</p></div>
             <StaffPermissionEditor permissions={allPermissions} granted={allPermissions.filter(p => staffPermIds.has(p.id)).map(p => p.key)} />
           </section>
         )}

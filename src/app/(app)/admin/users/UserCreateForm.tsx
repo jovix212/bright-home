@@ -43,7 +43,7 @@ export function UserCreateForm() {
           <select name="role" defaultValue="STAFF" className={inputCls}>
             <option value="STAFF">Staff</option>
             {!FEATURES.teachers && <option value="TEACHER">Teacher</option>}
-            <option value="OWNER">Owner</option>
+            <option value="OWNER">Super Admin</option>
           </select>
           <FieldError error={errors.role} />
         </div>

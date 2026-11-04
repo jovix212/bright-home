@@ -80,7 +80,7 @@ export function StudentPaymentForm({ studentId, invoices, teachers, credits, req
       <label className="ops-label">Amount received (RM)<input className="ops-field" name="amount" type="number" step="0.01" min="0.01" max="100000000" required value={amount} onChange={e => { setAmount(e.target.value); suggest(Number(e.target.value)); }} /></label>
       <div className="ops-form-grid">
         <label className="ops-label">Date received<DatePicker label="Payment received date" name="receivedAt" defaultValue={date} required /></label>
-        <label className="ops-label">Payment method<select name="method" className="ops-field" required><option>Bank transfer</option><option>Cash</option><option>TNG</option><option>Other</option></select></label>
+        <label className="ops-label">Payment method<select name="method" className="ops-field" required><option>Bank transfer</option><option>Online banking</option><option>DuitNow</option><option>Cash</option><option>TNG</option><option>Other</option></select></label>
         <label className="ops-label">Where are the funds now?<select name="holder" className="ops-field" value={holder} onChange={e => setHolder(e.target.value)}><option value="CENTRE">Received by centre</option><option value="TEACHER">Still held by teacher</option></select></label>
         <label className="ops-label">Collecting teacher{holder === "CENTRE" && " (optional)"}<select name="teacherId" className="ops-field" defaultValue="" required={holder === "TEACHER"}><option value="">{holder === "TEACHER" ? "Choose the teacher holding the money" : "No teacher / paid directly"}</option>{teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
       </div>

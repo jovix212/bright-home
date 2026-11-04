@@ -9,4 +9,5 @@
 // The organisation name beside it stays client-configurable (OrgSettings) — see
 // docs/MODULES.md. If this repo is ever used as a real client delivery again,
 // change this one string.
-export const APP_DESCRIPTOR = "3R Technical Demo Portal";
+// Leo's tuition-centre build (Nov 2026) is a client delivery, so it names the product.
+export const APP_DESCRIPTOR = "Tuition centre system";

@@ -32,7 +32,7 @@ export function UserEditForm({
         <div>
           <label className="block text-xs text-[var(--muted)] mb-1">Role</label>
           <select name="role" defaultValue={user.role} className={inputCls}>
-            <option value="OWNER">Owner</option>
+            <option value="OWNER">Super Admin</option>
             <option value="STAFF">Staff</option>
             {!FEATURES.teachers && <option value="TEACHER">Teacher</option>}
           </select>

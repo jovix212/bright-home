@@ -15,7 +15,7 @@ const PICKED = {
   invoicing: true, // Invoicing & Receipts + branded PDF templates
   expenses: true, // Expense Tracking
   students: true, // Student Records (billed party for invoicing)
-  outreach: true, // Sales Outreach CRM
+  outreach: false, // Sales Outreach CRM — not in Leo's final requirements (4 Nov 2026)
   tuitionBilling: true, // Subject price tags and personalised monthly invoices
   teachers: true, // Teaching assignments, remuneration and collection reconciliation
   studentAccounts: true, // Payments, partial allocations and carried credit
