@@ -27,7 +27,7 @@ export default async function DocumentPreviewPage() {
   );
 
   return (
-    <div className="space-y-4 max-w-3xl">
+    <div className="space-y-4 max-w-3xl mx-auto">
       <p className="text-sm text-[var(--muted)]">
         A live preview of your invoice and receipt, drawn with the details on the{" "}
         <Link href="/settings/org" className="text-[var(--brand-dark)] underline">

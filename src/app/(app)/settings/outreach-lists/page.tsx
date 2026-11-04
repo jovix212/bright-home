@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { PageHeader } from "@/components/PageHeader";
+import { SettingsNavigation } from "@/components/SettingsNavigation";
 import { DeleteCategoryButton } from "../expense-categories/DeleteCategoryButton";
 import {
   createOutreachContactMethod,
@@ -116,8 +117,9 @@ export default async function OutreachListsPage() {
 
   return (
     <>
-      <PageHeader title="Outreach Lists" subtitle="Manage the sectors and contact methods used by the outreach pipeline." />
-      <div className="px-4 md:px-10 pb-12 max-w-3xl mx-auto space-y-10">
+      <PageHeader narrow title="Outreach Lists" subtitle="Manage the sectors and contact methods used by the outreach pipeline." />
+      <SettingsNavigation />
+      <div className="ops-page ops-page-narrow space-y-10">
         <ListSection
           title="Sectors"
           placeholder="e.g. Professional Services"

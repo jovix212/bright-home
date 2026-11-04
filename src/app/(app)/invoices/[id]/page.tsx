@@ -9,6 +9,8 @@ import { formatRM, formatDateShort, statusLabel } from "@/lib/format";
 import { FEATURES } from "@/config/features";
 import { prisma } from "@/lib/db";
 import { invoiceBalance } from "@/lib/teacher-calculation";
+import { StudentPaymentContext } from "@/components/operations/StudentPaymentContext";
+import { BillingNavigation } from "@/components/operations/BillingViewController";
 import {
   markInvoiceSent,
   markInvoicePaid,
@@ -38,6 +40,7 @@ export default async function InvoiceDetailPage({
 
   return (
     <>
+      <BillingNavigation view="documents" month={accountInvoice.billingMonth ?? undefined} wide={false} />
       <PageHeader
         title={`${docLabel} #${data.invoice.number}`}
         subtitle={`${data.invoice.studentName} · ${formatDateShort(data.invoice.issueDate)}`}
@@ -62,7 +65,7 @@ export default async function InvoiceDetailPage({
         }
       />
 
-      <div className="px-4 md:px-10 pb-12 max-w-5xl mx-auto">
+      <div className="ops-page">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-6 items-start">
 
           {/* ── Document preview (centered, with zoom) ── */}
@@ -108,7 +111,7 @@ export default async function InvoiceDetailPage({
                   </form>
                 )}
 
-                {FEATURES.studentAccounts ? <div className="space-y-2">{canPayment && <Link className="ops-button-secondary w-full" href={`/students/${accountInvoice.studentId}#student-account`}>Record payment / apply credit</Link>}<p className="ops-note">Partial payments and excess credit are recorded in the student&apos;s account. Issue draft invoices before applying a payment.</p></div> : <form action={markInvoicePaid} className="space-y-2">
+                {FEATURES.studentAccounts ? <p className="ops-note">Partial payments and excess credit are recorded in the student&apos;s account. Issue draft invoices before applying a payment.</p> : <form action={markInvoicePaid} className="space-y-2">
                   <input type="hidden" name="id" value={id} />
                   <input
                     name="paymentMethod"
@@ -146,6 +149,8 @@ export default async function InvoiceDetailPage({
                 </form>}
               </div>
             )}
+
+            {canPayment && !isDraft && <div key="student-payment" className="ops-card p-5"><StudentPaymentContext studentId={accountInvoice.studentId} highlightInvoiceId={id} /></div>}
 
             {/* Danger zone */}
             {canDelete && !data.invoice.billingMonth && !accountInvoice.allocations.length && <div className="rounded-2xl border border-border bg-[var(--surface)] p-5">

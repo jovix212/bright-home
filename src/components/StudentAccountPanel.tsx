@@ -1,16 +1,49 @@
-import crypto from "node:crypto";
 import Link from "next/link";
-import { prisma } from "@/lib/db";
 import { studentAccount } from "@/lib/student-accounts";
 import { formatRM, formatDateShort } from "@/lib/format";
-import { currentDate } from "@/lib/teacher-calculation";
-import { StudentPaymentForm } from "./operations/StudentPaymentForm";
-export async function StudentAccountPanel({ studentId, canManage }: { studentId: string; canManage: boolean }) {
+import { StudentPaymentContext } from "./operations/StudentPaymentContext";
+import { roundMoney } from "@/lib/teacher-calculation";
+import type { ReactNode } from "react";
+
+export async function StudentAccountPanel({ studentId, canManage, invoiceHistory, activity = "invoices", navigation }: {
+  studentId: string; canManage: boolean; invoiceHistory?: ReactNode;
+  activity?: "invoices" | "payments"; navigation?: ReactNode;
+}) {
   const account = await studentAccount(studentId);
-  const teachers = canManage ? await prisma.teacher.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }) : [];
-  return <section id="student-account" className="ops-card overflow-hidden"><h2 className="ops-card-title">Student account</h2><div className="p-5 space-y-5"><div className="grid grid-cols-2 gap-3"><div><p className="ops-metric-label">Unpaid issued invoices</p><p className="ops-metric-value">{formatRM(account.outstanding)}</p></div><div><p className="ops-metric-label">Credit for future invoices</p><p className="ops-metric-value text-[var(--brand-dark)]">{formatRM(account.credit)}</p></div></div>
-    {canManage && <details><summary className="ops-link text-sm cursor-pointer">Record payment / apply credit</summary><div className="pt-4"><StudentPaymentForm key={crypto.randomUUID()} studentId={studentId} date={currentDate()} requestKey={crypto.randomUUID()} teachers={teachers} invoices={account.invoices.filter(i => i.status !== "DRAFT" && i.due > 0).map(i => ({ ...i, issueDate: i.issueDate.toISOString() }))} credits={account.payments.filter(p => p.credit > 0).map(p => ({ id: p.id, label: `${formatDateShort(p.receivedAt)} · ${p.method}`, credit: p.credit }))} /></div></details>}
-    <details><summary className="text-sm cursor-pointer">Payment history · {account.payments.length} payments</summary><div className="ops-scroll pt-3"><table className="ops-table"><thead><tr><th>Received</th><th>Method</th><th>Amount</th><th>Unused credit</th><th>Receipt</th></tr></thead><tbody>{account.payments.map(p => <tr key={p.id}><td className="whitespace-nowrap">{formatDateShort(p.receivedAt)}</td><td>{p.method}</td><td className="whitespace-nowrap">{formatRM(p.amount)}</td><td className="whitespace-nowrap">{formatRM(p.credit)}</td><td>{canManage && <Link className="ops-link" href={`/payments/${p.id}`}>View</Link>}</td></tr>)}{!account.payments.length && <tr><td colSpan={5} className="ops-empty">No payments recorded in the account ledger. Previously paid invoices remain settled in invoice history.</td></tr>}</tbody></table></div></details>
-    <p className="ops-note">Arrears stay on their original invoices. Credits carry forward without creating another tuition charge or another cash receipt.</p>
-  </div></section>;
+  const issued = account.invoices.filter(invoice => invoice.status !== "DRAFT");
+  return <section id="student-account" className="min-w-0 space-y-5" aria-labelledby="student-account-title">
+    <h2 id="student-account-title" className="sr-only">Student account</h2>
+    <div className="ops-card overflow-hidden">
+      <div className="ops-account-summary">
+        <div><p className="ops-metric-label">Outstanding on issued invoices</p><p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums">{formatRM(account.outstanding)}</p><p className="ops-note mt-1">All issued periods · drafts excluded</p></div>
+        <dl className="ops-account-facts">
+          <div><dt className="ops-metric-label">Issued charges</dt><dd>{formatRM(roundMoney(issued.reduce((sum, invoice) => sum + invoice.total, 0)))}</dd></div>
+          <div><dt className="ops-metric-label">Applied / settled</dt><dd>{formatRM(roundMoney(issued.reduce((sum, invoice) => sum + invoice.paid, 0)))}</dd></div>
+          <div><dt className="ops-metric-label">Available credit</dt><dd className="text-brand-dark">{formatRM(account.credit)}</dd></div>
+        </dl>
+      </div>
+      <p className="ops-note border-t border-border px-6 py-3">Issued charges exclude drafts. Applied / settled includes previously paid invoices without account-ledger receipts; it is not a cash collections total.</p>
+    </div>
+    <div className="ops-card overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border p-5">
+        <div><h3 className="font-semibold">Account activity</h3><p className="ops-note mt-1">Original invoices and payment records stay linked to this student.</p></div>
+        {canManage && <StudentPaymentContext studentId={studentId} />}
+      </div>
+      <div className="p-5 space-y-4">
+        {navigation}
+        {activity === "invoices" ? invoiceHistory : <div>
+          <h3 className="text-sm font-semibold">Payment history · {account.payments.length} {account.payments.length === 1 ? "payment" : "payments"}</h3>
+          <div className="ops-scroll pt-3"><table className="ops-table"><thead><tr><th>Received</th><th>Method</th><th>Amount</th><th>Unused credit</th><th>Receipt</th></tr></thead><tbody>
+            {account.payments.map(payment => <tr key={payment.id}>
+              <td className="whitespace-nowrap">{formatDateShort(payment.receivedAt)}</td><td>{payment.method}</td>
+              <td className="tabular-nums whitespace-nowrap">{formatRM(payment.amount)}</td><td className="tabular-nums whitespace-nowrap">{formatRM(payment.credit)}</td>
+              <td>{canManage && <Link className="ops-link" href={`/payments/${payment.id}`}>View receipt</Link>}</td>
+            </tr>)}
+            {!account.payments.length && <tr><td colSpan={5} className="ops-empty">No payments recorded in the account ledger. Previously paid invoices remain settled in invoice history.</td></tr>}
+          </tbody></table></div>
+        </div>}
+      </div>
+      <p className="ops-note border-t border-border px-5 py-3">Arrears stay on their original invoices. Credits carry forward without creating another tuition charge or another cash receipt.</p>
+    </div>
+  </section>;
 }

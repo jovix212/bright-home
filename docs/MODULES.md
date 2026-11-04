@@ -30,7 +30,7 @@ Dependency enforced in `features.ts`: `invoicing` force-enables `students`
 Login & roles (`src/lib/auth.ts` — **HMAC cookie sessions, needs
 `SESSION_SECRET`**, no Session table), org branding (`settings/org`,
 `src/lib/org.ts`, `OrgSettings`), dashboard shell (`src/app/(app)/page.tsx` —
-cards inside are flag-gated), admin user management (`src/app/(app)/admin/`),
+role-specific task links and existing-data summaries are flag-gated), admin user management (`src/app/(app)/admin/`),
 shared UI kit (`src/components/`), shared date controls (`src/components/form/DatePicker.tsx`: date and month/year selectors), shared libs (`db.ts`, `flash.ts`,
 `format.ts`, `forms.ts`, `users.ts`, `workspace-navigation.ts`).
 
@@ -39,9 +39,39 @@ workspace pill when both are available. `workspace-navigation.ts` derives menus
 from existing feature flags and access; it does not grant permissions. Shared
 centre tools/settings stay singular. Per-user, per-tab browser memory restores
 each workspace's last safe view/month and is revalidated against current access.
-Creation forms and exports are never restored. The fixed 64px rail reserves page
-width; the 256px expanded sidebar overlays it. Preserve the shared layout QA gate
+Centre Reports has one shared entry; its validated view/period/filter memory is
+separate from both workspaces. Changing report sections retains the active
+workspace. Report-only staff do not need teacher-profile access; Teacher sign-in
+keeps its own teaching/pay routes without a centre Reports link. Report memory
+uses the existing return validators and rechecks current features/permissions.
+Settings has one sidebar entry and one local category navigation on every
+existing settings/Owner Access screen. Copy `settings-navigation.ts` (pure list),
+`settings-access.ts` (server capability loader), `SettingsNavigation.tsx` and
+`SettingsTabs.tsx` with the shell. Both entry points receive the same minimal
+permitted category DTO; Owner-only pages and independent fee/preset/outreach
+grants remain separate. Existing routes/forms/writers remain authoritative.
+Creation forms and exports are never restored. The default 64px rail reserves
+page width; its 256px hover expansion overlays it. Optional desktop pinning
+reserves that labelled width and remembers only the explicit display preference
+in per-user local browser storage. Phones keep the rail/drawer and retain the
+saved desktop choice. Pin/Unpin never changes task state or access. Preserve the shared layout QA gate
 in `AGENTS.md` when copying or modifying this shell.
+
+Today copies `today-navigation.ts` with the foundation: one pure period/access
+link builder, inclusive calendar-month strings and Malaysia calendar due labels.
+It links current billing/setup/earnings/expense tasks to canonical modules and
+keeps charts in Reports. Teacher handling returns before centre/org readers;
+only a minimal own-profile lookup and existing individual billing grants select
+their shortcuts. Other roles retain existing module read scopes and independent
+report/teacher grants. Issued fees use sent/paid invoice issue dates in the current
+month, outstanding uses sent debt across periods after allocations, expenses use
+the same month's expense dates, and active students are current records. These
+figures are not received cash or profit. Due rows are capped at five using the
+existing attention window; recent rows retain actual document status/date/full
+fees. Optional Outreach keeps its own flag, grant, dates and status definitions.
+No new readiness counts, attendance/pay policy, editor, permission or model is
+introduced. Future family/versioned document readers must update this existing
+legacy invoice projection under their owning financial contracts.
 
 Foundation env vars: `DATABASE_URL`, `SESSION_SECRET` (+ optional
 `OWNER_EMAIL`/`OWNER_PASSWORD`/`OWNER_NAME` for seeding).
@@ -160,15 +190,23 @@ real client's database by accident.
 ### Teacher remuneration — flag `teachers`
 
 - **Depends on:** `tuitionBilling`, `studentAccounts`, `invoicing`, `students`.
-- **Routes:** `src/app/(app)/teachers/` (overview, assignments, individual profile).
+- **Routes:** `src/app/(app)/teachers/` (overview, assignments, individual profile, `pay/` Month/Year earnings and `pay/print/`). Centre report-only readers use `/reports?section=earnings`; they do not receive profile access.
+- **Earnings API:** `src/app/api/teachers/earnings/export/route.ts` (Excel/CSV; actual calendar-year metadata). Print and downloads share the same authorized reader and all-filtered DTO.
 - **Actions:** `src/app/actions/teachers.ts`.
 - **Lib:** `teacher-calculation.ts`, `teacher-service.ts`, `teacher-access.ts`, `teacher-subjects.ts`, `permission-registry.ts`.
+- **Read-only earnings:** `teacher-earnings-overview.ts` is the pure Month/Year projection using existing `teacherMonth`; `teacher-earnings-access.ts` checks the constant server-selected entry, `teacher-earnings-query.ts` validates filters and loads one repeatable-read source, and `teacher-earnings-export.ts` projects numeric rows. `operations/TeacherEarningsOverview.tsx` renders the shared page/print; `TeacherEarningsFocus.tsx` restores the visible teacher row and month. Preserve the narrow earnings return allowlist in `return-location.ts` and navigation integration/tests when extracting.
 - **UI:** `src/components/operations/` shared controls plus teacher forms.
+- **Teacher profile navigation:** `teacher-profile-navigation.ts` maps old subjects/trend/statement/collections/details/access/rules links to canonical Teaching / Pay & settlement / Setup with section and month retained. Own-teacher rules history remains a read-only Pay subview; Setup never grants management. Keep return-location/workspace-memory canonical tab/section support and alias/capability tests when extracting. The profile loads sign-in/grant/student-picker context only in authorized Profile & access, and passes only profile fields into its client editor. Assignment setup recovery is a separate UI-08 unit; this presentation adapter changes no writer.
+- **Assignment subject recovery:** `TeachingAssignmentForm` reuses `TeacherSubjectFields` in the shared contextual editor, outside its assignment form. `addTeacherSubjectsInPlace` delegates to additive-only `addTeacherTeachingSubjects` in `teacher-identity.ts`, which checks current transaction permission and preserves the latest saved tags through canonical `saveTeacherSubjects`. The page supplies subject choices only to profile managers. Keep `tests/teacher-subject-recovery.test.mjs`; selection/filter/page/month survive refresh. This does not create identities, change pay rules, save assignments or grant billing access; pay-rule recovery uses the separate capability described below.
+- **Assignment commission recovery:** `CommissionEditor` has an opt-in `ContextActionForm` wrapper and keeps the full-profile `ActionForm` default. Both `saveTeacherRates` and `saveTeacherRatesInPlace` validate once and delegate to `teacher-commission.ts` inside the existing serializable transaction. Preserve fresh `teacher.rules.manage`, approved-period and active tagged-fee checks, identical replay and conflicting same-month rejection. The assignment page sends current relevant summaries only to rule managers; salary amounts/accounts/statements/grants never enter this DTO. Keep `tests/teacher-commission-recovery.test.mjs` and the identity/subject recovery regressions. Recovery uses the assignment month, retains the assignment selection and does not submit it. Dated arrangements use the separate canonical form below; normal-fee commission/salary calculations are unchanged.
+- **Dated pay-arrangement recovery:** `TeacherPayArrangementForm` shares the existing profile fields and contextual opt-in; profile retains its dated picker/default, recovery requires explicit structure and fixes the assignment month. Both pay actions use `teacher-pay-arrangement.ts` under the existing serializable transaction/current rules capability, approved-period and employment checks. Preserve same normalized replay and conflicting same-month rejection; do not overwrite history. Assignment summaries contain mode/effective month but no salary amount. Keep focused arrangement-recovery tests and VM-import adapters. No attendance/cash payroll basis, automatic assignment, identity/grant or settlement effect. Native context focus/dirty/pending protections are shared with subject/commission recovery.
+- **Assignment history:** `TeachingAssignmentHistory` receives minimal authorised Setup history fields, lazily mounts a searchable10-row page, and opens one protected end-month editor. Keep the existing teacher source used for calculations; this bounds DOM/interactive controls, not payroll query retention. `endTeachingAssignment` and contextual `endTeachingAssignmentInPlace` share `endTeacherTeachingAssignment` in teacher-service.ts under current teacher.assign/serializable/date/approved-period guards. Only the end month is updated. Preserve search/page/month/open state, pending/dirty/error/focus and historical entries. Keep `tests/teaching-assignment-history.test.mjs`; full teacher identity/role/settlement acceptance remains a separate C unit.
 - **Models:** `Teacher`, `TeacherSubject`, `TeacherPayArrangement`, `TeacherSubjectRate`,
   `TeachingAssignment`, `TeacherStatement`, `TeacherStatementAdjustment`,
   `TeacherFundMovement`, `TeacherSettlement`.
 - **Permissions:** `teacher.view`, profile/subject-tag `teacher.manage`, `teacher.assign`, `teacher.rules.manage`, `teacher.statement.manage`, `teacher.collection.manage`; owner has access by default.
   Teachers get only their linked own profile, with no finance management.
+- **Earnings access:** staff `/teachers/pay` requires `teacher.view`; the independent Reports entry requires enabled Reports plus `report.view`. Staff exports/print require `data.export` AND (`teacher.view` OR enabled `report.view`). Teacher role is checked first and queries only its server-resolved own ID, preserving own export even with centre Reports disabled. `focusMonth` is validated view state only; query flags never select an authorization branch. No new grant or model is added.
 - **Integration:** optional `User.teacherProfile`; teaching assignments reference
   `StudentEnrollment`. These do not replace `StudentBillingAccess`.
 - **History:** exclusive end months; percentage on normal subject fee; fixed
@@ -266,6 +304,15 @@ the foundation's legacy Teacher-role/billing-access workflow remains available.
 - Tuition permissions now include `student.subject.manage`, `student.progress`, `fee.manage`. Matching server routes/actions and student controls enforce them.
 - Student advancement: `StudentProgression.tsx`, actions `student-progression.ts`, lib `student-progression.ts`; preview, dated next-form enrolments and eligible teacher carry-forward. Missing/ambiguous fees, conflicting future enrolments/assignments, existing future invoices, stale reviews and approved teacher periods block the operation. All subjects commit in one serializable transaction. No new fees, receipts or invoice rewrites represent progression.
 - Reports use distinct views: centre summary, enrolment demand/chart, teaching workload matrix, billing/collections, fees/costs. `window=6|12` applies to trend data and all exports. `report-trend.ts` is shared by on-screen/CSV/Excel/print data. Enrolment supports Bars/Line; Teachers uses subject/form monthly counts and has no repeated generic bar chart or middle teacher-link list.
+- Reports section links use `src/lib/report-navigation.ts` and `operations/ReportNavigation.tsx`: compatible Enrolment/Teachers filters survive section changes; whole-centre totals clear scope; earnings carries month/teacher only. The selected section stays in the rail's own horizontal viewport, including after pin resizing. Centre earnings uses the same section rail; teacher-own pay never receives centre navigation. Preserve its existing independent earnings query/access/export adapters.
+- Legacy Reports has one native `operations/ReportExportMenu.tsx` disclosure with the current full-filter Excel/CSV/print URLs. Report/earnings calculations, print/export services and capability checks stay authoritative. Include these three navigation/export files and `tests/report-navigation.test.mjs` when assembling Reports; no new model, permission or dependency is needed.
 - Teacher details and creation contain subject tags. Commission and teaching assignment actions validate matching tags on the server. Approved historical statements are unaffected; ongoing student assignments must end/transfer before removing a tag.
 - The separate interactive handbook is updated to 41 steps and 18 embedded fictional screenshots. Original printable files remain the 17 Oct edition.
 - QA evidence and commands: `docs/MODULE_REVAMP_QA_20261018.md`.
+
+### Contextual Expenses (UI-10)
+
+- Include `src/lib/expense-access.ts`, `operations/ExpenseEditor.tsx` and the existing Expenses routes/form/actions. One provider/editor serves list create/edit and detail Edit; the direct new/detail URLs remain available. The existing ContextEditor/ContextActionForm primitives supply dirty, pending and focus behavior. No model, permission or dependency is added.
+- ExpenseForm shares one accessible field body between direct/context modes. Saved inactive categories/unknown payment methods remain explicit saved options. Validation errors retain the draft and focus its first invalid control. Receipt URL remains a link and recurring is a classification, not an automated posting.
+- `createExpense`/`updateExpense` and their contextual adapters share the same current authorized field writer. Context returns only expenseId and refreshes the current filters/page; direct wrappers retain flash/detail navigation with a validated Expenses-list return. Pending prevents ordinary repeated submit; creation has no new persisted idempotency guarantee and an uncertain result requires checking Expenses before retry.
+- Feature/non-Teacher guards precede expense/category/creator reads; Staff read scope and existing create/edit/delete grants are preserved. Export/filtered totals and all accounting/report services remain unchanged. Preserve these guards and `tests/expense-context.test.mjs` during extraction. No payroll-to-expense posting, receipt upload or new financial policy is included.

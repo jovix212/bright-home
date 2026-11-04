@@ -13,13 +13,14 @@ function load(file, mocks = {}) {
   const filename = resolve(root, file);
   const compiledModule = { exports: {} };
   const code = ts.transpileModule(readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
   runInNewContext(code, {
     module: compiledModule,
     exports: compiledModule.exports,
     Buffer,
     URL,
+    URLSearchParams,
     Date,
     FormData,
     Request,
@@ -57,16 +58,193 @@ function actionMocks(prisma) {
   };
 }
 
+// In-memory student store for the student actions (profile, status, audit).
+function studentStore(initial = {}) {
+  const rows = new Map(Object.entries(initial).map(([id, r]) => [id, { id, birthYear: null, registeredOn: "2026-01-01", status: "ACTIVE", active: true, ...r }]));
+  const log = { updates: [], creates: [], events: [], audits: [] };
+  const prisma = {
+    student: {
+      findUnique: async ({ where }) => rows.get(where.id) ?? null,
+      findUniqueOrThrow: async ({ where }) => { const r = rows.get(where.id); if (!r) throw new Error("missing"); return r; },
+      findMany: async () => [],
+      update: async ({ where, data }) => { log.updates.push(data); const r = { ...rows.get(where.id), ...data }; rows.set(where.id, r); return r; },
+      create: async ({ data }) => { const r = { id: "created-student", ...data }; log.creates.push(data); rows.set(r.id, r); return r; },
+    },
+    studentStatusEvent: { create: async ({ data }) => log.events.push(data) },
+    studentEnrollment: { findMany: async () => [] },
+    auditLog: { create: async ({ data }) => log.audits.push(data) },
+    $queryRaw: async () => [{ id: "locked" }],
+    $transaction: async fn => fn(prisma),
+  };
+  return { prisma, rows, log };
+}
+function studentMocks(store) {
+  const mocks = actionMocks(store.prisma);
+  mocks["@/lib/auth"] = { requirePermission: async () => ({ id: "staff", name: "Staff", role: "STAFF" }), requireUser: async () => ({ id: "staff", name: "Staff", role: "STAFF" }), hasPermission: async () => true };
+  mocks["@/lib/audit"] = { writeAudit: async (db, e) => db.auditLog.create({ data: e }) };
+  return mocks;
+}
+const validStudent = { name: "Demo", parentName: "Parent", parentPhone: "012-345 6789", parentEmail: "", notes: "", birthYear: "2013" };
+
 test("editing student details preserves status; only the status control changes it", async () => {
-  const writes = [];
-  const mocks = actionMocks({ student: { update: async input => writes.push(input.data) } });
-  const actions = load("src/app/actions/students.ts", mocks);
-  await assert.rejects(actions.updateStudent({ status: "idle" }, form({ id: "inactive-student", name: "Demo", parentName: "Parent", parentPhone: "0000000000", parentEmail: "", notes: "", active: "on" })), /REDIRECT/);
-  assert.equal(Object.hasOwn(writes[0], "active"), false);
+  const store = studentStore({ "inactive-student": { name: "Old", parentName: "Parent", parentPhone: "0123456789", status: "INACTIVE", active: false } });
+  const actions = load("src/app/actions/students.ts", studentMocks(store));
+  await assert.rejects(actions.updateStudent({ status: "idle" }, form({ id: "inactive-student", ...validStudent, active: "on", status: "ACTIVE" })), /REDIRECT/);
+  assert.equal(Object.hasOwn(store.log.updates[0], "active"), false);
+  assert.equal(Object.hasOwn(store.log.updates[0], "status"), false);
+  assert.equal(store.rows.get("inactive-student").status, "INACTIVE");
   await assert.rejects(actions.deleteStudent(form({ id: "inactive-student", active: "true" })), /REDIRECT/);
-  assert.equal(writes[1].active, true);
+  assert.equal(store.rows.get("inactive-student").active, true);
+  assert.equal(store.rows.get("inactive-student").status, "ACTIVE");
   await assert.rejects(actions.deleteStudent(form({ id: "inactive-student", active: "false" })), /REDIRECT/);
-  assert.equal(writes[2].active, false);
+  assert.equal(store.rows.get("inactive-student").active, false);
+  assert.deepEqual(store.log.events.map(e => [e.fromStatus, e.toStatus]), [["INACTIVE", "ACTIVE"], ["ACTIVE", "INACTIVE"]]);
+});
+
+test("contextual student contact save returns committed identity, records old/new values and keeps status", async () => {
+  const refreshed = [];
+  const store = studentStore({ "inactive-student": { name: "Demo", parentName: "Parent", parentPhone: "0000000000", status: "INACTIVE", active: false } });
+  const mocks = studentMocks(store);
+  mocks["next/cache"] = { revalidatePath: path => refreshed.push(path) };
+  const actions = load("src/app/actions/students.ts", mocks);
+  const result = await actions.updateStudentInPlace({ status: "idle" }, form({ id: "inactive-student", ...validStudent, birthYear: "", changeReason: "Parent changed number", active: "true" }));
+  assert.equal(result.status, "success");
+  assert.equal(result.result.studentId, "inactive-student");
+  assert.equal(Object.hasOwn(store.log.updates[0], "active"), false);
+  assert.deepEqual(refreshed, ["/students", "/students/inactive-student"]);
+  const change = store.log.audits[0].changes.find(c => c.field === "parentPhone");
+  assert.equal(change.from, "0000000000"); assert.equal(change.to, "012-345 6789");
+  assert.equal(store.log.audits[0].reason, "Parent changed number");
+});
+
+test("contextual student validation and permission failures never write", async () => {
+  const store = studentStore({ student: { name: "Demo", parentName: "Parent", parentPhone: "0123456789", birthYear: 2013 } });
+  const mocks = studentMocks(store);
+  const actions = load("src/app/actions/students.ts", mocks);
+  const result = await actions.updateStudentInPlace({ status: "idle" }, form({ id: "student", ...validStudent, name: " " }));
+  assert.equal(result.status, "error");
+  assert.equal(result.fieldErrors.name, "Student name is required.");
+  const noYear = await actions.updateStudentInPlace({ status: "idle" }, form({ id: "student", ...validStudent, birthYear: "" }));
+  assert.match(noYear.fieldErrors.birthYear, /required/, "a recorded birth year cannot be blanked");
+  mocks["@/lib/auth"] = { requirePermission: async () => { throw new Error("DENIED"); } };
+  await assert.rejects(load("src/app/actions/students.ts", mocks).updateStudentInPlace({ status: "idle" }, form({ id: "student" })), /DENIED/);
+  assert.equal(store.log.updates.length, 0);
+});
+
+test("guided student creation requires a birth year, records registration and returns only the student identity", async () => {
+  const store = studentStore();
+  const actions = load("src/app/actions/students.ts", studentMocks(store));
+  const invalid = await actions.createStudentForSetup({ status: "idle" }, form({ ...validStudent, name: " " }));
+  assert.equal(invalid.status, "error");
+  const noYear = await actions.createStudentForSetup({ status: "idle" }, form({ ...validStudent, name: "Setup student", birthYear: "" }));
+  assert.match(noYear.fieldErrors.birthYear, /required/);
+  assert.equal(store.log.creates.length, 0);
+  const result = await actions.createStudentForSetup({ status: "idle" }, form({ ...validStudent, name: " Setup student " }));
+  assert.equal(result.status, "success");
+  assert.deepEqual(Object.keys(result.result), ["studentId"]);
+  assert.equal(result.result.studentId, "created-student");
+  assert.equal(store.log.creates.length, 1);
+  assert.equal(store.log.creates[0].name, "Setup student");
+  assert.equal(store.log.creates[0].studentCode, "S0001");
+  assert.equal(store.log.creates[0].phoneKey, "0123456789");
+  assert.equal(store.log.events[0].toStatus, "NEW");
+});
+
+test("contextual payments return the canonical receipt identity and retain the submission key", async () => {
+  let received;
+  const mocks = actionMocks({});
+  mocks["@/lib/student-accounts"] = { recordPayment: async input => { received = input; return { id: "saved-payment", studentId: "student" }; } };
+  const action = load("src/app/actions/student-accounts.ts", mocks);
+  const result = await action.receiveStudentPaymentInPlace({ status: "idle" }, form({ studentId: "student", requestKey: "same-draft", amount: "150", receivedAt: "2026-11-02", method: "Cash", reference: "Fictional", holder: "CENTRE", teacherId: "", allocations: '[{"invoiceId":"invoice","amount":100}]' }));
+  assert.equal(result.status, "success");
+  assert.equal(result.result.paymentId, "saved-payment");
+  assert.equal(received.requestKey, "same-draft");
+  assert.equal(received.actorId, "staff");
+  assert.equal(received.allocations[0].amount, 100);
+});
+
+test("contextual credit validates its student and creates no cash receipt", async () => {
+  let applied = 0;
+  const mocks = actionMocks({ studentPayment: { findUnique: async () => ({ studentId: "student" }) } });
+  mocks["@/lib/student-accounts"] = { applyCredit: async (_id, _entries, _actor, key) => { assert.equal(key, "same-credit-draft"); applied++; return "student"; } };
+  const action = load("src/app/actions/student-accounts.ts", mocks);
+  const data = { studentId: "student", paymentId: "old-payment", requestKey: "same-credit-draft", allocations: '[{"invoiceId":"invoice","amount":50}]' };
+  const result = await action.allocateStudentCreditInPlace({ status: "idle" }, form(data));
+  assert.equal(result.status, "success");
+  assert.equal(result.result.applied, true);
+  assert.equal(Object.hasOwn(result.result, "paymentId"), false);
+  const forged = await action.allocateStudentCreditInPlace({ status: "idle" }, form({ ...data, studentId: "another-student" }));
+  assert.equal(forged.status, "error");
+  assert.equal(applied, 1);
+});
+
+test("teacher and revoked finance access fail before a contextual payment write", async () => {
+  let calls = 0;
+  const mocks = actionMocks({});
+  mocks["@/lib/student-accounts"] = { recordPayment: async () => { calls++; } };
+  mocks["@/lib/auth"] = { requirePermission: async () => ({ id: "teacher", role: "TEACHER" }) };
+  await assert.rejects(load("src/app/actions/student-accounts.ts", mocks).receiveStudentPaymentInPlace({ status: "idle" }, form({})), /Finance permission/);
+  mocks["@/lib/auth"] = { requirePermission: async () => { throw new Error("REVOKED"); } };
+  await assert.rejects(load("src/app/actions/student-accounts.ts", mocks).receiveStudentPaymentInPlace({ status: "idle" }, form({})), /REVOKED/);
+  assert.equal(calls, 0);
+});
+
+function billingViewMocks(prisma) {
+  const mocks = actionMocks(prisma), component = () => null;
+  mocks["next/link"] = { __esModule: true, default: component };
+  mocks["next/navigation"] = { notFound() { throw new Error("NOT_FOUND"); } };
+  mocks["@/components/PageHeader"] = { PageHeader: component };
+  mocks["@/components/Pagination"] = { Pagination: component };
+  mocks["@/components/form/DatePicker"] = { DatePicker: component };
+  return mocks;
+}
+
+test("payment list denies teacher and revoked finance grants before reading receipts", async () => {
+  let reads = 0;
+  const mocks = billingViewMocks({ studentPayment: { count: async () => { reads++; return 0; } } });
+  mocks["@/lib/auth"] = { requirePermission: async () => ({ id: "teacher", role: "TEACHER" }) };
+  await assert.rejects(load("src/components/operations/BillingViewController.tsx", mocks).BillingPaymentsView({ params: {} }), /NOT_FOUND/);
+  mocks["@/lib/auth"] = { requirePermission: async () => { throw new Error("REVOKED"); } };
+  await assert.rejects(load("src/components/operations/BillingViewController.tsx", mocks).BillingPaymentsView({ params: {} }), /REVOKED/);
+  assert.equal(reads, 0);
+});
+
+test("payment list filters the inclusive Malaysia received day independently of billing month", async () => {
+  const reads = [];
+  const mocks = billingViewMocks({ studentPayment: { count: async input => { reads.push(input); return 1; }, findMany: async input => { reads.push(input); return []; } } });
+  await load("src/components/operations/BillingViewController.tsx", mocks).BillingPaymentsView({ params: { from: "2026-11-02", to: "2026-11-02", month: "2026-10", page: "999999" } });
+  assert.equal(reads[0].where.receivedAt.gte.toISOString(), "2026-11-01T16:00:00.000Z");
+  assert.equal(reads[0].where.receivedAt.lte.toISOString(), "2026-11-02T15:59:59.999Z");
+  assert.equal(Object.hasOwn(reads[0].where, "billingMonth"), false);
+  assert.equal(reads[1].skip, 0);
+  assert.equal(reads[1].take, 25);
+});
+
+test("invalid payment date filters do not fall back to reading every receipt", async () => {
+  let reads = 0;
+  const mocks = billingViewMocks({ studentPayment: { count: async () => { reads++; return 0; } } });
+  const view = load("src/components/operations/BillingViewController.tsx", mocks);
+  await view.BillingPaymentsView({ params: { from: "2026-02-30" } });
+  await view.BillingPaymentsView({ params: { from: "2026-11-03", to: "2026-11-02" } });
+  await view.BillingPaymentsView({ params: { q: ["first", "second"] } });
+  await view.BillingPaymentsView({ params: { from: ["2026-11-02", "2026-11-03"] } });
+  assert.equal(reads, 0);
+});
+
+test("onboarding does not expose teacher options when the teacher-view dependency is absent", async () => {
+  let teacherReads = 0;
+  const component = () => null;
+  const mocks = billingViewMocks({ student: { findUnique: async () => ({ id: "student", name: "Demo" }) }, studentEnrollment: { findMany: async () => [] }, teacher: { findMany: async () => { teacherReads++; return []; } } });
+  mocks["@/config/features"] = { FEATURES: { tuitionBilling: true, teachers: true } };
+  mocks["@/lib/auth"] = { requirePermission: async () => ({ id: "staff", role: "STAFF" }), hasPermission: async (_user, key) => key === "teacher.assign" };
+  mocks["@/lib/billing-access"] = { requireStudentBillingAccess: async () => ({ id: "staff", role: "STAFF" }) };
+  mocks["@/components/EnrollmentPanel"] = { EnrollmentPanel: component };
+  mocks["@/components/operations/TeachingAssignmentForm"] = { TeachingAssignmentForm: component };
+  mocks["@/components/operations/PeriodFilter"] = { PeriodFilter: component };
+  mocks["@/app/actions/students"] = {};
+  mocks["../StudentForm"] = { StudentForm: component, StudentSetupDetails: component, StudentContactEditor: component };
+  await load("src/app/(app)/students/new/page.tsx", mocks).default({ searchParams: Promise.resolve({ studentId: "student", stage: "subjects", month: "2026-11" }) });
+  assert.equal(teacherReads, 0);
 });
 
 const validInvoice = {

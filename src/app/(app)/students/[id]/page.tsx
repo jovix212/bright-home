@@ -6,197 +6,220 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
-import { updateStudent, deleteStudent } from "@/app/actions/students";
-import { StudentForm } from "../StudentForm";
-import { formatRM, formatDateShort, statusLabel } from "@/lib/format";
+import { updateStudentInPlace, changeStudentStatus, addStudentRemark } from "@/app/actions/students";
+import { StudentContactEditor, StudentProfileFacts } from "../StudentForm";
+import { formatRM, formatDateShort, statusLabel as invoiceStatusLabel } from "@/lib/format";
 import { StudentAccountPanel } from "@/components/StudentAccountPanel";
-import { invoiceBalance } from "@/lib/teacher-calculation";
+import { invoiceBalance, currentDate, currentMonth, shiftMonth } from "@/lib/teacher-calculation";
+import { validMonth, eligibleMonth } from "@/lib/tuition-calculation";
+import { StudentAccountAnchor } from "../StudentDetailTabs";
+import { ChangeStatusButton, StatusPill } from "@/components/students/StudentLifecycle";
+import { RemarkForm } from "@/components/students/RemarkForm";
+import { ParentLinkCreator } from "@/components/students/ParentLinkCreator";
+import { createParentLink, revokeParentLink } from "@/app/actions/parent-access";
+import { transitionLabel, statusLabel } from "@/lib/student-lifecycle";
+import { auditChanges, daysAgo } from "@/lib/audit";
+import { attendanceSummary, ATTENDANCE_LABELS } from "@/lib/attendance";
 
-export default async function StudentEditPage({
-  params,
-}: {
+const TABS = ["subjects", "account", "family", "attendance", "remarks", "history"] as const;
+type Tab = typeof TABS[number];
+
+export default async function StudentPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string; activity?: string; month?: string }>;
 }) {
   const { id } = await params;
   const user = await requireStudentBillingAccess(id);
-  const canEdit = await hasPermission(user, "student.edit");
-  const canDelete = await hasPermission(user, "student.delete");
-  const monthlyPermission = FEATURES.tuitionBilling && await hasPermission(user, "invoice.monthly.create");
-  const manualPermission = await hasPermission(user, "invoice.create");
-
-  const student = await prisma.student.findUnique({
-    where: { id },
-    include: {
-      invoices: {
-        orderBy: { createdAt: "desc" },
-        include: { items: true, allocations: true },
-      },
-    },
-  });
-
+  const staff = user.role !== "TEACHER";
+  const [canEdit, canLifecycle, canAudit, monthlyPermission, manualPermission] = await Promise.all([
+    hasPermission(user, "student.edit"), hasPermission(user, "student.lifecycle"), hasPermission(user, "audit.view"),
+    FEATURES.tuitionBilling ? hasPermission(user, "invoice.monthly.create") : false, hasPermission(user, "invoice.create"),
+  ]);
+  const student = await prisma.student.findUnique({ where: { id }, include: {
+    invoices: { orderBy: { createdAt: "desc" }, include: { items: true, allocations: true } },
+    enrollments: { select: { startMonth: true, endMonth: true } },
+  } });
   if (!student) notFound();
+  const sp = await searchParams;
+  const requested = (TABS as readonly string[]).includes(sp.tab ?? "") ? sp.tab as Tab : FEATURES.tuitionBilling ? "subjects" : "account";
+  const showHistory = staff && (canAudit || canEdit);
+  const tab: Tab = requested === "history" && !showHistory ? "subjects" : requested === "subjects" && !FEATURES.tuitionBilling ? "account" : requested;
   const canMonthly = student.active && monthlyPermission;
   const canManual = student.active && manualPermission;
+  const financeAccount = FEATURES.studentAccounts && staff;
+  const canManageAccount = financeAccount && await hasPermission(user, "account.manage");
+  const activity = sp.activity === "payments" ? "payments" : "invoices";
+  const month = currentMonth();
+  const currentSubjects = student.enrollments.filter(e => eligibleMonth(e.startMonth, e.endMonth, month) || e.startMonth > month).length;
+  const viewLink = (nextTab: Tab, nextActivity?: string) => {
+    const query = new URLSearchParams({ tab: nextTab });
+    if (nextActivity) query.set("activity", nextActivity);
+    if (validMonth(sp.month ?? "")) query.set("month", sp.month!);
+    return `/students/${encodeURIComponent(id)}?${query}`;
+  };
 
-  const totalBilled = student.invoices.reduce(
-    (s, inv) => s + inv.items.reduce((a, it) => a + it.amount, 0),
-    0,
-  );
-  const totalPaid = student.invoices.reduce((s, inv) => s + invoiceBalance(inv).paid, 0);
-  const canManageAccount = user.role !== "TEACHER" && await hasPermission(user, "account.manage");
+  const [recentChange, remarkCount] = await Promise.all([
+    staff ? prisma.auditLog.findFirst({ where: { studentId: id, createdAt: { gte: daysAgo(7) }, action: { not: "CREATE" } }, orderBy: { createdAt: "desc" } }) : null,
+    prisma.studentRemark.count({ where: { studentId: id, ...(staff ? {} : { audience: "TEAM" }) } }),
+  ]);
 
-  return (
-    <>
-      <PageHeader
-        wide
-        title={student.name}
-        subtitle={`${student.active ? "Active student" : "Inactive student"} · Contact details, enrolled subjects and billing history`}
-        actions={
-          canDelete ? <form action={deleteStudent}>
-            <input type="hidden" name="id" value={student.id} />
-            <input type="hidden" name="active" value={String(!student.active)} />
-            <button className="px-3 py-2 rounded-lg text-sm text-red-600 hover:bg-red-50 border border-red-200 transition">
-              {student.active ? "Mark inactive" : "Reactivate student"}
-            </button>
-          </form> : undefined
-        }
-      />
+  const invoiceHistory = <section className="min-w-0">
+    <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
+      <h3 className="text-sm font-semibold">Invoices & receipts · {student.invoices.length}</h3>
+      {(canMonthly || canManual) && <Link className="ops-link text-sm" href={canMonthly ? `/invoices/monthly?student=${id}` : "/invoices/new"}>{canMonthly ? "+ Monthly invoice" : "+ New invoice"}</Link>}
+    </div>
+    {!student.invoices.length ? <p className="ops-empty text-sm">No invoices yet for this student.</p> : <ul className="divide-y divide-border">
+      {student.invoices.map(inv => {
+        const balance = invoiceBalance(inv);
+        return <li key={inv.id}><Link href={`/invoices/${inv.id}`} className="flex items-start justify-between gap-4 py-3 hover:bg-surface-soft">
+          <div className="min-w-0"><p className="text-sm font-medium">#{inv.number} · {inv.status === "PAID" ? "Receipt" : "Invoice"}{inv.billingMonth ? ` · ${inv.billingMonth}` : ""}</p>
+            <p className="mt-1 text-xs text-muted">{formatDateShort(inv.issueDate)}</p>
+            {inv.notes && <p className="mt-1 break-words text-xs text-muted">{inv.notes}</p>}</div>
+          <div className="shrink-0 text-right text-sm"><p className="tabular-nums">{formatRM(balance.total)}</p>
+            <p className="mt-1 text-xs text-muted">{invoiceStatusLabel(inv.status)}</p>
+            {inv.status !== "DRAFT" && inv.status !== "PAID" && balance.paid > 0 && <p className="mt-1 text-xs text-muted">{formatRM(balance.due)} remaining</p>}</div>
+        </Link></li>;
+      })}
+    </ul>}
+  </section>;
 
-      <div className="px-4 md:px-10 pb-12 max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-6 items-start">
+  const tabs: [Tab, string][] = [
+    ...(FEATURES.tuitionBilling ? [["subjects", "Subjects & classes"] as [Tab, string]] : []),
+    ["account", financeAccount ? "Account" : "Invoices & receipts"],
+    ...(staff ? [["family", "Family"] as [Tab, string]] : []),
+    ["attendance", "Attendance"],
+    ["remarks", `Remarks${remarkCount ? ` · ${remarkCount}` : ""}`],
+    ...(showHistory ? [["history", "History"] as [Tab, string]] : []),
+  ];
+  const profile = {
+    id: student.id, studentCode: student.studentCode, name: student.name, chineseName: student.chineseName, birthYear: student.birthYear,
+    dateOfBirth: student.dateOfBirth, gender: student.gender, school: student.school, schoolLevel: student.schoolLevel, address: student.address,
+    parentName: student.parentName, parentPhone: student.parentPhone, parentEmail: student.parentEmail, parentTelegram: student.parentTelegram,
+    registeredOn: student.registeredOn, marketingStatus: student.marketingStatus, notes: student.notes, status: student.status,
+  };
 
-          {/* ── Left: Edit form ── */}
-          {canEdit ? <StudentForm
-            action={updateStudent}
-            submitLabel="Save changes"
-            initial={student}
-          /> : <div className="space-y-2"><p>{student.parentName}</p><p>{student.parentPhone}</p><p>{student.parentEmail}</p></div>}
-
-          {/* ── Right: Invoice history ── */}
-          <div className="space-y-4">
-            {FEATURES.tuitionBilling && <EnrollmentPanel studentId={id} canManage={user.role !== "TEACHER" && await hasPermission(user, "student.subject.manage")} canProgress={user.role !== "TEACHER" && await hasPermission(user, "student.progress")} />}
-            {FEATURES.studentAccounts && user.role !== "TEACHER" && <StudentAccountPanel studentId={id} canManage={canManageAccount} />}
-            {/* Summary strip */}
-            <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-xl border border-border bg-[var(--surface)] p-4">
-                <div className="text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Total invoices</div>
-                <div className="mt-1.5 text-2xl font-semibold">{student.invoices.length}</div>
-              </div>
-              <div className="rounded-xl border border-border bg-[var(--surface)] p-4">
-                <div className="text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Total billed</div>
-                <div className="mt-1.5 text-2xl font-semibold">{formatRM(totalBilled)}</div>
-              </div>
-              <div className="rounded-xl border border-border bg-[var(--surface)] p-4">
-                <div className="text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Total paid</div>
-                <div className="mt-1.5 text-2xl font-semibold text-[var(--success)]">{formatRM(totalPaid)}</div>
-              </div>
-            </div>
-
-            {/* Invoice list */}
-            <div className="rounded-2xl border border-border bg-[var(--surface)] overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
-                <span className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">
-                  Invoice history
-                </span>
-                {(canMonthly || canManual) && <Link
-                  href={canMonthly ? `/invoices/monthly?student=${id}` : `/invoices/new`}
-                  className="text-xs text-[var(--brand-dark)] hover:underline"
-                >
-                  {canMonthly ? "+ Monthly invoice" : canManual ? "+ New invoice" : ""}
-                </Link>}
-              </div>
-
-              {student.invoices.length === 0 ? (
-                <div className="px-5 py-10 text-center text-sm text-[var(--muted)]">
-                  No invoices yet for this student.{" "}
-                  {(canMonthly || canManual) && <Link href={canMonthly ? `/invoices/monthly?student=${id}` : "/invoices/new"} className="text-[var(--brand-dark)] underline">
-                    Create one
-                  </Link>}
-                  .
-                </div>
-              ) : (
-                <ul className="divide-y divide-border">
-                  {student.invoices.map((inv) => {
-                    const total = inv.items.reduce((s, it) => s + it.amount, 0);
-                    const isPaid = inv.status === "PAID";
-                    return (
-                      <li key={inv.id}>
-                        <Link
-                          href={`/invoices/${inv.id}`}
-                          className="flex items-center gap-4 px-5 py-3.5 hover:bg-[var(--surface-soft)] transition"
-                        >
-                          {/* Status dot */}
-                          <span
-                            className={`h-2 w-2 rounded-full shrink-0 ${
-                              isPaid ? "bg-[var(--success)]" : "bg-[var(--warning)]"
-                            }`}
-                          />
-
-                          {/* Invoice number + type */}
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-medium">
-                                #{inv.number}
-                              </span>
-                              <span
-                                className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
-                                  isPaid
-                                    ? "bg-[var(--info)]/10 text-[var(--info)]"
-                                    : "bg-[var(--surface-soft)] text-[var(--muted)]"
-                                }`}
-                              >
-                                {isPaid ? "Receipt" : "Invoice"}
-                              </span>
-                            </div>
-                            <div className="text-xs text-[var(--muted-soft)] mt-0.5">
-                              {formatDateShort(inv.issueDate)}
-                              {inv.notes && (
-                                <span className="ml-2 italic">{inv.notes}</span>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Amount + status */}
-                          <div className="text-right shrink-0">
-                            <div className="text-sm font-medium tabular-nums">
-                              {formatRM(total)}
-                            </div>
-                            {inv.status !== "PAID" && invoiceBalance(inv).paid > 0 && <p className="text-xs text-muted mt-1">{formatRM(invoiceBalance(inv).due)} remaining</p>}
-                            <div
-                              className={`text-[10px] font-medium mt-0.5 ${
-                                isPaid
-                                  ? "text-[var(--success)]"
-                                  : "text-[var(--warning)]"
-                              }`}
-                            >
-                              {statusLabel(inv.status)}
-                            </div>
-                          </div>
-
-                          {/* Chevron */}
-                          <svg
-                            width="14"
-                            height="14"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            className="text-[var(--muted-soft)] shrink-0"
-                          >
-                            <polyline points="9 18 15 12 9 6" />
-                          </svg>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          </div>
-        </div>
+  return <>
+    <StudentAccountAnchor studentId={id} tab={tab} />
+    <PageHeader wide title={student.name}
+      subtitle={[student.studentCode, student.chineseName, student.birthYear ? `Born ${student.birthYear}` : null, student.schoolLevel].filter(Boolean).join(" · ") || "Student record"}
+      actions={<div className="flex flex-wrap items-center gap-2"><StatusPill status={student.status} />
+        {canLifecycle && staff && <ChangeStatusButton studentId={id} status={student.status} today={currentDate()} nextMonth={shiftMonth(month, 1)} currentSubjects={currentSubjects} action={changeStudentStatus} />}</div>} />
+    <div className="ops-page space-y-5">
+      {recentChange && <div className="ops-banner" data-tone="info">
+        <span className="ops-pill" data-tone="info">Updated</span>
+        <span className="min-w-0 flex-1">{recentChange.summary} · {recentChange.actorName}, {recentChange.createdAt.toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short" })}{recentChange.reason ? ` — “${recentChange.reason}”` : ""}</span>
+        {showHistory && <Link className="ops-link" href={viewLink("history")}>View history</Link>}
+      </div>}
+      <section className="ops-card p-5">
+        {canEdit && staff ? <StudentContactEditor compact action={updateStudentInPlace} initial={profile} /> : <StudentProfileFacts student={profile} />}
+      </section>
+      <div className="min-w-0 space-y-4">
+        <nav className="ops-tabs" aria-label="Student sections">
+          {tabs.map(([key, label]) => <Link key={key} className="ops-tab" aria-current={tab === key ? "page" : undefined} href={viewLink(key)}>{label}</Link>)}
+        </nav>
+        {tab === "subjects" && <EnrollmentPanel studentId={id} month={validMonth(sp.month ?? "") ? sp.month : undefined} canManage={staff && await hasPermission(user, "student.subject.manage")} canProgress={staff && await hasPermission(user, "student.progress")} />}
+        {tab === "account" && (financeAccount ? <StudentAccountPanel studentId={id} canManage={canManageAccount} invoiceHistory={invoiceHistory} activity={activity}
+          navigation={<nav className="ops-tabs" aria-label="Account activity"><Link className="ops-tab" aria-current={activity === "invoices" ? "page" : undefined} href={viewLink("account", "invoices")}>Invoices & receipts</Link><Link className="ops-tab" aria-current={activity === "payments" ? "page" : undefined} href={viewLink("account", "payments")}>Payments</Link></nav>} />
+          : <div className="ops-card p-5">{invoiceHistory}</div>)}
+        {tab === "family" && staff && <FamilyTab studentId={id} phoneKey={student.phoneKey} canLink={await hasPermission(user, "parent.access.manage")} />}
+        {tab === "attendance" && <AttendanceTab studentId={id} />}
+        {tab === "remarks" && <RemarksTab studentId={id} staff={staff} />}
+        {tab === "history" && showHistory && <HistoryTab studentId={id} />}
       </div>
-    </>
-  );
+    </div>
+  </>;
+}
+
+async function FamilyTab({ studentId, phoneKey, canLink }: { studentId: string; phoneKey: string; canLink: boolean }) {
+  const [children, links, org] = await Promise.all([
+    phoneKey ? prisma.student.findMany({ where: { phoneKey }, orderBy: { birthYear: "asc" }, select: { id: true, name: true, studentCode: true, birthYear: true, schoolLevel: true, status: true } }) : Promise.resolve([]),
+    phoneKey ? prisma.parentAccess.findMany({ where: { phoneKey }, orderBy: { createdAt: "desc" }, take: 5 }) : Promise.resolve([]),
+    prisma.orgSettings.findUnique({ where: { id: 1 }, select: { parentPortalEnabled: true } }),
+  ]);
+  const active = links.find(l => !l.revokedAt && l.expiresAt > new Date());
+  const date = (d: Date) => d.toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric" });
+  return <div className="ops-split">
+    <section className="ops-card overflow-hidden">
+      <h2 className="ops-card-title">Children in this family · {children.length}<span className="ops-note">Linked by the same parent mobile</span></h2>
+      <ul className="divide-y divide-border">{children.map(c => <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+        <div className="min-w-0">{c.id === studentId ? <span className="text-sm font-medium">{c.name} (this student)</span> : <Link className="ops-link text-sm font-medium" href={`/students/${c.id}?tab=family`}>{c.name}</Link>}
+          <p className="ops-note">{[c.studentCode, c.birthYear ? `Born ${c.birthYear}` : "Birth year not recorded", c.schoolLevel].filter(Boolean).join(" · ")}</p></div>
+        <StatusPill status={c.status} /></li>)}</ul>
+    </section>
+    <section className="ops-card p-5 space-y-4">
+      <div><h2 className="text-base font-semibold">Parent document link</h2><p className="ops-note">A private link where the parent can view and save invoices and receipts for all children above, for the last 12 months. No password needed.</p></div>
+      {!org?.parentPortalEnabled && <div className="ops-banner" data-tone="warning"><span className="text-sm">Parent links are switched off in Settings → Organisation. Links can be prepared but will not open.</span></div>}
+      {active ? <dl className="ops-facts"><div><dt>Active link</dt><dd>Created {date(active.createdAt)}</dd></div><div><dt>Expires</dt><dd>{date(active.expiresAt)}</dd></div><div><dt>Last opened</dt><dd>{active.lastUsedAt ? date(active.lastUsedAt) : "Not yet"}</dd></div></dl>
+        : <p className="text-sm text-muted">No active link for this family.</p>}
+      {canLink ? <div className="space-y-3 border-t border-border pt-4">
+        <ParentLinkCreator studentId={studentId} hasActive={Boolean(active)} action={createParentLink} />
+        {active && <form action={revokeParentLink}><input type="hidden" name="id" value={active.id} /><input type="hidden" name="studentId" value={studentId} /><button className="ops-button-secondary w-full">Revoke active link</button></form>}
+      </div> : <p className="ops-note">Ask an administrator for the “Create parent document links” permission.</p>}
+    </section>
+  </div>;
+}
+
+async function AttendanceTab({ studentId }: { studentId: string }) {
+  const records = await prisma.attendanceRecord.findMany({ where: { studentId, session: { status: "HELD" } }, include: { session: { include: { feePlan: { include: { subject: true } }, teacher: true, taughtBy: true } } }, orderBy: { session: { date: "desc" } }, take: 400 });
+  const summary = attendanceSummary(records.map(r => ({ status: r.status, date: r.session.date })));
+  return <div className="space-y-5">
+    <div className="ops-metrics">
+      {[["Classes recorded", summary.total], ["Attended", summary.attended], ["Absent", summary.absent], ["Attendance rate", summary.rate === null ? "—" : `${summary.rate}%`]].map(([label, value]) =>
+        <div className="ops-metric" key={label}><p className="ops-metric-label">{label}</p><p className="ops-metric-value">{value}</p></div>)}
+    </div>
+    <section className="ops-card overflow-hidden">
+      <h2 className="ops-card-title">Class attendance<span className="ops-note">{summary.late} late · {summary.excused} excused · last attended {summary.lastAttended ?? "—"}</span></h2>
+      <div className="ops-scroll"><table className="ops-table"><thead><tr><th>Date</th><th>Class</th><th>Teacher</th><th>Status</th></tr></thead><tbody>
+        {records.map(r => <tr key={r.id}><td className="tabular-nums">{r.session.date}</td><td>{r.session.feePlan.subject.name} · {r.session.feePlan.level}</td>
+          <td>{r.session.taughtBy.name}{r.session.taughtById !== r.session.teacherId && <span className="block ops-note">Replacing {r.session.teacher.name}</span>}</td>
+          <td><span className="ops-pill" data-tone={r.status === "PRESENT" ? "success" : r.status === "ABSENT" ? "danger" : r.status === "LATE" ? "warning" : undefined}>{ATTENDANCE_LABELS[r.status as keyof typeof ATTENDANCE_LABELS] ?? r.status}</span>{r.note && <span className="block ops-note">{r.note}</span>}</td></tr>)}
+        {!records.length && <tr><td colSpan={4} className="ops-empty">No attendance has been marked for this student yet.</td></tr>}
+      </tbody></table></div>
+    </section>
+  </div>;
+}
+
+async function RemarksTab({ studentId, staff }: { studentId: string; staff: boolean }) {
+  const remarks = await prisma.studentRemark.findMany({ where: { studentId, ...(staff ? {} : { audience: "TEAM" }) }, orderBy: { createdAt: "desc" }, take: 200 });
+  return <div className="ops-split">
+    <section className="ops-card overflow-hidden">
+      <h2 className="ops-card-title">Remarks<span className="ops-note">Newest first</span></h2>
+      {remarks.length ? <ol className="divide-y divide-border">{remarks.map(r => <li key={r.id} className="px-5 py-4">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted"><span className="font-medium text-foreground">{r.authorName}</span>
+          <span className="ops-pill" data-tone={r.authorRole === "TEACHER" ? "brand" : undefined}>{r.authorRole === "TEACHER" ? "Teacher" : "Staff"}</span>
+          {r.audience === "STAFF" && <span className="ops-pill" data-tone="warning">Staff only</span>}
+          <span>{r.createdAt.toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</span></div>
+        <p className="mt-2 whitespace-pre-wrap text-sm">{r.body}</p></li>)}</ol>
+        : <p className="ops-empty">No remarks yet. Teachers and staff can leave notes for each other here.</p>}
+    </section>
+    <section className="ops-card p-5"><RemarkForm studentId={studentId} staff={staff} action={addStudentRemark} /></section>
+  </div>;
+}
+
+async function HistoryTab({ studentId }: { studentId: string }) {
+  const [events, audit] = await Promise.all([
+    prisma.studentStatusEvent.findMany({ where: { studentId }, orderBy: [{ effectiveDate: "desc" }, { createdAt: "desc" }] }),
+    prisma.auditLog.findMany({ where: { studentId }, orderBy: { createdAt: "desc" }, take: 200 }),
+  ]);
+  const when = (d: Date) => d.toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+  return <div className="ops-split ops-split-even">
+    <section className="ops-card overflow-hidden">
+      <h2 className="ops-card-title">Status timeline<span className="ops-note">Join, stop, resume, leave</span></h2>
+      {events.length ? <ol className="divide-y divide-border">{events.map(e => <li key={e.id} className="flex gap-4 px-5 py-4">
+        <span className="w-24 shrink-0 text-sm tabular-nums text-muted">{e.effectiveDate}</span>
+        <div className="min-w-0"><p className="text-sm font-medium">{transitionLabel(e.fromStatus, e.toStatus)}</p>
+          <p className="ops-note">{e.fromStatus ? `${statusLabel(e.fromStatus)} → ` : ""}{statusLabel(e.toStatus)}{e.createdByName ? ` · by ${e.createdByName}` : ""}</p>
+          {e.reason && <p className="mt-1 text-sm">“{e.reason}”</p>}</div></li>)}</ol>
+        : <p className="ops-empty">No status changes recorded. Records imported before status tracking show their current status only.</p>}
+    </section>
+    <section className="ops-card overflow-hidden">
+      <h2 className="ops-card-title">Change history<span className="ops-note">Who changed what, old and new values</span></h2>
+      {audit.length ? <ol className="divide-y divide-border">{audit.map(a => { const changes = auditChanges(a.changes); return <li key={a.id} className="px-5 py-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><p className="text-sm font-medium">{a.summary}</p><p className="ops-note">{a.actorName} · {when(a.createdAt)}</p></div>
+        {changes.length > 0 && <dl className="mt-2 grid gap-1 text-sm">{changes.map(c => <div key={c.field} className="ops-diff-row">
+          <dt className="text-muted">{c.label}</dt><dd className="min-w-0 break-words"><span className="text-[var(--danger)] line-through decoration-1">{c.from ?? "empty"}</span> <span aria-hidden>→</span><span className="sr-only">changed to</span> <span className="font-medium text-[var(--success)]">{c.to ?? "empty"}</span></dd></div>)}</dl>}
+        {a.reason && <p className="mt-2 text-sm text-muted">Reason: “{a.reason}”</p>}</li>; })}</ol>
+        : <p className="ops-empty">No changes recorded since change tracking started.</p>}
+    </section>
+  </div>;
 }

@@ -20,7 +20,7 @@ export default async function NewInvoicePage() {
         title="New invoice"
         subtitle="Pick one student or many — bulk creates one invoice per student."
       />
-      <div className="px-4 md:px-10 pb-12 max-w-5xl mx-auto">
+      <div className="ops-page">
         <NewInvoiceForm
           action={createInvoice}
           students={students.map((s) => ({ id: s.id, name: s.name, parentName: s.parentName }))}

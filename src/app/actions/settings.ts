@@ -31,6 +31,9 @@ export async function updateOrgSettings(formData: FormData) {
     throw new Error("Attention window must be between 1 and 90 days.");
   }
 
+  const idleLogoutMinutes = Number(formData.get("idleLogoutMinutes") ?? 30);
+  if (!Number.isInteger(idleLogoutMinutes) || idleLogoutMinutes < 0 || idleLogoutMinutes > 480) throw new Error("Inactivity sign-out must be 0–480 minutes.");
+
   await prisma.orgSettings.update({
     where: { id: 1 },
     data: {
@@ -46,6 +49,8 @@ export async function updateOrgSettings(formData: FormData) {
       bankAccountNumber: String(formData.get("bankAccountNumber") ?? "").trim(),
       primaryColor,
       attentionDays,
+      idleLogoutMinutes,
+      parentPortalEnabled: formData.get("parentPortalEnabled") === "on",
       ...(logoUrl ? { logoUrl } : {}),
     },
   });

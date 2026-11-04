@@ -38,6 +38,10 @@ model OrgSettings {
   invoiceCounter    Int      @default(0)
   logoUrl           String   @default("")
   attentionDays     Int      @default(7)
+  // Parent document links stay closed until the centre switches them on.
+  parentPortalEnabled Boolean @default(false)
+  // Signed-in staff are signed out after this many idle minutes (0 = never).
+  idleLogoutMinutes Int      @default(30)
   updatedAt         DateTime @updatedAt
 }
 
@@ -153,19 +157,165 @@ model OutreachContactMethod {
   createdAt DateTime @default(now())
 }
 
+// `active` stays the billing-eligibility flag used by existing billing code.
+// It is derived from `status` (NEW/ACTIVE = true) by lib/student-lifecycle.ts.
 model Student {
   id              String                 @id @default(cuid())
+  studentCode     String?                @unique
   name            String
+  chineseName     String?
+  birthYear       Int?
+  dateOfBirth     String? // YYYY-MM-DD when known; birthYear is derived from it
+  gender          String?
+  school          String?
+  schoolLevel     String? // e.g. Standard 5, Form 1
+  address         String?
   parentName      String
   parentPhone     String
   parentEmail     String?
+  parentTelegram  String?
+  // Digits-only parent mobile; students sharing it form one family.
+  phoneKey        String                 @default("")
+  registeredOn    String? // YYYY-MM-DD
+  status          String                 @default("NEW")
+  marketingStatus String                 @default("NOT_ALLOWED")
   notes           String?
   active          Boolean                @default(true)
   createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @default(now()) @updatedAt
   invoices        Invoice[]
   enrollments     StudentEnrollment[]
   billingTeachers StudentBillingAccess[]
   payments        StudentPayment[]
+  statusEvents    StudentStatusEvent[]
+  attendance      AttendanceRecord[]
+  remarks         StudentRemark[]
+
+  @@index([phoneKey])
+  @@index([status])
+  @@index([birthYear])
+}
+
+model StudentStatusEvent {
+  id            String   @id @default(cuid())
+  studentId     String
+  student       Student  @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  fromStatus    String?
+  toStatus      String
+  effectiveDate String // YYYY-MM-DD
+  reason        String?
+  createdById   String?
+  createdByName String   @default("")
+  createdAt     DateTime @default(now())
+
+  @@index([studentId, effectiveDate])
+  @@index([effectiveDate])
+}
+
+// Shared notes on a student. TEAM = staff and the student's teachers;
+// STAFF = staff only.
+model StudentRemark {
+  id         String   @id @default(cuid())
+  studentId  String
+  student    Student  @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  body       String
+  audience   String   @default("TEAM")
+  authorId   String?
+  authorName String
+  authorRole String
+  createdAt  DateTime @default(now())
+
+  @@index([studentId, createdAt])
+}
+
+// Append-only change history: who changed what, old and new values, and why.
+model AuditLog {
+  id         String   @id @default(cuid())
+  entity     String
+  entityId   String
+  studentId  String?
+  action     String
+  summary    String
+  changes    Json     @default("[]")
+  reason     String?
+  actorId    String?
+  actorName  String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([studentId, createdAt])
+  @@index([createdAt])
+}
+
+model LoginEvent {
+  id        String   @id @default(cuid())
+  userId    String?
+  email     String
+  success   Boolean
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+}
+
+// One taught class meeting: a teacher's subject/form group on a date.
+// taughtById differs from teacherId when a replacement teacher took it.
+model ClassSession {
+  id          String             @id @default(cuid())
+  teacherId   String
+  teacher     Teacher            @relation("ScheduledSessions", fields: [teacherId], references: [id], onDelete: Restrict)
+  taughtById  String
+  taughtBy    Teacher            @relation("TaughtSessions", fields: [taughtById], references: [id], onDelete: Restrict)
+  feePlanId   String
+  feePlan     FeePlan            @relation(fields: [feePlanId], references: [id], onDelete: Restrict)
+  date        String // YYYY-MM-DD
+  startTime   String             @default("")
+  kind        String             @default("REGULAR") // REGULAR, REPLACEMENT, RESCHEDULED, SPECIAL
+  status      String             @default("HELD") // HELD or CANCELLED
+  note        String?
+  createdById String?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @default(now()) @updatedAt
+  records     AttendanceRecord[]
+
+  @@unique([teacherId, feePlanId, date, startTime])
+  @@index([date])
+  @@index([taughtById, date])
+}
+
+model AttendanceRecord {
+  id           String            @id @default(cuid())
+  sessionId    String
+  session      ClassSession      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      Student           @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  enrollmentId String?
+  enrollment   StudentEnrollment? @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+  status       String // PRESENT, ABSENT, LATE, EXCUSED
+  note         String?
+  markedById   String?
+  markedAt     DateTime          @default(now())
+
+  @@unique([sessionId, studentId])
+  @@index([studentId])
+}
+
+// Private parent document link for one family (students sharing phoneKey).
+// Only a SHA-256 hash of the link token is stored.
+model ParentAccess {
+  id          String    @id @default(cuid())
+  phoneKey    String
+  tokenHash   String    @unique
+  createdById String?
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  lastUsedAt  DateTime?
+  useCount    Int       @default(0)
+
+  @@index([phoneKey])
 }
 
 model LineItemPreset {
@@ -241,6 +391,7 @@ model FeePlan {
   rates        FeePlanRate[]
   enrollments  StudentEnrollment[]
   teacherRates TeacherSubjectRate[]
+  sessions     ClassSession[]
 }
 
 model FeePlanRate {
@@ -266,6 +417,7 @@ model StudentEnrollment {
   endMonth            String?
   items               InvoiceItem[]
   teachingAssignments TeachingAssignment[]
+  attendance          AttendanceRecord[]
 
   @@index([studentId, subjectId])
 }
@@ -307,6 +459,8 @@ model Teacher {
   statements      TeacherStatement[]
   collections     StudentPayment[]
   movements       TeacherFundMovement[]
+  sessions        ClassSession[]          @relation("ScheduledSessions")
+  taughtSessions  ClassSession[]          @relation("TaughtSessions")
 }
 
 model TeacherPayArrangement {

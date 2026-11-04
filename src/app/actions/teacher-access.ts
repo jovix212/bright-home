@@ -11,7 +11,7 @@ export async function saveTeacherAccess(_prev: ActionState, form: FormData): Pro
   const userId = String(form.get("userId") ?? "");
   if (!(await prisma.user.findFirst({ where: { id: userId, role: "TEACHER" } }))) return actionError("Choose a teacher account.");
   const keys = [...new Set(form.getAll("permissions").map(String))];
-  if (keys.some(key => !(TEACHER_BILLING_KEYS as readonly string[]).includes(key))) return actionError("Only monthly billing permissions can be granted here.");
+  if (keys.some(key => !(TEACHER_BILLING_KEYS as readonly string[]).includes(key))) return actionError("Only billing and unpaid-month permissions can be granted here.");
   if (keys.includes("invoice.misc.add") && !keys.includes("invoice.monthly.create")) return actionError("Allow invoice issuing before granting miscellaneous charges.");
   const studentIds = [...new Set(form.getAll("studentId").map(String))];
   if (studentIds.length > 1000 || await prisma.student.count({ where: { id: { in: studentIds } } }) !== studentIds.length) return actionError("Invalid student assignment.");

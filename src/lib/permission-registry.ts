@@ -6,6 +6,12 @@ export const ALL_PERMISSIONS = [
   { key: "teacher.collection.manage", label: "Record teacher handovers", description: "Record verified money handed from teachers to the centre", category: "teachers", sortOrder: 6, feature: "teachers" },
   { key: "student.subject.manage", label: "Manage student subjects", description: "Assign subjects and change enrolment dates", category: "students", sortOrder: 4, feature: "tuitionBilling" },
   { key: "student.progress", label: "Advance students by one year", description: "Preview and advance subjects to the next form with dated teacher carry-forward", category: "students", sortOrder: 5, feature: "tuitionBilling" },
+  { key: "student.lifecycle", label: "Change student status", description: "Record joins, stops, resumptions, withdrawals and graduations with an effective date and reason", category: "students", sortOrder: 6, feature: "students" },
+  { key: "student.import", label: "Import students", description: "Preview and import student records from the Excel template", category: "students", sortOrder: 7, feature: "students" },
+  { key: "parent.access.manage", label: "Create parent document links", description: "Create or revoke private links that let a family view their invoices and receipts", category: "students", sortOrder: 8, feature: "invoicing" },
+  { key: "attendance.manage", label: "Manage attendance", description: "Create class sessions, mark attendance and record replacement teachers for any class", category: "attendance", sortOrder: 1, feature: "teachers" },
+  { key: "audit.view", label: "View change history & sign-ins", description: "See who changed what, old and new values, and sign-in activity", category: "admin", sortOrder: 2 },
+  { key: "student.outstanding.view", label: "See unpaid months", description: "See which months are unpaid for assigned students (teachers) or all students (staff)", category: "invoicing", sortOrder: 7, feature: "studentAccounts" },
   { key: "fee.manage", label: "Manage subject fees", description: "Edit subjects and dated prices for each school form", category: "settings", sortOrder: 2, feature: "tuitionBilling" },
 
   { key: "teacher.view", label: "View Teachers", description: "View centre teacher workload, earnings and reconciliation", category: "teachers", sortOrder: 1, feature: "teachers" },

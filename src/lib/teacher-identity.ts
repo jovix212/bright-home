@@ -1,6 +1,18 @@
 import { saveTeacherSubjects } from "./teacher-subjects";
 import type { Prisma } from "@/generated/prisma/client";
 import { assertFinanceAccess, assertTeacherEditable } from "./teacher-service";
+import { eligibleMonth } from "./tuition-calculation";
+
+// Assignment recovery only adds capabilities. Read the current tags inside
+// the transaction so a stale editor cannot remove another staff member's work.
+export async function addTeacherTeachingSubjects(tx: Prisma.TransactionClient, actorId: string, input: { teacherId: string; month: string; subjectIds: string[] }) {
+  await assertFinanceAccess(tx, actorId, "teacher.manage");
+  const teacher = await tx.teacher.findUniqueOrThrow({ where: { id: input.teacherId }, include: { subjectTags: true } });
+  if (!eligibleMonth(teacher.startMonth, teacher.endMonth, input.month)) throw new Error("Choose a teacher who is teaching during the selected month.");
+  const subjectIds = [...new Set([...teacher.subjectTags.map(tag => tag.subjectId), ...input.subjectIds])];
+  await saveTeacherSubjects(tx, teacher.id, subjectIds);
+  return { teacherId: teacher.id, subjectIds };
+}
 
 type TeacherInput = {
   id: string; name: string; startMonth: string; endMonth: string; notes: string;

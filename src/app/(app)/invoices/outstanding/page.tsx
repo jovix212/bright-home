@@ -1,0 +1,102 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/db";
+import { requireUser, hasPermission } from "@/lib/auth";
+import { requireFeature } from "@/config/feature-guards";
+import { PageHeader } from "@/components/PageHeader";
+import { formatRM } from "@/lib/format";
+import { invoiceBalance, currentMonth, roundMoney } from "@/lib/teacher-calculation";
+import { eligibleMonth } from "@/lib/tuition-calculation";
+import { AGE_BUCKETS, AGE_LABELS, AGE_TONES, ageBucket, isAgeBucket, type AgeBucket } from "@/lib/outstanding";
+import { StatusPill } from "@/components/students/StudentLifecycle";
+
+function dateMonth(d: Date) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit" }).format(d).slice(0, 7);
+}
+
+export default async function OutstandingPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  requireFeature("studentAccounts");
+  const user = await requireUser();
+  const teacher = user.role === "TEACHER";
+  let ownTeacherId: string | null = null;
+  if (teacher) {
+    if (!(await hasPermission(user, "student.outstanding.view"))) notFound();
+    ownTeacherId = (await prisma.teacher.findUnique({ where: { userId: user.id } }))?.id ?? null;
+    if (!ownTeacherId) notFound();
+  } else if (!(await hasPermission(user, "student.outstanding.view")) && !(await hasPermission(user, "account.manage")) && !(await hasPermission(user, "report.view"))) notFound();
+  const sp = await searchParams;
+  const month = currentMonth();
+  const bucket = isAgeBucket(sp.age) ? sp.age : "";
+  const teacherId = ownTeacherId ?? (sp.teacherId || "");
+  const subjectId = sp.subjectId || "";
+  const q = (sp.q ?? "").trim().slice(0, 80);
+
+  const [invoices, teachers, subjects] = await Promise.all([
+    prisma.invoice.findMany({
+      where: { status: { notIn: ["DRAFT", "PAID"] }, ...(q ? { student: { OR: [{ name: { contains: q, mode: "insensitive" } }, { parentName: { contains: q, mode: "insensitive" } }, { parentPhone: { contains: q } }] } } : {}) },
+      include: { items: { select: { amount: true, enrollment: { select: { subjectId: true } } } }, allocations: { select: { amount: true } },
+        student: { select: { id: true, name: true, studentCode: true, parentName: true, parentPhone: true, status: true,
+          enrollments: { select: { subjectId: true, startMonth: true, endMonth: true, subject: { select: { name: true } }, teachingAssignments: { select: { teacherId: true, startMonth: true, endMonth: true, teacher: { select: { name: true } } } } } } } } },
+    }),
+    teacher ? Promise.resolve([]) : prisma.teacher.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    prisma.subject.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+  ]);
+
+  type Row = { student: (typeof invoices)[number]["student"]; months: { month: string; invoiceId: string; number: number; due: number; bucket: AgeBucket }[]; total: number; teachers: string[] };
+  const byStudent = new Map<string, Row>();
+  for (const inv of invoices) {
+    const b = invoiceBalance(inv);
+    if (b.due <= 0) continue;
+    const service = inv.billingMonth ?? dateMonth(inv.issueDate);
+    const s = inv.student;
+    // Teacher scope: students this teacher taught in that service month (or now).
+    const taught = (tid: string) => s.enrollments.some(e => e.teachingAssignments.some(a => a.teacherId === tid && (eligibleMonth(a.startMonth, a.endMonth, service) || eligibleMonth(a.startMonth, a.endMonth, month))));
+    if (teacherId && !taught(teacherId)) continue;
+    if (subjectId && !inv.items.some(i => i.enrollment?.subjectId === subjectId) && !s.enrollments.some(e => e.subjectId === subjectId && eligibleMonth(e.startMonth, e.endMonth, service))) continue;
+    const ageB = ageBucket(service, month);
+    if (bucket && ageB !== bucket) continue;
+    const row = byStudent.get(s.id) ?? { student: s, months: [], total: 0, teachers: [...new Set(s.enrollments.flatMap(e => e.teachingAssignments.filter(a => eligibleMonth(a.startMonth, a.endMonth, month)).map(a => a.teacher.name)))] };
+    row.months.push({ month: service, invoiceId: inv.id, number: inv.number, due: b.due, bucket: ageB });
+    row.total = roundMoney(row.total + b.due);
+    byStudent.set(s.id, row);
+  }
+  const rows = [...byStudent.values()].map(r => ({ ...r, months: r.months.sort((a, b) => a.month.localeCompare(b.month)) }))
+    .sort((a, b) => a.months[0].month.localeCompare(b.months[0].month) || b.total - a.total);
+  const totals = Object.fromEntries(AGE_BUCKETS.map(k => [k, roundMoney(rows.flatMap(r => r.months).filter(m => m.bucket === k).reduce((s, m) => s + m.due, 0))])) as Record<AgeBucket, number>;
+  const grand = roundMoney(rows.reduce((s, r) => s + r.total, 0));
+  const link = (extra: Record<string, string>) => { const p = new URLSearchParams({ ...(q ? { q } : {}), ...(teacherId && !teacher ? { teacherId } : {}), ...(subjectId ? { subjectId } : {}), ...(bucket ? { age: bucket } : {}), ...extra }); for (const [k, v] of [...p]) if (!v) p.delete(k); return `/invoices/outstanding?${p}`; };
+
+  return <>
+    <PageHeader wide title={teacher ? "Unpaid months · my students" : "Outstanding fees"}
+      subtitle={teacher ? "Students you teach who still have unpaid months, so you can remind parents." : "Unpaid issued invoices by age. Colour shows how long each month has been outstanding."} />
+    <div className="ops-page space-y-5">
+      <nav className="ops-status-strip" aria-label="Filter by age">
+        <Link href={link({ age: "" })} aria-current={!bucket ? "true" : undefined}><span>All outstanding</span><strong>{formatRM(grand)}</strong></Link>
+        {AGE_BUCKETS.map(k => <Link key={k} href={link({ age: k })} aria-current={bucket === k ? "true" : undefined} data-tone={AGE_TONES[k]}><span>{AGE_LABELS[k]}</span><strong>{formatRM(totals[k])}</strong></Link>)}
+      </nav>
+      <form method="get" className="ops-card p-4"><div className="ops-filter-row">
+        {bucket && <input type="hidden" name="age" value={bucket} />}
+        <label className="ops-label ops-filter-search">Student or parent<input className="ops-field" name="q" defaultValue={q} placeholder="Name or mobile" /></label>
+        {!teacher && <label className="ops-label">Teacher<select className="ops-field" name="teacherId" defaultValue={teacherId}><option value="">All teachers</option>{teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
+        <label className="ops-label">Subject<select className="ops-field" name="subjectId" defaultValue={subjectId}><option value="">All subjects</option>{subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <div className="flex items-end"><button className="ops-button-primary w-full">Apply filters</button></div>
+      </div></form>
+      <section className="ops-card overflow-hidden">
+        <h2 className="ops-card-title">{rows.length} student{rows.length === 1 ? "" : "s"} with unpaid months<span className="ops-note">Oldest first</span></h2>
+        <div className="ops-scroll"><table className="ops-table"><thead><tr><th>Student</th><th>Parent</th>{!teacher && <th>Teacher</th>}<th>Unpaid months</th><th className="text-right">Outstanding</th></tr></thead><tbody>
+          {rows.map(r => <tr key={r.student.id}>
+            <td>{teacher ? <span className="font-medium">{r.student.name}</span> : <Link className="ops-link font-medium" href={`/students/${r.student.id}?tab=account`}>{r.student.name}</Link>}<span className="block ops-note">{r.student.studentCode}</span>{r.student.status !== "ACTIVE" && <span className="mt-1 inline-block"><StatusPill status={r.student.status} /></span>}</td>
+            <td>{r.student.parentName}<span className="block ops-note">{r.student.parentPhone}</span></td>
+            {!teacher && <td className="text-sm">{r.teachers.join(", ") || <span className="text-muted">—</span>}</td>}
+            <td><div className="flex flex-wrap gap-1.5">{r.months.map(m => teacher
+              ? <span key={m.invoiceId} className="ops-pill" data-tone={AGE_TONES[m.bucket]} title={`${formatRM(m.due)} unpaid`}>{m.month}</span>
+              : <Link key={m.invoiceId} href={`/invoices/${m.invoiceId}`} className="ops-pill" data-tone={AGE_TONES[m.bucket]} title={`Invoice #${m.number} · ${formatRM(m.due)} unpaid`}>{m.month} · {formatRM(m.due)}</Link>)}</div></td>
+            <td className="text-right tabular-nums font-semibold">{formatRM(r.total)}</td>
+          </tr>)}
+          {!rows.length && <tr><td colSpan={teacher ? 4 : 5} className="ops-empty">No outstanding fees match these filters.</td></tr>}
+        </tbody></table></div>
+      </section>
+      <p className="ops-note">Age is counted from each invoice’s service month to {month}. Drafts and fully paid invoices are excluded. Partly paid invoices show the remaining amount.</p>
+    </div>
+  </>;
+}

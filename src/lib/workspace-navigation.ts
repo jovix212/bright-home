@@ -1,4 +1,6 @@
 /** Presentation only. Route/action permissions remain enforced on the server. */
+import { safeReturnLocation, safeEarningsReturnLocation } from "./return-location";
+
 export type Workspace = "students" | "teachers";
 export type NavigationItem = { href: string; label: string; icon: string };
 export type NavigationAccess = {
@@ -8,6 +10,7 @@ export type NavigationAccess = {
   canManageTeachers: boolean;
   canViewReports: boolean;
   canViewOutreach: boolean;
+  canViewOutstanding?: boolean;
   teacherId?: string;
 };
 export type NavigationFeatures = {
@@ -17,18 +20,15 @@ export type NavigationFeatures = {
 export type WorkspaceMemory = {
   workspace: Workspace;
   destinations: Partial<Record<Workspace, string>>;
+  reports?: string;
 };
 
 const within = (path: string, root: string) => path === root || path.startsWith(`${root}/`);
 const validMonth = (month: string | null | undefined): month is string => Boolean(month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month));
 
-export function workspaceForLocation(pathname: string, search = ""): Workspace | null {
-  if (within(pathname, "/teachers")) return "teachers";
+export function workspaceForLocation(pathname: string): Workspace | null {
+  if (within(pathname, "/teachers") || within(pathname, "/attendance")) return "teachers";
   if (["/students", "/invoices", "/payments"].some(root => within(pathname, root))) return "students";
-  if (within(pathname, "/reports")) {
-    const kind = new URLSearchParams(search).get("kind");
-    return kind === "teachers" || kind === "teacher" ? "teachers" : "students";
-  }
   return null;
 }
 
@@ -38,14 +38,17 @@ export function workspaceNavigation(access: NavigationAccess, features: Navigati
   if (features.tuitionBilling && access.canIssueMonthlyInvoices) students.push({ href: "/invoices/monthly", label: "Monthly billing", icon: "invoice" });
   if (features.students) students.push({ href: "/students", label: "Students", icon: "users" });
   if (features.invoicing) students.push({ href: "/invoices", label: "Invoices & receipts", icon: "invoice" });
-  if (features.reports && access.canViewReports && !teacher) students.push({ href: "/reports?kind=enrolment", label: "Student reports", icon: "reports" });
+  if (features.invoicing && access.canViewOutstanding) students.push({ href: "/invoices/outstanding", label: teacher ? "Unpaid months" : "Outstanding fees", icon: "reports" });
   if (features.teachers && access.canViewTeachers) {
     teachers.push({ href: teacher && access.teacherId ? `/teachers/${encodeURIComponent(access.teacherId)}` : "/teachers", label: teacher ? "My teaching & pay" : "Teachers", icon: "teaching" });
+    teachers.push({ href: "/teachers/pay", label: teacher ? "My monthly pay" : "Monthly pay", icon: "invoice" });
+    teachers.push({ href: "/teachers/movement", label: teacher ? "My student headcount" : "Student headcount", icon: "reports" });
+    if (features.teachers) teachers.push({ href: "/attendance", label: teacher ? "My classes & attendance" : "Attendance", icon: "assignments" });
     if (access.canManageTeachers && !teacher) teachers.push({ href: "/teachers/assignments", label: "Teaching assignments", icon: "assignments" });
   }
-  // Report access is independent of permission to open teacher profiles.
-  if (features.teachers && features.reports && access.canViewReports && !teacher) teachers.push({ href: "/reports?kind=teachers", label: "Teacher reports", icon: "reports" });
   const shared: NavigationItem[] = [{ href: "/", label: "Today", icon: "home" }];
+  // Centre reports are independent of both operational workspaces/profile access.
+  if (features.reports && access.canViewReports && !teacher) shared.push({ href: "/reports", label: "Reports", icon: "reports" });
   if (features.expenses && !teacher) shared.push({ href: "/expenses", label: "Expenses", icon: "expense" });
   if (features.outreach && access.canViewOutreach && !teacher) shared.push({ href: "/outreach", label: "Outreach", icon: "outreach" });
   return { students, teachers, shared };
@@ -56,29 +59,44 @@ export function rememberWorkspaceLocation(href: string, workspace: Workspace, ac
   if (!href.startsWith("/") || href.startsWith("//") || href.includes("\\") || href.length > 2048) return null;
   const url = new URL(href, "https://workspace.invalid");
   const path = url.pathname;
-  if (workspaceForLocation(path, url.search) !== workspace) return null;
+  if (workspaceForLocation(path) !== workspace) return null;
   if (/\/(new|edit|print)(\/|$)/.test(path)) return null;
-  const menu = workspaceNavigation(access, features)[workspace];
-  const kind = url.searchParams.get("kind") ?? "overview";
-  const reports = path === "/reports" && menu.some(item => item.href.startsWith("/reports?"))
-    && (workspace === "teachers" ? kind === "teachers" : ["overview", "enrolment", "billing", "finance"].includes(kind));
-  let allowed = reports;
+  let allowed = false;
   if (workspace === "students") {
     allowed ||= within(path, "/invoices/monthly")
       ? path === "/invoices/monthly" && features.tuitionBilling && access.canIssueMonthlyInvoices
       : (features.invoicing && /^\/invoices(?:\/[^/]+)?$/.test(path)) || (features.students && /^\/students(?:\/[^/]+)?$/.test(path));
   } else if (features.teachers && access.canViewTeachers) {
-    allowed ||= path === "/teachers/assignments" ? access.canManageTeachers && access.userRole !== "TEACHER"
+    allowed ||= path === "/teachers/pay" || path === "/teachers/movement" ? true : path === "/teachers/assignments" ? access.canManageTeachers && access.userRole !== "TEACHER"
       : access.userRole === "TEACHER" ? Boolean(access.teacherId && path === `/teachers/${encodeURIComponent(access.teacherId)}`)
       : /^\/teachers(?:\/[^/]+)?$/.test(path);
   }
   if (!allowed) return null;
+  if (path === "/teachers/pay" && access.userRole === "TEACHER" && url.searchParams.has("teacherId") && url.searchParams.get("teacherId") !== access.teacherId) return null;
+  if (access.userRole === "TEACHER" && ["setup", "details", "access"].includes(url.searchParams.get("tab") ?? "")) return null;
   const clean = new URLSearchParams();
-  for (const key of ["month", "window", "kind", "subjectId", "level", "teacherId", "tab", "plan", "q", "page", "status"]) {
+  for (const key of ["month", "window", "kind", "section", "view", "year", "subjectId", "level", "teacherId", "tab", "plan", "q", "page", "status"]) {
     const value = url.searchParams.get(key);
-    if (value && value.length <= 160 && (key !== "month" || validMonth(value))) clean.set(key, value);
+    if (value && value.length <= 160 && (key !== "month" || validMonth(value))
+      && (key !== "view" || ["month", "year"].includes(value))
+      && (key !== "year" || /^(?:19|[2-9]\d)\d{2}$/.test(value))
+      && (key !== "section" || ["students", "trend", "earnings", "collections", "basis", "profile", "rules", "assignments"].includes(value))) clean.set(key, value);
   }
   return path + (clean.size ? `?${clean}` : "");
+}
+
+/** Shared report preferences never select an authorization scope or a workspace. */
+export function rememberReportsLocation(href: string, access: NavigationAccess, features: NavigationFeatures): string | null {
+  if (!features.reports || !access.canViewReports || access.userRole === "TEACHER") return null;
+  const safe = safeReturnLocation(href);
+  if (!safe) return null;
+  const url = new URL(safe, "https://workspace.invalid");
+  if (url.pathname !== "/reports") return null;
+  if (url.searchParams.get("section") === "earnings") return features.teachers ? safeEarningsReturnLocation(safe) : null;
+  const kind = url.searchParams.get("kind") ?? "overview";
+  if (!["enrolment", "teachers"].includes(kind)
+    && ["subjectId", "level", "teacherId"].some(key => url.searchParams.has(key))) return null;
+  return safe;
 }
 
 export function readWorkspaceMemory(raw: string | null, access: NavigationAccess, features: NavigationFeatures): WorkspaceMemory {
@@ -95,8 +113,19 @@ export function readWorkspaceMemory(raw: string | null, access: NavigationAccess
         if (safe) result.destinations[mode] = safe;
       }
     }
+    if (typeof value.reports === "string") {
+      const safe = rememberReportsLocation(value.reports, access, features);
+      if (safe) result.reports = safe;
+    }
   } catch { /* Missing/blocked/stale browser storage must not block navigation. */ }
   return result;
+}
+
+export function reportsDestination(memory: WorkspaceMemory, access: NavigationAccess, features: NavigationFeatures, month?: string | null): string | null {
+  const saved = memory.reports && rememberReportsLocation(memory.reports, access, features);
+  if (saved) return saved;
+  if (!rememberReportsLocation("/reports", access, features)) return null;
+  return validMonth(month) ? `/reports?month=${month}` : "/reports";
 }
 
 export function workspaceDestination(mode: Workspace, memory: WorkspaceMemory, access: NavigationAccess, features: NavigationFeatures, month?: string | null): string | null {

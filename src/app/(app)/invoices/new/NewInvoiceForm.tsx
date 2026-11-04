@@ -73,7 +73,7 @@ export function NewInvoiceForm({
   const cellInputCls = "w-full px-2.5 py-1.5 rounded-lg border border-border focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 text-sm transition";
 
   return (
-    <form action={formAction} className="space-y-5 max-w-5xl">
+    <form action={formAction} className="space-y-5">
       <FormError message={state.status === "error" ? state.message : undefined} />
       {/* Hidden inputs */}
       {selected.map((id) => (

@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { ExpenseForm } from "../ExpenseForm";
-import { updateExpense, deleteExpense } from "@/app/actions/expenses";
+import { deleteExpense } from "@/app/actions/expenses";
+import { ExpenseEditorButton, ExpenseEditorNotice } from "@/components/operations/ExpenseEditor";
 import { ConfirmSubmit } from "@/components/ConfirmDialog";
 import { CreatorChip } from "@/components/CreatorChip";
 import type { CreatorBadge } from "@/components/CreatorChip";
@@ -24,8 +23,6 @@ type Expense = {
   createdAt: Date;
   updatedAt: Date;
 };
-
-type Category = { id: string; name: string };
 
 function formatDate(d: Date) {
   return new Date(d).toLocaleDateString("en-MY", { day: "2-digit", month: "long", year: "numeric" });
@@ -49,26 +46,22 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 
 export function ExpenseDetailClient({
   expense,
-  categories,
   canEdit,
   canDelete,
   creator,
   updater,
 }: {
   expense: Expense;
-  categories: Category[];
   canEdit: boolean;
   canDelete: boolean;
   creator?: CreatorBadge;
   updater?: CreatorBadge;
 }) {
-  const [editing, setEditing] = useState(false);
-
   const showUpdater = updater && expense.createdById !== expense.updatedById;
 
   return (
     <div className="space-y-4">
-      {!editing ? (
+      <ExpenseEditorNotice showLink={false} />
         <>
           {/* ── Main card ── */}
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-5">
@@ -134,12 +127,11 @@ export function ExpenseDetailClient({
           {/* ── Actions ── */}
           <div className="flex gap-2">
             {canEdit && (
-              <button
-                onClick={() => setEditing(true)}
+              <ExpenseEditorButton expenseId={expense.id}
                 className="px-4 py-2 text-sm font-medium rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white transition"
               >
                 Edit
-              </button>
+              </ExpenseEditorButton>
             )}
             {canDelete && (
               <form action={deleteExpense}>
@@ -155,24 +147,6 @@ export function ExpenseDetailClient({
             )}
           </div>
         </>
-      ) : (
-        <>
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
-            <ExpenseForm
-              action={updateExpense}
-              categories={categories}
-              expense={expense}
-              submitLabel="Save changes"
-            />
-          </div>
-          <button
-            onClick={() => setEditing(false)}
-            className="text-sm text-[var(--muted)] hover:text-[var(--foreground)] transition"
-          >
-            ← Cancel
-          </button>
-        </>
-      )}
     </div>
   );
 }

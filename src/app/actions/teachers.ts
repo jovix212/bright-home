@@ -1,26 +1,53 @@
 "use server";
 import { z } from "zod";
+import { passwordProblem, PASSWORD_HINT } from "@/lib/password-policy";
 import { revalidatePath } from "next/cache";
-import { hashPassword, requirePermission } from "@/lib/auth";
+import { hashPassword, hasPermission, requirePermission, requireUser } from "@/lib/auth";
 import { requireFeature } from "@/config/feature-guards";
 import { type ActionState, actionError } from "@/lib/forms";
 import { validMonth, eligibleMonth, monthsOverlap } from "@/lib/tuition-calculation";
 import { calculateTeacher, currentDate, currentMonth, money, settlementAmounts } from "@/lib/teacher-calculation";
-import { teacherInclude, teacherMonth, serializable, assertTeacherEditable, heldByTeacher, retainedAvailableOn, assertFinanceAccess } from "@/lib/teacher-service";
+import { teacherInclude, teacherMonth, serializable, assertTeacherEditable, heldByTeacher, retainedAvailableOn, assertFinanceAccess, endTeacherTeachingAssignment } from "@/lib/teacher-service";
 import { isValidDateInput } from "@/lib/date-range";
 import { setFlash } from "@/lib/flash";
 import { redirect } from "next/navigation";
-import { saveTeacherIdentity, saveTeacherSignIn } from "@/lib/teacher-identity";
+import { addTeacherTeachingSubjects, saveTeacherIdentity, saveTeacherSignIn } from "@/lib/teacher-identity";
+import type { ContextMutationState } from "@/lib/context-forms";
+import { saveTeacherCommission } from "@/lib/teacher-commission";
+import { saveDatedTeacherPayArrangement } from "@/lib/teacher-pay-arrangement";
 
 const month = z.string().refine(validMonth, "Choose a valid month.");
 const amount = z.coerce.number().finite().min(0).max(100_000_000).refine(n => { try { money(n); return true; } catch { return false; } }, "Use at most two decimal places.");
 const id = z.string().min(1);
+const assignmentEndInput = z.object({ id, endMonth: month });
+const payArrangementInput = z.object({ teacherId: id, effectiveMonth: month, mode: z.enum(["COMMISSION", "SALARY"], { error: "Choose salary or subject commission." }), salary: amount });
+const commissionInput = z.object({ teacherId: id, effectiveMonth: month, rates: z.array(z.object({ feePlanId: id, mode: z.enum(["PERCENT", "FIXED"]), value: amount })).min(1, "Edit at least one commission rule.").max(500) });
+function parseCommission(form: FormData) {
+  const data = commissionInput.parse({ ...Object.fromEntries(form), rates: JSON.parse(String(form.get("rates") || "[]")) });
+  if (new Set(data.rates.map(r => r.feePlanId)).size !== data.rates.length) throw new Error("A subject/form appears more than once.");
+  return data;
+}
 async function manager(key = "teacher.manage") { requireFeature("teachers"); const user = await requirePermission(key); if (user.role === "TEACHER") throw new Error("Finance management permission required."); return user; }
 function failure(error: unknown): ActionState {
   if (error instanceof z.ZodError) return actionError(error.issues[0]?.message ?? "Check the form.");
   return actionError((error as { code?: string }).code === "P2002" ? "That entry already exists. Reload to see the saved record." : error instanceof Error ? error.message : "Unable to save. Try again.");
 }
 function refresh() { revalidatePath("/teachers", "layout"); revalidatePath("/reports"); revalidatePath("/students", "layout"); }
+
+export async function addTeacherSubjectsInPlace(_state: ContextMutationState<{ teacherId: string; subjectIds: string[] }>, form: FormData): Promise<ContextMutationState<{ teacherId: string; subjectIds: string[] }>> {
+  const user = await requireUser();
+  try {
+    requireFeature("teachers");
+    if (user.role === "TEACHER" || !(await hasPermission(user, "teacher.manage"))) throw new Error("Teacher profile permission is required to update teaching subjects.");
+    const input = z.object({ teacherId: id, month, subjectIds: z.array(id).min(1, "Choose at least one teaching subject.").max(100) }).parse({ ...Object.fromEntries(form), subjectIds: form.getAll("subjectId").map(String) });
+    const result = await serializable(tx => addTeacherTeachingSubjects(tx, user.id, input));
+    refresh();
+    return { status: "success", result };
+  } catch (error) {
+    const state = failure(error);
+    return { status: "error", message: state.status === "error" ? state.message : "Unable to update teaching subjects." };
+  }
+}
 
 export async function saveTeacher(_state: ActionState, form: FormData): Promise<ActionState> {
   const user = await manager();
@@ -34,7 +61,7 @@ export async function saveTeacher(_state: ActionState, form: FormData): Promise<
     let login: { email: string; password: string } | undefined;
     if (form.get("enableLogin") === "yes") {
       await requirePermission("user.manage");
-      const credentials = z.object({ email: z.string().trim().toLowerCase().email("Enter a valid sign-in email."), password: z.string().min(6, "Use at least 6 characters for the password.").max(200) }).parse({ email: form.get("email"), password: form.get("password") });
+      const credentials = z.object({ email: z.string().trim().toLowerCase().email("Enter a valid sign-in email."), password: z.string().refine(v => !passwordProblem(v), PASSWORD_HINT).max(200) }).parse({ email: form.get("email"), password: form.get("password") });
       login = { email: credentials.email, password: await hashPassword(credentials.password) };
     }
     teacherId = await serializable(tx => saveTeacherIdentity(tx, user.id, { ...data, login }));
@@ -47,7 +74,7 @@ export async function saveTeacherLogin(_state: ActionState, form: FormData): Pro
   requireFeature("teachers"); const user = await requirePermission("user.manage");
   try {
     const data = z.object({ teacherId: id, email: z.string().trim().toLowerCase().email("Enter a valid sign-in email."), active: z.enum(["true", "false"]).transform(v => v === "true"),
-      password: z.string().max(200).refine(v => !v || v.length >= 6, "Use at least 6 characters for the password.") }).parse(Object.fromEntries(form));
+      password: z.string().max(200).refine(v => !v || !passwordProblem(v), PASSWORD_HINT) }).parse(Object.fromEntries(form));
     const password = data.password ? await hashPassword(data.password) : undefined;
     await serializable(tx => saveTeacherSignIn(tx, user.id, { ...data, password }));
   } catch (error) { return failure(error); }
@@ -56,36 +83,46 @@ export async function saveTeacherLogin(_state: ActionState, form: FormData): Pro
 export async function savePayArrangement(_state: ActionState, form: FormData): Promise<ActionState> {
   const user = await manager("teacher.rules.manage");
   try {
-    const data = z.object({ teacherId: id, effectiveMonth: month, mode: z.enum(["COMMISSION", "SALARY"]), salary: amount }).parse(Object.fromEntries(form));
-    await serializable(async tx => {
-      await assertFinanceAccess(tx, user.id, "teacher.rules.manage");
-      await assertTeacherEditable(tx, data.teacherId, data.effectiveMonth);
-      const teacher = await tx.teacher.findUniqueOrThrow({ where: { id: data.teacherId } });
-      if (!eligibleMonth(teacher.startMonth, teacher.endMonth, data.effectiveMonth)) throw new Error("Choose a month within the teacher's employment period.");
-      await tx.teacherPayArrangement.create({ data: { ...data, salary: data.mode === "SALARY" ? data.salary : 0 } });
-    });
+    const data = payArrangementInput.parse(Object.fromEntries(form));
+    await serializable(tx => saveDatedTeacherPayArrangement(tx, user.id, data));
   } catch (error) { return failure(error); }
   refresh(); await setFlash("Dated pay arrangement saved"); return { status: "idle" };
+}
+export async function savePayArrangementInPlace(_state: ContextMutationState<{ teacherId: string; effectiveMonth: string }>, form: FormData): Promise<ContextMutationState<{ teacherId: string; effectiveMonth: string }>> {
+  const user = await requireUser();
+  try {
+    requireFeature("teachers");
+    if (user.role === "TEACHER" || !(await hasPermission(user, "teacher.rules.manage"))) throw new Error("Teacher pay-rule permission is required to update pay arrangements.");
+    const data = payArrangementInput.parse(Object.fromEntries(form));
+    const result = await serializable(tx => saveDatedTeacherPayArrangement(tx, user.id, data));
+    refresh();
+    return { status: "success", result };
+  } catch (error) {
+    const state = failure(error);
+    return { status: "error", message: state.status === "error" ? state.message : "Unable to save pay arrangement." };
+  }
 }
 export async function saveTeacherRates(_state: ActionState, form: FormData): Promise<ActionState> {
   const user = await manager("teacher.rules.manage");
   try {
-    const data = z.object({ teacherId: id, effectiveMonth: month, rates: z.array(z.object({ feePlanId: id, mode: z.enum(["PERCENT", "FIXED"]), value: amount })).min(1).max(500) }).parse({ ...Object.fromEntries(form), rates: JSON.parse(String(form.get("rates") || "[]")) });
-    if (new Set(data.rates.map(r => r.feePlanId)).size !== data.rates.length) throw new Error("A subject/form appears more than once.");
-    await serializable(async tx => {
-      await assertFinanceAccess(tx, user.id, "teacher.rules.manage");
-      await assertTeacherEditable(tx, data.teacherId, data.effectiveMonth);
-      for (const rate of data.rates) {
-        if (rate.mode === "PERCENT" && rate.value > 100) throw new Error("Percentage must be between 0 and 100.");
-        if (!(await tx.feePlan.findFirst({ where: { id: rate.feePlanId, active: true, subject: { active: true, teachers: { some: { teacherId: data.teacherId } } } } }))) throw new Error("Choose an active fee for one of this teacher’s tagged subjects. Reload the table.");
-        const existing = await tx.teacherSubjectRate.findUnique({ where: { teacherId_feePlanId_effectiveMonth: { teacherId: data.teacherId, feePlanId: rate.feePlanId, effectiveMonth: data.effectiveMonth } } });
-        if (existing) {
-          if (existing.mode !== rate.mode || existing.value !== rate.value) throw new Error("A different rule is already saved for this month. Add a new effective month to retain history.");
-        } else await tx.teacherSubjectRate.create({ data: { ...rate, teacherId: data.teacherId, effectiveMonth: data.effectiveMonth } });
-      }
-    });
+    const data = parseCommission(form);
+    await serializable(tx => saveTeacherCommission(tx, user.id, data));
   } catch (error) { return failure(error); }
   refresh(); await setFlash("Subject commission rules saved"); return { status: "idle" };
+}
+export async function saveTeacherRatesInPlace(_state: ContextMutationState<{ teacherId: string; effectiveMonth: string }>, form: FormData): Promise<ContextMutationState<{ teacherId: string; effectiveMonth: string }>> {
+  const user = await requireUser();
+  try {
+    requireFeature("teachers");
+    if (user.role === "TEACHER" || !(await hasPermission(user, "teacher.rules.manage"))) throw new Error("Teacher pay-rule permission is required to update commission rules.");
+    const data = parseCommission(form);
+    const result = await serializable(tx => saveTeacherCommission(tx, user.id, data));
+    refresh();
+    return { status: "success", result };
+  } catch (error) {
+    const state = failure(error);
+    return { status: "error", message: state.status === "error" ? state.message : "Unable to save commission rules." };
+  }
 }
 export async function assignTeacher(_state: ActionState, form: FormData): Promise<ActionState> {
   const user = await manager("teacher.assign");
@@ -124,16 +161,24 @@ export async function assignTeacher(_state: ActionState, form: FormData): Promis
 export async function endTeachingAssignment(_state: ActionState, form: FormData): Promise<ActionState> {
   const user = await manager("teacher.assign");
   try {
-    const data = z.object({ id, endMonth: month }).parse(Object.fromEntries(form));
-    await serializable(async tx => {
-      await assertFinanceAccess(tx, user.id, "teacher.assign");
-      const assignment = await tx.teachingAssignment.findUniqueOrThrow({ where: { id: data.id } });
-      if (data.endMonth <= assignment.startMonth || (assignment.endMonth && data.endMonth > assignment.endMonth)) throw new Error("Choose an end month after the first month, no later than an existing end month.");
-      await assertTeacherEditable(tx, assignment.teacherId, data.endMonth);
-      await tx.teachingAssignment.update({ where: { id: assignment.id }, data: { endMonth: data.endMonth } });
-    });
+    const data = assignmentEndInput.parse(Object.fromEntries(form));
+    await serializable(tx => endTeacherTeachingAssignment(tx, user.id, data));
   } catch (error) { return failure(error); }
   refresh(); return { status: "idle" };
+}
+export async function endTeachingAssignmentInPlace(_state: ContextMutationState<{ assignmentId: string; endMonth: string }>, form: FormData): Promise<ContextMutationState<{ assignmentId: string; endMonth: string }>> {
+  const user = await requireUser();
+  try {
+    requireFeature("teachers");
+    if (user.role === "TEACHER" || !(await hasPermission(user, "teacher.assign"))) throw new Error("Teaching assignment permission is required to change an end month.");
+    const data = assignmentEndInput.parse(Object.fromEntries(form));
+    const result = await serializable(tx => endTeacherTeachingAssignment(tx, user.id, data));
+    refresh();
+    return { status: "success", result };
+  } catch (error) {
+    const state = failure(error);
+    return { status: "error", message: state.status === "error" ? state.message : "Unable to save the end month." };
+  }
 }
 export async function approveTeacherStatement(_state: ActionState, form: FormData): Promise<ActionState> {
   const user = await manager("teacher.statement.manage");

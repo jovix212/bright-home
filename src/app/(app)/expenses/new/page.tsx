@@ -1,11 +1,13 @@
 import { prisma } from "@/lib/db";
-import { requirePermission } from "@/lib/auth";
+import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { ExpenseForm } from "../ExpenseForm";
 import { createExpense } from "@/app/actions/expenses";
+import { expenseListReturn, requireExpenseAccess } from "@/lib/expense-access";
 
-export default async function NewExpensePage() {
-  await requirePermission("expense.create");
+export default async function NewExpensePage({ searchParams }: { searchParams: Promise<{ returnTo?: string }> }) {
+  await requireExpenseAccess("expense.create");
+  const returnTo = expenseListReturn((await searchParams).returnTo);
 
   const categories = await prisma.expenseCategory.findMany({
     where: { active: true },
@@ -14,10 +16,10 @@ export default async function NewExpensePage() {
 
   return (
     <>
-      <PageHeader narrow title="Record expense" subtitle="Enter the expense date, amount and payment details." />
-      <div className="px-4 md:px-10 pb-12"><div className="max-w-3xl mx-auto">
+      <PageHeader narrow title="Record expense" subtitle="Enter the expense date, amount and payment details." actions={<Link href={returnTo} className="ops-link text-sm">All expenses</Link>} />
+      <div className="ops-page ops-page-narrow"><div>
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
-          <ExpenseForm action={createExpense} categories={categories} submitLabel="Record expense" />
+          <ExpenseForm action={createExpense} categories={categories} submitLabel="Record expense" returnTo={returnTo} />
         </div>
       </div></div>
     </>

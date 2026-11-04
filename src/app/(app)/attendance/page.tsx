@@ -1,0 +1,87 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/db";
+import { requireUser, hasPermission } from "@/lib/auth";
+import { requireFeature } from "@/config/feature-guards";
+import { PageHeader } from "@/components/PageHeader";
+import { MonthYearPicker } from "@/components/form/DatePicker";
+import { currentDate, currentMonth, shiftMonth } from "@/lib/teacher-calculation";
+import { validMonth, eligibleMonth } from "@/lib/tuition-calculation";
+import { attendanceSummary, SESSION_KIND_LABELS, type SessionKind } from "@/lib/attendance";
+import { NewSessionForm } from "@/components/attendance/NewSessionForm";
+import { createClassSession } from "@/app/actions/attendance";
+
+export default async function AttendancePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  requireFeature("teachers");
+  const user = await requireUser();
+  const sp = await searchParams;
+  const month = validMonth(sp.month ?? "") ? sp.month! : currentMonth();
+  let ownTeacherId: string | null = null;
+  if (user.role === "TEACHER") {
+    const own = await prisma.teacher.findUnique({ where: { userId: user.id } });
+    if (!own) notFound();
+    ownTeacherId = own.id;
+  }
+  const manager = !ownTeacherId && await hasPermission(user, "attendance.manage");
+  if (!ownTeacherId && !manager && !(await hasPermission(user, "teacher.view"))) notFound();
+  const teacherId = ownTeacherId ?? (sp.teacherId || "");
+  const range = { gte: `${month}-01`, lt: `${shiftMonth(month, 1)}-01` };
+  const [teachers, sessions, assignments] = await Promise.all([
+    prisma.teacher.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, startMonth: true, endMonth: true } }),
+    prisma.classSession.findMany({
+      where: { date: range, ...(teacherId ? { OR: [{ teacherId }, { taughtById: teacherId }] } : {}) },
+      include: { feePlan: { include: { subject: true } }, teacher: { select: { name: true } }, taughtBy: { select: { name: true } }, records: { select: { status: true } } },
+      orderBy: [{ date: "desc" }, { startTime: "asc" }],
+    }),
+    prisma.teachingAssignment.findMany({ where: ownTeacherId ? { teacherId: ownTeacherId } : {}, include: { enrollment: { select: { feePlanId: true, startMonth: true, endMonth: true, feePlan: { select: { level: true, subject: { select: { name: true } } } } } } } }),
+  ]);
+  const classMap = new Map<string, { teacherId: string; feePlanId: string; label: string; students: number }>();
+  for (const a of assignments) {
+    if (!eligibleMonth(a.startMonth, a.endMonth, month) || !eligibleMonth(a.enrollment.startMonth, a.enrollment.endMonth, month)) continue;
+    const key = `${a.teacherId}|${a.enrollment.feePlanId}`;
+    const entry = classMap.get(key) ?? { teacherId: a.teacherId, feePlanId: a.enrollment.feePlanId, label: `${a.enrollment.feePlan.subject.name} · ${a.enrollment.feePlan.level}`, students: 0 };
+    entry.students++; classMap.set(key, entry);
+  }
+  const classes = [...classMap.values()].sort((a, b) => a.label.localeCompare(b.label));
+  const held = sessions.filter(s => s.status === "HELD");
+  const summary = attendanceSummary(held.flatMap(s => s.records.map(r => ({ status: r.status, date: s.date }))));
+  const replacements = held.filter(s => s.taughtById !== s.teacherId);
+  const canRecord = manager || Boolean(ownTeacherId);
+  const activeTeachers = teachers.filter(t => eligibleMonth(t.startMonth, t.endMonth, month));
+  const teacherName = teachers.find(t => t.id === teacherId)?.name;
+  const today = currentDate().startsWith(month) ? currentDate() : `${month}-01`;
+
+  return <>
+    <PageHeader wide title={ownTeacherId ? "My classes & attendance" : teacherName ? `Attendance · ${teacherName}` : "Attendance"}
+      subtitle="Record each class, mark Present, Late, Absent or Excused, and note replacement teachers. Attendance does not change fees or pay." />
+    <div className="ops-page space-y-5">
+      <form method="get" className="ops-card p-4"><div className="ops-filter-row">
+        <label className="ops-label ops-filter-wide">Month<MonthYearPicker label="Attendance month" name="month" defaultValue={month} required /></label>
+        {!ownTeacherId && <label className="ops-label">Teacher<select className="ops-field" name="teacherId" defaultValue={teacherId}><option value="">All teachers</option>{teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
+        <div className="flex items-end"><button className="ops-button-primary w-full">Show classes</button></div>
+      </div></form>
+      <div className="ops-metrics">
+        {[["Classes held", held.length], ["Cancelled", sessions.length - held.length], ["Replacement classes", replacements.length], ["Attendance rate", summary.rate === null ? "—" : `${summary.rate}%`]].map(([label, value]) =>
+          <div key={label} className="ops-metric"><p className="ops-metric-label">{label}</p><p className="ops-metric-value">{value}</p></div>)}
+      </div>
+      <div className={canRecord ? "ops-split" : ""}>
+        <section className="ops-card overflow-hidden">
+          <h2 className="ops-card-title">{month} classes · {sessions.length}<span className="ops-note">{summary.present} present · {summary.late} late · {summary.absent} absent · {summary.excused} excused</span></h2>
+          <div className="ops-scroll"><table className="ops-table"><thead><tr><th>Date</th><th>Class</th><th>Teacher</th><th>Marked</th></tr></thead><tbody>
+            {sessions.map(s => <tr key={s.id}>
+              <td className="tabular-nums whitespace-nowrap"><Link className="ops-link font-medium" href={`/attendance/${s.id}`}>{s.date}</Link>{s.startTime && <span className="block ops-note">{s.startTime}</span>}</td>
+              <td>{s.feePlan.subject.name} · {s.feePlan.level}<span className="block ops-note">{SESSION_KIND_LABELS[s.kind as SessionKind] ?? s.kind}</span></td>
+              <td>{s.taughtBy.name}{s.taughtById !== s.teacherId && <span className="block ops-note">Replacing {s.teacher.name}</span>}</td>
+              <td>{s.status === "CANCELLED" ? <span className="ops-pill" data-tone="danger">Cancelled</span> : s.records.length ? <span className="ops-pill" data-tone="success">{s.records.length} marked</span> : <Link className="ops-pill" data-tone="warning" href={`/attendance/${s.id}`}>Not marked</Link>}</td>
+            </tr>)}
+            {!sessions.length && <tr><td colSpan={4} className="ops-empty">No classes recorded for {month}.{canRecord ? " Use “Record a class” to start." : ""}</td></tr>}
+          </tbody></table></div>
+        </section>
+        {canRecord && <section className="ops-card p-5 space-y-4">
+          <div><h2 className="text-base font-semibold">Record a class</h2><p className="ops-note">The roster comes from this month’s teaching assignments.</p></div>
+          <NewSessionForm action={createClassSession} teachers={ownTeacherId ? [] : activeTeachers.filter(t => classes.some(c => c.teacherId === t.id)).map(t => ({ id: t.id, name: t.name }))} allTeachers={ownTeacherId ? [] : activeTeachers.map(t => ({ id: t.id, name: t.name }))} classes={classes} ownTeacherId={ownTeacherId} today={today} />
+        </section>}
+      </div>
+    </div>
+  </>;
+}

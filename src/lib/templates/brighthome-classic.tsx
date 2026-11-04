@@ -409,7 +409,7 @@ function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
           lineHeight: 1.75,
         }}
       >
-        <div>Thank you for entrusting us with the care of your little one.</div>
+        <div>Thank you for choosing us.</div>
         <div style={{ marginTop: "3px" }}>
           {org.name} · {org.address} · {org.email}
         </div>

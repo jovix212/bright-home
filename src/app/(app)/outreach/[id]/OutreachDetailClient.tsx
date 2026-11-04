@@ -63,8 +63,8 @@ export function OutreachDetailClient({
 
   return (
     <>
-      <div className="px-4 md:px-10 pt-10 pb-6">
-        <div className="max-w-5xl mx-auto flex items-start justify-between gap-4">
+      <div className="ops-frame pt-8 pb-6">
+        <div className="flex items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl md:text-[28px] font-semibold text-[var(--foreground)] tracking-[-0.02em] leading-tight">
               {record.businessName}
@@ -98,8 +98,8 @@ export function OutreachDetailClient({
         </div>
       </div>
 
-      <div className="px-4 pb-12 md:px-10">
-        <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6 items-start">
+      <div className="ops-page">
+        <div className="ops-split">
           <div className="space-y-4">
             {lastUpdaterId && (
               <div className="rounded-xl border border-border bg-[var(--surface)] px-4 py-3 flex items-center justify-between text-xs text-[var(--muted)]">

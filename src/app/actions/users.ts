@@ -4,6 +4,7 @@ import { setFlash } from "@/lib/flash";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { passwordProblem, PASSWORD_HINT } from "@/lib/password-policy";
 import { prisma } from "@/lib/db";
 import { hashPassword, requireAdmin, requirePermission } from "@/lib/auth";
 import { ActionState, actionError, toFieldErrors } from "@/lib/forms";
@@ -17,7 +18,7 @@ const createUserSchema = z.object({
     .min(1, "Email is required.")
     .email("Enter a valid email."),
   name: z.string().trim().min(1, "Name is required."),
-  password: z.string().min(6, "Password must be at least 6 characters."),
+  password: z.string().refine(v => !passwordProblem(v), PASSWORD_HINT),
   role: z.enum(["OWNER", "STAFF", "TEACHER"]),
 });
 
@@ -86,11 +87,11 @@ export async function updateUser(
 
   const data: Record<string, unknown> = { name, role, active };
   if (password) {
-    if (password.length < 6) {
+    if (passwordProblem(password)) {
       return {
         status: "error",
         message: "Please fix the highlighted fields.",
-        fieldErrors: { password: "Password must be at least 6 characters." },
+        fieldErrors: { password: PASSWORD_HINT },
       };
     }
     data.password = await hashPassword(password);

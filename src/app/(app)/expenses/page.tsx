@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
-import { requireUser, hasPermission } from "@/lib/auth";
+import { hasPermission } from "@/lib/auth";
 import { PageHeader } from "@/components/PageHeader";
 import { CreatorChip } from "@/components/CreatorChip";
 import { SearchInput } from "@/components/SearchInput";
@@ -11,6 +11,8 @@ import { loadCreators } from "@/lib/users";
 import { formatRM } from "@/lib/format";
 import { pageNumber, parseDateRange } from "@/lib/date-range";
 import { DateRangeFilter } from "./DateRangeFilter";
+import { expenseDetailLocation, expenseEditorData, expenseListReturn, requireExpenseAccess } from "@/lib/expense-access";
+import { ExpenseEditorProvider, ExpenseEditorButton, ExpenseEditorNotice } from "@/components/operations/ExpenseEditor";
 
 const PER_PAGE = 25;
 
@@ -34,9 +36,10 @@ export default async function ExpensesPage({
 }: {
   searchParams: Promise<{ from?: string; to?: string; q?: string; page?: string }>;
 }) {
-  const user = await requireUser();
-  const canCreate = await hasPermission(user, "expense.create");
-  const canExport = await hasPermission(user, "data.export");
+  const user = await requireExpenseAccess();
+  const [canCreate, canExport, canEdit] = await Promise.all([
+    hasPermission(user, "expense.create"), hasPermission(user, "data.export"), hasPermission(user, "expense.edit"),
+  ]);
   const { from, to, q, page } = await searchParams;
   const searchQuery = (q ?? "").trim();
   const currentPage = pageNumber(page);
@@ -58,7 +61,7 @@ export default async function ExpensesPage({
   // Summary cards cover the full filtered set (this month when unfiltered), never just the current page.
   const summaryWhere: Prisma.ExpenseWhereInput = isFiltered ? where : { date: { gte: monthStart } };
 
-  const [[expenses, total], filteredAgg, summaryAgg, categoryGroups] = await Promise.all([
+  const [[expenses, total], filteredAgg, summaryAgg, categoryGroups, categories] = await Promise.all([
     prisma.$transaction([
       prisma.expense.findMany({
         where,
@@ -79,6 +82,7 @@ export default async function ExpensesPage({
       _sum: { amount: true },
       orderBy: { category: "asc" },
     }),
+    canCreate || canEdit ? prisma.expenseCategory.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }) : Promise.resolve([]),
   ]);
   const totalPages = Math.ceil(total / PER_PAGE);
 
@@ -90,25 +94,31 @@ export default async function ExpensesPage({
     .map((g) => [g.category, g._sum.amount ?? 0] as [string, number])
     .sort((a, b) => b[1] - a[1])
     .slice(0, 2);
+  const location = new URLSearchParams();
+  if (from) location.set("from", from);
+  if (to) location.set("to", to);
+  if (searchQuery) location.set("q", searchQuery);
+  if (currentPage > 1) location.set("page", String(currentPage));
+  const returnTo = expenseListReturn(`/expenses?${location}`);
 
   return (
-    <>
+    <ExpenseEditorProvider records={expenses.map(expenseEditorData)} categories={categories} canCreate={canCreate} canEdit={canEdit} returnTo={returnTo}>
       <PageHeader
         title="Expenses"
         subtitle="Track centre spending and review expenses by date, vendor or category."
         actions={
           canCreate ? (
-            <Link
-              href="/expenses/new"
+            <ExpenseEditorButton
               className="px-4 py-2 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white text-sm font-medium transition"
             >
               + Record expense
-            </Link>
+            </ExpenseEditorButton>
           ) : undefined
         }
       />
 
-      <div className="px-4 md:px-10 pb-12"><div className="max-w-5xl mx-auto">
+      <div className="ops-page"><div>
+        <ExpenseEditorNotice />
         {/* Summary cards — all cover the same period as the headline.
             No record-count card here: the table footer already reports it, and
             beside three ringgit figures a bare count read as noise. */}
@@ -144,7 +154,7 @@ export default async function ExpensesPage({
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-12 text-center text-sm text-[var(--muted)]">
             {isFiltered
               ? "No expenses found matching your filters."
-              : <>No expenses recorded yet.{canCreate && <> Click <Link href="/expenses/new" className="text-[var(--brand-dark)] underline">Record expense</Link> to add one.</>}</>
+              : <>No expenses recorded yet.{canCreate && <> Click <ExpenseEditorButton className="text-[var(--brand-dark)] underline">Record expense</ExpenseEditorButton> to add one.</>}</>
             }
           </div>
         ) : (
@@ -164,8 +174,9 @@ export default async function ExpensesPage({
                   <tr key={e.id} className="hover:bg-[var(--surface-soft)] transition-colors">
                     <td className="px-5 py-3.5 text-[var(--muted)] whitespace-nowrap text-xs">{formatDate(e.date)}</td>
                     <td className="px-5 py-3.5">
-                      <div className="font-medium text-[var(--foreground)]">
-                        <Link href={`/expenses/${e.id}`} className="hover:underline">{e.vendor}</Link>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium text-[var(--foreground)]">
+                        <Link href={expenseDetailLocation(e.id, returnTo)} className="hover:underline">{e.vendor}</Link>
+                        {canEdit && <ExpenseEditorButton expenseId={e.id} ariaLabel={`Edit ${e.vendor}`} className="ops-link text-xs">Edit</ExpenseEditorButton>}
                       </div>
                       {e.createdById && (
                         <div className="mt-0.5">
@@ -218,6 +229,6 @@ export default async function ExpensesPage({
           />
         </div>
       </div></div>
-    </>
+    </ExpenseEditorProvider>
   );
 }

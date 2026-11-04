@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 function load(file, mocks) {
   const compiledModule = { exports: {} };
   const code = ts.transpileModule(readFileSync(resolve(import.meta.dirname, "..", file), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
-  runInNewContext(code, { module: compiledModule, exports: compiledModule.exports, FormData, require: id => id in mocks ? mocks[id] : require(id) });
+  runInNewContext(code, { module: compiledModule, exports: compiledModule.exports, FormData, require: id => id in mocks ? mocks[id] : id === "@/lib/password-policy" ? load("src/lib/password-policy.ts", {}) : require(id) });
   return compiledModule.exports;
 }
 function userActions(target, profile = null) {
@@ -28,7 +28,7 @@ function userActions(target, profile = null) {
 const form = data => { const f = new FormData(); Object.entries(data).forEach(([k,v]) => f.set(k,v)); return f; };
 test("Users cannot create a second disconnected teacher identity", async () => {
   const f = userActions(null);
-  const result = await f.actions.createUser({}, form({ name: "Teacher", email: "teacher@test.local", password: "password", role: "TEACHER" }));
+  const result = await f.actions.createUser({}, form({ name: "Teacher", email: "teacher@test.local", password: "password123", role: "TEACHER" }));
   assert.match(result.message, /Teachers/); assert.equal(f.writes, 0);
 });
 test("Users cannot change teacher identity, role or access through a stale form", async () => {
@@ -63,6 +63,7 @@ function teacherActions() {
     "@/lib/teacher-calculation": { money: v => v, currentMonth: () => "2026-10" },
     "@/lib/teacher-service": { serializable: async fn => fn({}) },
     "@/lib/date-range": { isValidDateInput: () => true },
+    "@/lib/teacher-pay-arrangement": {}, "@/lib/teacher-commission": {},
     "@/lib/flash": { setFlash: async () => {} },
     "@/lib/teacher-identity": { saveTeacherIdentity: async (_tx, actor, input) => { Object.assign(identity, { actor, input }); return "saved-profile"; }, saveTeacherSignIn: async () => {} },
   });
@@ -71,9 +72,9 @@ function teacherActions() {
 const teacherInput = { id: "", name: "Teacher", startMonth: "2026-11", endMonth: "", notes: "", mode: "COMMISSION", salary: "0", reportMonth: "2026-10" };
 test("combined setup hashes the password and creates the identity before redirecting to its first teaching month", async () => {
   const f = teacherActions();
-  await assert.rejects(f.actions.saveTeacher({}, form({ ...teacherInput, enableLogin: "yes", email: " Teacher@Test.Local ", password: "sample-password" })), e => e === f.redirected);
+  await assert.rejects(f.actions.saveTeacher({}, form({ ...teacherInput, enableLogin: "yes", email: " Teacher@Test.Local ", password: "sample-password-1" })), e => e === f.redirected);
   assert.deepEqual(Array.from(f.calls), ["teacher.manage", "user.manage", "/teachers/saved-profile?month=2026-11&tab=details"]);
-  assert.equal(f.identity.input.login.password, "hashed:sample-password");
+  assert.equal(f.identity.input.login.password, "hashed:sample-password-1");
   assert.equal(f.identity.input.login.email, "teacher@test.local");
 });
 test("saving teacher details preserves the selected reporting month", async () => {

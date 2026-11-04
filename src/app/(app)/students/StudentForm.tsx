@@ -1,100 +1,201 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useId, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { ContextEditor } from "@/components/operations/ContextEditor";
+import { ContextActionForm } from "@/components/operations/ContextActionForm";
+import type { ContextAction } from "@/lib/context-forms";
 import { ActionState, idleState } from "@/lib/forms";
 import { SubmitButton } from "@/components/form/SubmitButton";
 import { FieldError } from "@/components/form/FieldError";
 import { FormError } from "@/components/form/FormError";
+import { DatePicker } from "@/components/form/DatePicker";
+import { MARKETING_LABELS, MARKETING_STATUSES, GENDER_LABELS, STATUS_LABELS } from "@/lib/student-lifecycle";
 
-interface Initial {
+export interface StudentInitial {
   id?: string;
+  studentCode?: string | null;
   name?: string;
+  chineseName?: string | null;
+  birthYear?: number | null;
+  dateOfBirth?: string | null;
+  gender?: string | null;
+  school?: string | null;
+  schoolLevel?: string | null;
+  address?: string | null;
   parentName?: string;
   parentPhone?: string;
   parentEmail?: string | null;
+  parentTelegram?: string | null;
+  registeredOn?: string | null;
+  marketingStatus?: string;
+  status?: string;
   notes?: string | null;
   active?: boolean;
 }
 
-export function StudentForm({
-  action,
-  submitLabel,
-  initial,
-}: {
+/** Legacy full-page form (used when tuition billing is off). */
+export function StudentForm({ action, submitLabel, initial }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   submitLabel: string;
-  initial?: Initial;
+  initial?: StudentInitial;
 }) {
   const [state, formAction] = useActionState(action, idleState);
   const errors = state.status === "error" ? state.fieldErrors ?? {} : {};
-
   return (
-    <form
-      action={formAction}
-      className="rounded-2xl border border-border bg-[var(--surface)] p-6 space-y-4"
-    >
+    <form action={formAction} className="ops-card p-6 space-y-6">
       {initial?.id && <input type="hidden" name="id" value={initial.id} />}
       <FormError message={state.status === "error" ? state.message : undefined} />
-      <Field label="Student name" name="name" required defaultValue={initial?.name} error={errors.name} />
-      <Field label="Parent name" name="parentName" required defaultValue={initial?.parentName} error={errors.parentName} />
-      <Field label="Parent phone" name="parentPhone" required defaultValue={initial?.parentPhone} error={errors.parentPhone} />
-      <Field
-        label="Parent email (optional)"
-        name="parentEmail"
-        type="email"
-        defaultValue={initial?.parentEmail ?? ""}
-      />
-      <div>
-        <label className="block text-xs font-medium text-[var(--muted)] mb-1.5">
-          Notes (optional)
-        </label>
-        <textarea
-          name="notes"
-          defaultValue={initial?.notes ?? ""}
-          rows={3}
-          className="w-full px-3 py-2 rounded-lg border border-border focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 text-sm transition"
-        />
-      </div>
-      <div className="flex items-center gap-2 pt-2">
+      <StudentFields initial={initial} errors={errors} isNew={!initial?.id} />
+      <div className="flex items-center justify-end gap-2 border-t border-border pt-5">
+        <Link href="/students" className="ops-button-secondary">Cancel</Link>
         <SubmitButton>{submitLabel}</SubmitButton>
-        <Link
-          href="/students"
-          className="px-4 py-2 text-sm text-[var(--muted)] hover:text-[var(--foreground)] transition"
-        >
-          Cancel
-        </Link>
       </div>
     </form>
   );
 }
 
-function Field({
-  label,
-  name,
-  required,
-  type = "text",
-  defaultValue,
-  error,
-}: {
-  label: string;
-  name: string;
-  required?: boolean;
-  type?: string;
-  defaultValue?: string | null;
-  error?: string;
+function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return <section className="ops-form-section">
+    <div className="ops-form-section-head"><h3>{title}</h3>{hint && <p className="ops-note">{hint}</p>}</div>
+    <div className="ops-form-grid">{children}</div>
+  </section>;
+}
+
+function StudentFields({ initial, errors, isNew, compact = false }: { initial?: StudentInitial; errors: Record<string, string>; isNew: boolean; compact?: boolean }) {
+  const notesId = useId();
+  const sections = <>
+    <Section title="Student" hint="Birth year is required for new students. Add the exact date only if the parent gave it — the year is filled from it.">
+      <Field label="Full name" name="name" required defaultValue={initial?.name} error={errors.name} />
+      <Field label="Chinese name (optional)" name="chineseName" defaultValue={initial?.chineseName} error={errors.chineseName} />
+      <Field label={isNew || initial?.birthYear ? "Birth year" : "Birth year (not recorded yet)"} name="birthYear" inputMode="numeric" placeholder="e.g. 2013" required={isNew || Boolean(initial?.birthYear)} defaultValue={initial?.birthYear ? String(initial.birthYear) : ""} error={errors.birthYear} />
+      <div className="min-w-0">
+        <span className="ops-field-label">Date of birth (optional)</span>
+        <DatePicker label="Date of birth" name="dateOfBirth" defaultValue={initial?.dateOfBirth ?? ""} />
+        <FieldError error={errors.dateOfBirth} />
+      </div>
+      <Select label="Gender (optional)" name="gender" defaultValue={initial?.gender ?? ""} options={[["", "Not recorded"], ...Object.entries(GENDER_LABELS)]} error={errors.gender} />
+      <Field label="Standard / form" name="schoolLevel" placeholder="e.g. Form 1" defaultValue={initial?.schoolLevel} error={errors.schoolLevel} />
+      <Field label="School (optional)" name="school" defaultValue={initial?.school} error={errors.school} wide />
+    </Section>
+    <Section title="Parent / guardian" hint="Children with the same parent mobile are grouped as one family for parent reports and document links.">
+      <Field label="Parent name" name="parentName" required defaultValue={initial?.parentName} error={errors.parentName} />
+      <Field label="Parent mobile" name="parentPhone" type="tel" required placeholder="012-345 6789" defaultValue={initial?.parentPhone} error={errors.parentPhone} />
+      <Field label="Email (optional)" name="parentEmail" type="email" defaultValue={initial?.parentEmail} error={errors.parentEmail} />
+      <Field label="Telegram (optional)" name="parentTelegram" placeholder="@username or number" defaultValue={initial?.parentTelegram} error={errors.parentTelegram} />
+      <Field label="Address (optional)" name="address" defaultValue={initial?.address} error={errors.address} wide />
+    </Section>
+    <Section title="Registration" hint="Marketing permission controls whether this family may be included in future promotion lists.">
+      <div className="min-w-0">
+        <span className="ops-field-label">Registration date</span>
+        <DatePicker label="Registration date" name="registeredOn" defaultValue={initial?.registeredOn ?? ""} />
+        <FieldError error={errors.registeredOn} />
+      </div>
+      {isNew && <Select label="Starting status" name="status" defaultValue="NEW" options={[["NEW", STATUS_LABELS.NEW], ["ACTIVE", STATUS_LABELS.ACTIVE], ["NEVER_ATTENDED", STATUS_LABELS.NEVER_ATTENDED]]} error={errors.status} />}
+      <Select label="Marketing permission" name="marketingStatus" defaultValue={initial?.marketingStatus ?? "NOT_ALLOWED"} options={MARKETING_STATUSES.map(s => [s, MARKETING_LABELS[s]])} error={errors.marketingStatus} />
+      <div className="min-w-0 ops-form-wide">
+        <label htmlFor={notesId} className="ops-field-label">Notes (optional)</label>
+        <textarea id={notesId} name="notes" defaultValue={initial?.notes ?? ""} rows={compact ? 2 : 3} className="ops-field" />
+      </div>
+      {!isNew && <Field label="Reason for change (optional)" name="changeReason" placeholder="Shown in the change history" wide />}
+    </Section>
+    {isNew && errors.confirmDifferent && <label className="ops-banner items-start" data-tone="warning">
+      <input type="checkbox" name="confirmDifferent" value="yes" className="mt-1" />
+      <span><span className="font-medium">This is a different student.</span><span className="block ops-note">Tick only after checking the possible matches listed below.</span></span>
+    </label>}
+  </>;
+  return <div className="space-y-6">{sections}</div>;
+}
+
+/** Profile summary with an in-place editor; saving stays on the student record. */
+export function StudentContactEditor({ initial, action, compact = false }: {
+  initial: StudentInitial;
+  action: ContextAction<{ studentId: string }>;
+  compact?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const router = useRouter();
+  return <section className={compact ? "" : "ops-card p-5 space-y-3"}>
+    <h2 className="sr-only">Profile details</h2>
+    <StudentProfileFacts student={initial} />
+    <div className="mt-4 flex flex-wrap items-center gap-3">
+      <button ref={trigger} type="button" className="ops-button-secondary" onClick={() => { setDirty(false); setSaved(false); setOpen(true); }}>Edit profile</button>
+      {saved && <p role="status" className="text-sm text-brand-dark">Profile saved.</p>}
+    </div>
+    <ContextEditor open={open} title="Edit student profile" description="Changes are recorded in the change history with old and new values."
+      dirty={dirty} pending={pending} returnFocus={trigger} onRequestClose={() => setOpen(false)}>
+      <ContextActionForm action={action} onDirtyChange={setDirty} onPendingChange={setPending} editorLayout submit="Save profile"
+        onSuccess={() => { setSaved(true); setOpen(false); router.refresh(); }}>
+        {state => <>
+          <input type="hidden" name="id" value={initial.id} />
+          <StudentFields compact initial={initial} isNew={false} errors={state.status === "error" ? state.fieldErrors ?? {} : {}} />
+        </>}
+      </ContextActionForm>
+    </ContextEditor>
+  </section>;
+}
+
+export function StudentProfileFacts({ student }: { student: StudentInitial }) {
+  const facts: [string, ReactNode][] = [
+    ["Parent", student.parentName],
+    ["Mobile", student.parentPhone],
+    ["Birth year", student.birthYear ?? <span className="text-muted">Not recorded</span>],
+    ["Standard / form", student.schoolLevel || <span className="text-muted">—</span>],
+    ["School", student.school || <span className="text-muted">—</span>],
+    ["Registered", student.registeredOn || <span className="text-muted">—</span>],
+  ];
+  const extra: [string, ReactNode][] = [
+    ...(student.chineseName ? [["Chinese name", student.chineseName] as [string, ReactNode]] : []),
+    ...(student.dateOfBirth ? [["Date of birth", student.dateOfBirth] as [string, ReactNode]] : []),
+    ...(student.gender ? [["Gender", GENDER_LABELS[student.gender] ?? student.gender] as [string, ReactNode]] : []),
+    ...(student.parentEmail ? [["Email", student.parentEmail] as [string, ReactNode]] : []),
+    ...(student.parentTelegram ? [["Telegram", student.parentTelegram] as [string, ReactNode]] : []),
+    ...(student.address ? [["Address", student.address] as [string, ReactNode]] : []),
+    ["Marketing", MARKETING_LABELS[student.marketingStatus as keyof typeof MARKETING_LABELS] ?? "Not recorded"],
+  ];
+  return <dl className="ops-facts">
+    {[...facts, ...extra].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+    {student.notes && <div className="ops-facts-wide"><dt>Notes</dt><dd className="whitespace-pre-wrap">{student.notes}</dd></div>}
+  </dl>;
+}
+
+export function StudentSetupDetails({ action }: { action: ContextAction<{ studentId: string }> }) {
+  const router = useRouter();
+  return <section className="ops-card p-5 md:p-6">
+    <ContextActionForm action={action} submit="Save details and continue"
+      onSuccess={({ studentId }) => router.replace(`/students/new?studentId=${encodeURIComponent(studentId)}&stage=subjects`)}>
+      {state => <><StudentFields isNew errors={state.status === "error" ? state.fieldErrors ?? {} : {}} />
+        <p className="ops-note border-t border-border pt-4">Saving creates the student record and checks for possible duplicates. Subjects and teachers are set in the next step.</p></>}
+    </ContextActionForm>
+  </section>;
+}
+
+function Field({ label, name, required, type = "text", defaultValue, error, placeholder, inputMode, wide }: {
+  label: string; name: string; required?: boolean; type?: string; defaultValue?: string | null; error?: string;
+  placeholder?: string; inputMode?: "numeric" | "text"; wide?: boolean;
+}) {
+  const id = useId();
   return (
-    <div>
-      <label className="block text-xs font-medium text-[var(--muted)] mb-1.5">{label}</label>
-      <input
-        type={type}
-        name={name}
-        required={required}
-        defaultValue={defaultValue ?? ""}
-        className="w-full px-3 py-2 rounded-lg border border-border focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 text-sm transition"
-      />
-      <FieldError error={error} />
+    <div className={`min-w-0 ${wide ? "ops-form-wide" : ""}`}>
+      <label htmlFor={id} className="ops-field-label">{label}</label>
+      <input id={id} type={type} name={name} required={required} placeholder={placeholder} inputMode={inputMode}
+        aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined}
+        defaultValue={defaultValue ?? ""} className="ops-field" />
+      <div id={`${id}-error`}><FieldError error={error} /></div>
     </div>
   );
+}
+
+function Select({ label, name, defaultValue, options, error }: { label: string; name: string; defaultValue: string; options: (readonly [string, string] | string[])[]; error?: string }) {
+  const id = useId();
+  return <div className="min-w-0">
+    <label htmlFor={id} className="ops-field-label">{label}</label>
+    <select id={id} name={name} defaultValue={defaultValue} className="ops-field">{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+    <FieldError error={error} />
+  </div>;
 }

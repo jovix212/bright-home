@@ -9,6 +9,8 @@ import { requireFeature } from "@/config/feature-guards";
 import { isValidDateInput } from "@/lib/date-range";
 import { setFlash } from "@/lib/flash";
 import { ActionState, actionError, toFieldErrors } from "@/lib/forms";
+import type { ContextMutationState } from "@/lib/context-forms";
+import { expenseDetailLocation, requireExpenseAccess } from "@/lib/expense-access";
 
 const expenseSchema = z.object({
   date: z.string().refine(isValidDateInput, "Enter a valid date."),
@@ -21,75 +23,58 @@ const expenseSchema = z.object({
   notes: z.string().trim().transform((v) => v || null),
 });
 
-export async function createExpense(
-  _prev: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
-  requireFeature("expenses");
-  const user = await requirePermission("expense.create");
-
+async function saveExpense(formData: FormData, updating: boolean): Promise<ContextMutationState<{ expenseId: string }>> {
+  const user = await requireExpenseAccess(updating ? "expense.edit" : "expense.create");
+  const id = updating ? String(formData.get("id") ?? "") : "";
+  if (updating && !id) return actionError("Missing expense id.");
   const parsed = expenseSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return toFieldErrors(parsed.error);
+  if (!parsed.success) {
+    const state = toFieldErrors(parsed.error);
+    return state.status === "error" ? state : { status: "error", message: "Check the expense fields." };
+  }
   const d = parsed.data;
   const isOneTime = formData.get("isOneTime") === "true";
-
-  const expense = await prisma.expense.create({
-    data: {
-      date: new Date(d.date),
-      category: d.category,
-      vendor: d.vendor,
-      description: d.description,
-      amount: d.amount,
-      paymentMethod: d.paymentMethod,
-      receiptUrl: d.receiptUrl,
-      notes: d.notes,
-      isOneTime,
-      createdById: user.id,
-      updatedById: user.id,
-    },
-  });
-
-  await setFlash("Expense recorded.");
-  redirect(`/expenses/${expense.id}`);
+  const data = { date: new Date(d.date), category: d.category, vendor: d.vendor,
+    description: d.description, amount: d.amount, paymentMethod: d.paymentMethod,
+    receiptUrl: d.receiptUrl, notes: d.notes, isOneTime, updatedById: user.id };
+  let expense: { id: string };
+  try {
+    expense = updating
+      ? await prisma.expense.update({ where: { id }, data, select: { id: true } })
+      : await prisma.expense.create({ data: { ...data, createdById: user.id }, select: { id: true } });
+  } catch {
+    // No automatic retry: a failed response does not prove that a write did not commit.
+    return { status: "error", message: "The save could not be confirmed. Check Expenses before trying again." };
+  }
+  revalidatePath("/expenses");
+  revalidatePath(`/expenses/${expense.id}`);
+  return { status: "success", result: { expenseId: expense.id } };
 }
 
-export async function updateExpense(
-  _prev: ActionState,
-  formData: FormData,
-): Promise<ActionState> {
-  requireFeature("expenses");
-  const user = await requirePermission("expense.edit");
+export async function createExpense(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const state = await saveExpense(formData, false);
+  if (state.status !== "success") return state.status === "error" ? state : actionError("Check the expense fields.");
+  await setFlash("Expense recorded.");
+  redirect(expenseDetailLocation(state.result.expenseId, formData.get("returnTo")));
+}
 
-  const id = String(formData.get("id") ?? "");
-  if (!id) return actionError("Missing expense id.");
-  const parsed = expenseSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return toFieldErrors(parsed.error);
-  const d = parsed.data;
-  const isOneTime = formData.get("isOneTime") === "true";
-
-  await prisma.expense.update({
-    where: { id },
-    data: {
-      date: new Date(d.date),
-      category: d.category,
-      vendor: d.vendor,
-      description: d.description,
-      amount: d.amount,
-      paymentMethod: d.paymentMethod,
-      receiptUrl: d.receiptUrl,
-      notes: d.notes,
-      isOneTime,
-      updatedById: user.id,
-    },
-  });
-
+export async function updateExpense(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const state = await saveExpense(formData, true);
+  if (state.status !== "success") return state.status === "error" ? state : actionError("Check the expense fields.");
   await setFlash("Expense updated.");
-  redirect(`/expenses/${id}`);
+  redirect(expenseDetailLocation(state.result.expenseId, formData.get("returnTo")));
+}
+
+export async function createExpenseInContext(_prev: ContextMutationState<{ expenseId: string }>, formData: FormData) {
+  return saveExpense(formData, false);
+}
+
+export async function updateExpenseInContext(_prev: ContextMutationState<{ expenseId: string }>, formData: FormData) {
+  return saveExpense(formData, true);
 }
 
 export async function deleteExpense(formData: FormData) {
-  requireFeature("expenses");
-  await requirePermission("expense.delete");
+  await requireExpenseAccess("expense.delete");
 
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Missing expense ID.");

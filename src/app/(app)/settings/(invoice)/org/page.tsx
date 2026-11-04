@@ -10,7 +10,7 @@ export default async function OrgSettingsPage() {
   const hasLogo = org.logoUrl && org.logoUrl.length > 0;
 
   return (
-    <form action={updateOrgSettings} className="space-y-5 max-w-2xl">
+    <form action={updateOrgSettings} className="space-y-5">
 
       {/* ── Logo upload ── */}
       <Section title="Business Logo">
@@ -122,6 +122,22 @@ export default async function OrgSettingsPage() {
         </div>
       </Section>
 
+      {/* ── Security & parent access ── */}
+      <Section title="Security & Parent Access" subtitle="Sign-out after inactivity and whether parent document links work.">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="idleLogoutMinutes" className="block text-xs font-medium text-[var(--muted)] mb-1.5">Sign out after inactivity (minutes)</label>
+            <input id="idleLogoutMinutes" name="idleLogoutMinutes" type="number" min="0" max="480" defaultValue={org.idleLogoutMinutes}
+              className="w-full px-3 py-2 rounded-lg border border-border focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 text-sm transition" />
+            <p className="text-xs text-[var(--muted)] mt-1.5">0 turns this off. A one-minute warning appears first.</p>
+          </div>
+          <label className="flex items-start gap-3 rounded-lg border border-border p-3 text-sm">
+            <input type="checkbox" name="parentPortalEnabled" value="on" defaultChecked={org.parentPortalEnabled} className="mt-1" />
+            <span><span className="font-medium">Parent document links are open</span><span className="block text-xs text-[var(--muted)] mt-1">When off, every parent link shows “not available” without deleting the links.</span></span>
+          </label>
+        </div>
+      </Section>
+
       {/* ── Brand colour ── */}
       <Section title="Brand Colour" subtitle="Used for invoice table header, divider lines, and accents. Your logo is not affected.">
         <div className="flex items-center gap-4">
@@ -156,12 +172,14 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-border bg-[var(--surface)] p-6 space-y-4">
-      <div>
-        <h2 className="text-sm font-semibold text-[var(--foreground)]">{title}</h2>
-        {subtitle && <p className="text-xs text-[var(--muted)] mt-0.5">{subtitle}</p>}
+    <section className="ops-card p-6">
+      <div className="ops-form-section">
+        <div className="ops-form-section-head">
+          <h3>{title}</h3>
+          {subtitle && <p className="ops-note">{subtitle}</p>}
+        </div>
+        <div className="min-w-0 space-y-4">{children}</div>
       </div>
-      {children}
     </section>
   );
 }

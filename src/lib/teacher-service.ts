@@ -31,6 +31,16 @@ export async function serializable<T>(fn: (tx: Prisma.TransactionClient) => Prom
 export async function assertTeacherEditable(tx: Prisma.TransactionClient, teacherId: string, fromMonth: string) {
   if (await tx.teacherStatement.findFirst({ where: { teacherId, month: { gte: fromMonth } } })) throw new Error("This change affects an approved statement. Choose a month after the approved periods; use an explicit adjustment for a past correction.");
 }
+// One canonical end-month write for legacy and contextual history entry points.
+// Input validation and the serializable transaction belong to the caller.
+export async function endTeacherTeachingAssignment(tx: Prisma.TransactionClient, actorId: string, data: { id: string; endMonth: string }) {
+  await assertFinanceAccess(tx, actorId, "teacher.assign");
+  const assignment = await tx.teachingAssignment.findUniqueOrThrow({ where: { id: data.id } });
+  if (data.endMonth <= assignment.startMonth || (assignment.endMonth && data.endMonth > assignment.endMonth)) throw new Error("Choose an end month after the first month, no later than an existing end month.");
+  await assertTeacherEditable(tx, assignment.teacherId, data.endMonth);
+  await tx.teachingAssignment.update({ where: { id: assignment.id }, data: { endMonth: data.endMonth } });
+  return { assignmentId: assignment.id, endMonth: data.endMonth };
+}
 export async function heldByTeacher(tx: Prisma.TransactionClient, teacherId: string) {
   const [incoming, outgoing] = await Promise.all([
     tx.studentPayment.aggregate({ where: { teacherId, holder: "TEACHER" }, _sum: { amount: true } }),

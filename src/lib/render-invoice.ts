@@ -1,4 +1,5 @@
 import { prisma } from "./db";
+import type { Prisma } from "@/generated/prisma/client";
 import { studentBillingScope } from "./billing-access";
 import { requireUser } from "./auth";
 import type { InvoiceRenderData, OrgRenderData, RenderMode } from "./templates/types";
@@ -71,6 +72,14 @@ export async function loadRenderData(invoiceId: string): Promise<{
     }),
   ]);
   if (!org || !inv) return null;
+  return buildRenderData(org, inv);
+}
+
+type OrgRow = NonNullable<Awaited<ReturnType<typeof prisma.orgSettings.findUnique>>>;
+type InvoiceRow = Prisma.InvoiceGetPayload<{ include: { student: true; items: true; allocations: true } }>;
+
+/** Shared by staff print and the parent document page; never applies access rules itself. */
+export function buildRenderData(org: OrgRow, inv: InvoiceRow): { org: OrgRenderData; invoice: InvoiceRenderData; mode: RenderMode; templateKey: string } {
 
   const balance = invoiceBalance(inv);
   const total = balance.total;

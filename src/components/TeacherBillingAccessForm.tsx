@@ -6,6 +6,7 @@ import { saveTeacherAccess } from "@/app/actions/teacher-access";
 export function TeacherBillingAccessForm({ userId, keys, assignedIds, students }: { userId: string; keys: string[]; assignedIds: string[]; students: { id: string; name: string }[] }) {
   const [issuing, setIssuing] = useState(keys.includes("invoice.monthly.create"));
   const [misc, setMisc] = useState(keys.includes("invoice.misc.add"));
+  const [unpaid, setUnpaid] = useState(keys.includes("student.outstanding.view"));
   const [selected, setSelected] = useState(new Set(assignedIds));
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -17,6 +18,7 @@ export function TeacherBillingAccessForm({ userId, keys, assignedIds, students }
     <input type="hidden" name="userId" value={userId} />
     <label className="flex gap-2 text-sm"><input type="checkbox" name="permissions" value="invoice.monthly.create" checked={issuing} onChange={e => { setIssuing(e.target.checked); if (!e.target.checked) setMisc(false); }} />Can issue monthly invoices for the students selected below</label>
     <label className="flex gap-2 text-sm"><input type="checkbox" name="permissions" value="invoice.misc.add" checked={misc && issuing} disabled={!issuing} onChange={e => setMisc(e.target.checked)} />Can add miscellaneous charges when issuing invoices</label>
+    <label className="flex gap-2 text-sm"><input type="checkbox" name="permissions" value="student.outstanding.view" checked={unpaid} onChange={e => setUnpaid(e.target.checked)} />Can see which months are unpaid for the students they teach (to remind parents)</label>
     {[...selected].map(id => <input key={id} type="hidden" name="studentId" value={id} />)}
     <div className="flex flex-wrap items-end gap-3"><label className="ops-label flex-1" style={{ minWidth: "min(100%, 220px)" }}>Find students<input type="search" className="ops-field" value={query} onChange={e => { setQuery(e.target.value); setPage(1); }} placeholder="Search by student name" /></label><button type="button" className="ops-button-secondary" disabled={!matching.length} onClick={() => setSelected(old => { const next = new Set(old); matching.forEach(s => allMatching ? next.delete(s.id) : next.add(s.id)); return next; })}>{allMatching ? "Deselect" : "Select"} all {matching.length} matching</button><button type="button" className="ops-button-secondary" disabled={!selected.size} onClick={() => setSelected(new Set())}>Clear selection</button></div>
     <p className="ops-note">{selected.size} students allowed for billing · {matching.length} match the search. Selection is kept across pages.</p>

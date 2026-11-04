@@ -2,31 +2,22 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { FEATURES, type ModuleKey } from "@/config/features";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { FEATURES } from "@/config/features";
 import { APP_DESCRIPTOR } from "@/config/app";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   readWorkspaceMemory, rememberWorkspaceLocation, workspaceDestination,
-  workspaceForLocation, workspaceNavigation,
+  workspaceForLocation, workspaceNavigation, rememberReportsLocation, reportsDestination,
   type NavigationAccess, type NavigationItem, type Workspace, type WorkspaceMemory,
 } from "@/lib/workspace-navigation";
 
-const settingsNav = ([
-  { href: "/settings/org", label: "Organisation", icon: "org" },
-  { href: "/settings/subject-fees", label: "Subject fees", icon: "listitems", feature: "tuitionBilling" },
-  { href: "/settings/presets", label: "Line items", icon: "listitems", feature: "invoicing" },
-  { href: "/settings/expense-categories", label: "Expense categories", icon: "tags", feature: "expenses" },
-  { href: "/settings/outreach-lists", label: "Outreach lists", icon: "outreach", feature: "outreach" },
-  { href: "/settings/preview", label: "Document preview", icon: "templates", feature: "invoicing" },
-] as (NavigationItem & { feature?: ModuleKey })[]).filter(item => !item.feature || FEATURES[item.feature]);
-
 export function Sidebar({
-  userId, userName, userRole, appName, appInitials, logoutAction, canManageFees = false,
+  userId, userName, userRole, appName, appInitials, logoutAction, settingsItems,
   canViewOutreach, canIssueMonthlyInvoices, canViewTeachers, canManageTeachers,
-  canViewReports, teacherId,
+  canViewReports, teacherId, canViewOutstanding,
 }: NavigationAccess & {
-  canManageFees?: boolean;
+  settingsItems: NavigationItem[];
   userId: string;
   userName: string;
   appName: string;
@@ -36,6 +27,7 @@ export function Sidebar({
   const [collapsed, setCollapsed] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [temporaryPin, setTemporaryPin] = useState<{ key: string; value: boolean } | null>(null);
   const [isPending, startTransition] = useTransition();
   const [pendingWorkspace, setPendingWorkspace] = useState<Workspace>("students");
   const sidebarRef = useRef<HTMLElement>(null);
@@ -43,19 +35,37 @@ export function Sidebar({
   const searchParams = useSearchParams();
   const query = searchParams.toString();
   const router = useRouter();
-  const access = useMemo(() => ({ userRole, canViewOutreach, canIssueMonthlyInvoices, canViewTeachers, canManageTeachers, canViewReports, teacherId }), [userRole, canViewOutreach, canIssueMonthlyInvoices, canViewTeachers, canManageTeachers, canViewReports, teacherId]);
+  const access = useMemo(() => ({ userRole, canViewOutreach, canIssueMonthlyInvoices, canViewTeachers, canManageTeachers, canViewReports, teacherId, canViewOutstanding }), [userRole, canViewOutreach, canIssueMonthlyInvoices, canViewTeachers, canManageTeachers, canViewReports, teacherId, canViewOutstanding]);
   const menus = useMemo(() => workspaceNavigation(access, FEATURES), [access]);
   const [memory, setMemory] = useState<WorkspaceMemory>(() => readWorkspaceMemory(null, access, FEATURES));
   const memoryRef = useRef(memory);
   const storageKey = `bh-workspaces:v1:${userId}`;
-  const routeWorkspace = workspaceForLocation(pathname, query);
+  const pinKey = `bh-navigation:v1:${userId}`;
+  const subscribeToPin = useCallback((notify: () => void) => {
+    const onStorage = (event: StorageEvent) => { if (event.key === pinKey || event.key === null) notify(); };
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("bh-navigation-change", notify);
+    return () => { window.removeEventListener("storage", onStorage); window.removeEventListener("bh-navigation-change", notify); };
+  }, [pinKey]);
+  const storedPin = useSyncExternalStore(subscribeToPin, () => {
+    try { return localStorage.getItem(pinKey) === "pinned"; } catch { return false; }
+  }, () => false);
+  const pinned = temporaryPin?.key === pinKey ? temporaryPin.value : storedPin;
+  const desktopPinned = pinned && !isMobile;
+  const routeWorkspace = workspaceForLocation(pathname);
   const availableMode = routeWorkspace && menus[routeWorkspace].length ? routeWorkspace : memory.workspace;
   const workspace = isPending ? pendingWorkspace : availableMode;
   const hasSwitch = menus.students.length > 0 && menus.teachers.length > 0;
-  const navigationOpen = isMobile ? mobileOpen : !collapsed;
-  const isOwner = userRole === "OWNER";
-  const visibleSettings = userRole === "TEACHER" ? [] : settingsNav.filter(item => (item.feature !== "outreach" || canViewOutreach) && (item.href !== "/settings/subject-fees" || canManageFees));
-  const toggleLabel = isMobile ? mobileOpen ? "Close navigation" : "Open navigation" : "Toggle navigation";
+  const navigationOpen = isMobile ? mobileOpen : desktopPinned || !collapsed;
+  const toggleLabel = isMobile ? mobileOpen ? "Close navigation" : "Open navigation" : desktopPinned ? "Collapse navigation" : "Toggle navigation";
+
+  function setPinned(value: boolean) {
+    try {
+      localStorage.setItem(pinKey, value ? "pinned" : "rail");
+      setTemporaryPin(null);
+      window.dispatchEvent(new Event("bh-navigation-change"));
+    } catch { setTemporaryPin({ key: pinKey, value }); }
+  }
 
   useEffect(() => {
     let raw: string | null = null;
@@ -66,10 +76,11 @@ export function Sidebar({
 
   useEffect(() => {
     const previous = memoryRef.current;
-    const routeMode = workspaceForLocation(pathname, query);
+    const routeMode = workspaceForLocation(pathname);
     const mode = routeMode && menus[routeMode].length ? routeMode : previous.workspace;
     const href = routeMode ? rememberWorkspaceLocation(`${pathname}${query ? `?${query}` : ""}`, routeMode, access, FEATURES) : null;
-    const next = { workspace: mode, destinations: { ...previous.destinations, ...(href && routeMode ? { [routeMode]: href } : {}) } };
+    const report = pathname === "/reports" ? rememberReportsLocation(`${pathname}${query ? `?${query}` : ""}`, access, FEATURES) : null;
+    const next = { ...previous, workspace: mode, destinations: { ...previous.destinations, ...(href && routeMode ? { [routeMode]: href } : {}) }, ...(report ? { reports: report } : {}) };
     memoryRef.current = next;
     setMemory(next);
     try { sessionStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Navigation still works without persistence. */ }
@@ -84,7 +95,7 @@ export function Sidebar({
   }, []);
 
   useEffect(() => {
-    if (!navigationOpen) return;
+    if (!navigationOpen || desktopPinned) return;
     const close = () => { setMobileOpen(false); setCollapsed(true); };
     function onOutsideClick(event: MouseEvent) {
       const sidebar = sidebarRef.current;
@@ -95,7 +106,7 @@ export function Sidebar({
     document.addEventListener("click", onOutsideClick, true);
     document.addEventListener("keydown", onKeyDown);
     return () => { document.removeEventListener("click", onOutsideClick, true); document.removeEventListener("keydown", onKeyDown); };
-  }, [navigationOpen, isMobile]);
+  }, [navigationOpen, isMobile, desktopPinned]);
 
   function expandNavigation() { if (isMobile) setMobileOpen(true); else setCollapsed(false); }
   function switchWorkspace(mode: Workspace) {
@@ -110,14 +121,15 @@ export function Sidebar({
   }
   function navLink(item: NavigationItem, settings = false) {
     const path = item.href.split("?")[0];
-    const active = path === "/" ? pathname === "/"
-      : path === "/reports" ? pathname.startsWith("/reports") && workspaceForLocation(pathname, query) === workspace
-      : path === "/teachers" ? pathname === path || (pathname.startsWith("/teachers/") && pathname !== "/teachers/assignments")
+    const active = settings ? pathname.startsWith("/settings/") || pathname === "/admin/users" || pathname.startsWith("/admin/users/")
+      : path === "/" ? pathname === "/"
+      : path === "/reports" ? pathname === "/reports"
+      : path === "/teachers" ? pathname === path || (pathname.startsWith("/teachers/") && pathname !== "/teachers/assignments" && pathname !== "/teachers/pay" && !pathname.startsWith("/teachers/pay/"))
       : path === "/invoices" ? pathname === path || (pathname.startsWith("/invoices/") && !pathname.startsWith("/invoices/monthly"))
       : pathname === path || pathname.startsWith(`${path}/`);
     const month = searchParams.get("month");
-    let href = item.href;
-    if (month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && (path === "/reports" || path.startsWith("/teachers") || path === "/invoices/monthly")) {
+    let href = path === "/reports" ? reportsDestination(memory, access, FEATURES, month) ?? item.href : item.href;
+    if (month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && (path.startsWith("/teachers") || path === "/invoices/monthly")) {
       const params = new URLSearchParams(item.href.split("?")[1]);
       params.set("month", month);
       href = `${path}?${params}`;
@@ -129,24 +141,28 @@ export function Sidebar({
   }
   const section = (text: string) => <div className="bh-sidebar-section"><span>{text}</span></div>;
 
-  return <div className="bh-sidebar-slot bh-no-print">
+  return <div className="bh-sidebar-slot bh-no-print" data-pinned={desktopPinned}>
     <aside ref={sidebarRef} id="bright-home-sidebar" className="bh-sidebar" aria-label="Main navigation" data-collapsed={!navigationOpen} data-mobile-open={mobileOpen} data-workspace={workspace}
       onMouseEnter={() => { if (!isMobile && window.matchMedia("(hover: hover) and (pointer: fine)").matches) setCollapsed(false); }}
-      onMouseLeave={() => { if (!isMobile && window.matchMedia("(hover: hover) and (pointer: fine)").matches) setCollapsed(true); }}
+      onMouseLeave={() => { if (!isMobile && !desktopPinned && window.matchMedia("(hover: hover) and (pointer: fine)").matches) setCollapsed(true); }}
       onFocusCapture={event => { if (!isMobile && event.target instanceof HTMLElement && !event.target.closest(".bh-sidebar-brand-button") && event.target.matches(":focus-visible")) setCollapsed(false); }}
       onBlurCapture={event => {
         const keyboardFocus = event.target instanceof HTMLElement && event.target.matches(":focus-visible");
-        if (!isMobile && !event.currentTarget.contains(event.relatedTarget) && (keyboardFocus || !event.currentTarget.matches(":hover"))) setCollapsed(true);
+        if (!isMobile && !desktopPinned && !event.currentTarget.contains(event.relatedTarget) && (keyboardFocus || !event.currentTarget.matches(":hover"))) setCollapsed(true);
       }}>
       <div className="bh-sidebar-brand">
         <button type="button" className="bh-sidebar-brand-button" aria-label={toggleLabel} title={toggleLabel} aria-controls="bright-home-navigation" aria-expanded={navigationOpen} onClick={event => {
           if (isMobile) setMobileOpen(open => !open);
+          else if (desktopPinned) { setPinned(false); setCollapsed(true); }
           // A pointer enters (and expands) the rail before its click arrives.
           // Do not turn that same click into an unintended second toggle.
           else if (event.detail > 0 && window.matchMedia("(hover: hover) and (pointer: fine)").matches) setCollapsed(false);
           else setCollapsed(value => !value);
         }}><span>{appInitials}</span></button>
-        <div className="bh-sidebar-label"><div className="bh-sidebar-brand-name">{appName}</div><div className="bh-sidebar-descriptor">{APP_DESCRIPTOR}</div></div>
+        <div className="bh-sidebar-label bh-sidebar-brand-copy"><div className="bh-sidebar-brand-name">{appName}</div><div className="bh-sidebar-descriptor">{APP_DESCRIPTOR}</div></div>
+        <button type="button" className="bh-sidebar-pin" hidden={isMobile || !navigationOpen} aria-label={pinned ? "Unpin navigation" : "Pin navigation"} title={pinned ? "Unpin navigation" : "Pin navigation"} aria-pressed={pinned} onClick={() => { setPinned(!pinned); setCollapsed(false); }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v5l-4 4v3h12v-3l-4-4V3M12 15v7" /></svg>
+        </button>
       </div>
       {hasSwitch && <div className="bh-workspace-switch" role="group" aria-label="Workspace" data-workspace={workspace}>
         <span className="bh-workspace-thumb" aria-hidden="true" />
@@ -161,8 +177,7 @@ export function Sidebar({
         </>}
         {section("Centre")}
         {menus.shared.map(item => navLink(item))}
-        {visibleSettings.length > 0 && <>{section("Settings")}{visibleSettings.map(item => navLink(item, true))}</>}
-        {isOwner && <>{section("Admin")}{navLink({ href: "/admin/users", label: "Users", icon: "usermgmt" }, true)}</>}
+        {settingsItems.length > 0 && navLink({ href: settingsItems[0].href, label: "Settings", icon: "org" }, true)}
       </nav>
       <div className="bh-sidebar-theme"><ThemeToggle expanded={navigationOpen} /></div>
       <div className="bh-sidebar-user"><div className="bh-sidebar-avatar">{userName.charAt(0).toUpperCase()}</div><div className="bh-sidebar-label bh-sidebar-user-details"><div>{userName}</div><small>{userRole === "OWNER" ? "Owner" : userRole === "TEACHER" ? "Teacher" : "Staff"}</small></div><form action={logoutAction} className="bh-sidebar-label"><LogoutButton /></form></div>

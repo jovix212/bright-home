@@ -41,6 +41,14 @@ branch copied from `dev2` and a dev-only shareable address. This supersedes the
 20 Oct restriction for `dev` only; do not promote to `main`. Retain `dev2` as an
 active isolated deployment, rather than treating it as a merged feature branch.
 
+Scoped production presentation authorised on 22 Oct 2026: deploy Leo’s verified
+tuition version to the actual Vercel Production environment at the existing
+presentation URL. Preserve `main`, the normal demo deployment, and its encrypted
+configuration for restoration when the user requests it. Use a separate
+`leo-production` Neon branch copied from dev; retain dev/dev2 isolation. This
+supersedes the earlier production restriction for this temporary presentation.
+See docs/LEO_PRODUCTION_20261022.md and its rollback manifest.
+
 ## Product model
 
 3R Strategy Lab sells a **"1+3 package"**: the client picks features from a

@@ -1,6 +1,6 @@
 import { denyTeacher } from "@/lib/billing-access";
 import { PageHeader } from "@/components/PageHeader";
-import { SettingsTabs } from "@/components/SettingsTabs";
+import { SettingsNavigation } from "@/components/SettingsNavigation";
 
 export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
   await denyTeacher();
@@ -8,10 +8,10 @@ export default async function SettingsLayout({ children }: { children: React.Rea
     <>
       <PageHeader
         title="Settings"
-        subtitle="Organisation details, line item presets, and how your documents look."
+        subtitle="Manage the centre's configuration and access."
       />
-      <SettingsTabs />
-      <div className="px-4 md:px-10 pb-12 max-w-5xl mx-auto">{children}</div>
+      <SettingsNavigation />
+      <div className="ops-page">{children}</div>
     </>
   );
 }

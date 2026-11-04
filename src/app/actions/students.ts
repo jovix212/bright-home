@@ -4,82 +4,270 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { requirePermission } from "@/lib/auth";
+import { requirePermission, requireUser, hasPermission } from "@/lib/auth";
 import { requireFeature } from "@/config/feature-guards";
 import { FEATURES } from "@/config/features";
 import { setFlash } from "@/lib/flash";
 import { ActionState, actionError, toFieldErrors } from "@/lib/forms";
+import type { ContextMutationState } from "@/lib/context-forms";
+import { writeAudit } from "@/lib/audit";
+import { currentDate, currentMonth, shiftMonth } from "@/lib/teacher-calculation";
+import { validMonth } from "@/lib/tuition-calculation";
+import { assertTeacherEditable } from "@/lib/teacher-service";
+import {
+  STUDENT_FIELD_LABELS, diffFields, findDuplicateStudents, isCurrentStatus, isMarketingStatus, isStudentStatus,
+  nextStudentCode, phoneKey, resolveBirthYear, statusLabel, transitionLabel, validIsoDate, GENDERS,
+} from "@/lib/student-lifecycle";
 
+const optional = z.string().optional().default("").transform((v) => v.trim() || null);
 const studentSchema = z.object({
-  name: z.string().trim().min(1, "Student name is required."),
-  parentName: z.string().trim().min(1, "Parent name is required."),
-  parentPhone: z.string().trim().min(1, "Parent phone is required."),
-  parentEmail: z.string().trim().transform((v) => v || null),
-  notes: z.string().trim().transform((v) => v || null),
+  name: z.string().trim().min(1, "Student name is required.").max(160),
+  chineseName: optional,
+  birthYear: z.string().trim().optional().default(""),
+  dateOfBirth: z.string().trim().optional().default(""),
+  gender: z.string().trim().optional().default("").refine(v => !v || (GENDERS as readonly string[]).includes(v), "Choose a listed option."),
+  school: optional,
+  schoolLevel: optional,
+  address: optional,
+  parentName: z.string().trim().min(1, "Parent name is required.").max(160),
+  parentPhone: z.string().trim().min(1, "Parent mobile is required.").refine(v => phoneKey(v).length >= 9 && phoneKey(v).length <= 15, "Enter a mobile number with 9–15 digits."),
+  parentEmail: z.string().optional().default("").transform((v) => v.trim() || null).refine(v => !v || z.email().safeParse(v).success, "Enter a valid email or leave it blank."),
+  parentTelegram: optional,
+  registeredOn: z.string().trim().optional().default(""),
+  marketingStatus: z.string().optional().default("NOT_ALLOWED").refine(isMarketingStatus, "Choose a marketing permission."),
+  notes: optional,
 });
+
+type StudentInput = z.infer<typeof studentSchema>;
+
+function parseStudent(formData: FormData, requireBirthYear: boolean):
+  { error: ContextMutationState<never> } | { data: ReturnType<typeof studentData> } {
+  const parsed = studentSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: toFieldErrors(parsed.error) as ContextMutationState<never> };
+  const d = parsed.data;
+  const year = resolveBirthYear(d, Number(currentDate().slice(0, 4)));
+  if (year.error) return { error: { status: "error", message: "Please fix the highlighted fields.", fieldErrors: { [year.error.field]: year.error.message } } };
+  if (requireBirthYear && year.birthYear === null) return { error: { status: "error", message: "Please fix the highlighted fields.", fieldErrors: { birthYear: "Birth year is required. Enter the year if the exact date is not known." } } };
+  if (d.registeredOn && !validIsoDate(d.registeredOn)) return { error: { status: "error", message: "Please fix the highlighted fields.", fieldErrors: { registeredOn: "Use a real date." } } };
+  return { data: studentData(d, year) };
+}
+
+function studentData(d: StudentInput, year: { birthYear: number | null; dateOfBirth: string | null }) {
+  return {
+    name: d.name, chineseName: d.chineseName, birthYear: year.birthYear, dateOfBirth: year.dateOfBirth,
+    gender: d.gender || null, school: d.school, schoolLevel: d.schoolLevel, address: d.address,
+    parentName: d.parentName, parentPhone: d.parentPhone, phoneKey: phoneKey(d.parentPhone),
+    parentEmail: d.parentEmail, parentTelegram: d.parentTelegram, registeredOn: d.registeredOn || currentDate(),
+    marketingStatus: d.marketingStatus, notes: d.notes,
+  };
+}
+
+async function duplicateCheck(data: { name: string; chineseName: string | null; birthYear: number | null; phoneKey: string }, excludeId?: string) {
+  const firstWord = data.name.trim().split(/\s+/)[0] ?? "";
+  const candidates = await prisma.student.findMany({
+    where: { OR: [
+      { phoneKey: data.phoneKey },
+      { name: { contains: firstWord, mode: "insensitive" } },
+      ...(data.chineseName ? [{ chineseName: data.chineseName }] : []),
+    ] },
+    select: { id: true, name: true, chineseName: true, birthYear: true, phoneKey: true, studentCode: true },
+    take: 400,
+  });
+  const matches = findDuplicateStudents(data, candidates, excludeId);
+  return matches.map(m => ({ ...m, code: candidates.find(c => c.id === m.id)?.studentCode ?? "" }));
+}
 
 export async function createStudent(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  requireFeature("students");
-  await requirePermission("student.create");
-  const parsed = studentSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return toFieldErrors(parsed.error);
-  const d = parsed.data;
+  const result = await saveNewStudent(formData);
+  if (result.status !== "success") return result.status === "idle" ? actionError("Nothing saved.") : result;
+  await setFlash("Student added");
+  redirect(FEATURES.tuitionBilling ? `/students/${result.result.studentId}` : "/students");
+}
 
-  const student = await prisma.student.create({
-    data: {
-      name: d.name,
-      parentName: d.parentName,
-      parentPhone: d.parentPhone,
-      parentEmail: d.parentEmail,
-      notes: d.notes,
-    },
-  });
-  await setFlash(`Student "${d.name}" added`);
+async function saveNewStudent(formData: FormData): Promise<ContextMutationState<{ studentId: string }>> {
+  requireFeature("students");
+  const actor = await requirePermission("student.create");
+  const parsed = parseStudent(formData, true);
+  if ("error" in parsed) return parsed.error;
+  const d = parsed.data;
+  const initial = String(formData.get("status") ?? "NEW");
+  if (!["NEW", "ACTIVE", "NEVER_ATTENDED"].includes(initial)) return { status: "error", message: "Choose New, Active or Registered, never attended." };
+
+  if (formData.get("confirmDifferent") !== "yes") {
+    const duplicates = await duplicateCheck(d);
+    if (duplicates.length) {
+      const list = duplicates.slice(0, 3).map(m => `${m.name}${m.code ? ` (${m.code})` : ""} — ${m.reasons.join(", ").toLowerCase()}`).join("; ");
+      return { status: "error", message: `This may already be registered: ${list}. Open the existing record instead, or tick “This is a different student” to save.`, fieldErrors: { confirmDifferent: "Confirm only after checking the matches above." } };
+    }
+  }
+
+  let studentId = "";
+  for (let attempt = 0; attempt < 3 && !studentId; attempt++) {
+    try {
+      studentId = await prisma.$transaction(async tx => {
+        const codes = await tx.student.findMany({ where: { studentCode: { startsWith: "S" } }, select: { studentCode: true }, orderBy: { studentCode: "desc" }, take: 50 });
+        const student = await tx.student.create({ data: { ...d, studentCode: nextStudentCode(codes.map(c => c.studentCode)), status: initial, active: isCurrentStatus(initial) } });
+        await tx.studentStatusEvent.create({ data: { studentId: student.id, fromStatus: null, toStatus: initial, effectiveDate: d.registeredOn, reason: "Registered", createdById: actor.id, createdByName: actor.name } });
+        await writeAudit(tx, { entity: "Student", entityId: student.id, studentId: student.id, action: "CREATE", summary: `Registered ${student.name} (${student.studentCode})`, actor });
+        return student.id;
+      });
+    } catch (error) {
+      if ((error as { code?: string }).code !== "P2002" || attempt === 2) return { status: "error", message: "The student could not be saved. Check the roster before trying again." };
+    }
+  }
   revalidatePath("/students");
-  redirect(FEATURES.tuitionBilling ? `/students/${student.id}` : "/students");
+  return { status: "success", result: { studentId } };
+}
+
+export async function createStudentForSetup(
+  _prev: ContextMutationState<{ studentId: string }>,
+  formData: FormData,
+): Promise<ContextMutationState<{ studentId: string }>> {
+  return saveNewStudent(formData);
 }
 
 export async function updateStudent(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  requireFeature("students");
-  await requirePermission("student.edit");
-  const id = String(formData.get("id") ?? "");
-  if (!id) return actionError("Missing student id.");
-  const parsed = studentSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return toFieldErrors(parsed.error);
-  const d = parsed.data;
-
-  await prisma.student.update({
-    where: { id },
-    data: {
-      name: d.name,
-      parentName: d.parentName,
-      parentPhone: d.parentPhone,
-      parentEmail: d.parentEmail,
-      notes: d.notes,
-    },
-  });
+  const result = await saveStudentProfile(formData);
+  if (result.status === "error") return result;
   await setFlash("Student updated");
-  revalidatePath("/students");
   redirect("/students");
 }
 
+async function saveStudentProfile(formData: FormData): Promise<ContextMutationState<{ studentId: string }>> {
+  requireFeature("students");
+  const actor = await requirePermission("student.edit");
+  const id = String(formData.get("id") ?? "");
+  if (!id) return { status: "error", message: "Missing student id." };
+  const before = await prisma.student.findUnique({ where: { id } });
+  if (!before) return { status: "error", message: "Student not found." };
+  // Older records may have no birth year; do not force it on unrelated edits.
+  const parsed = parseStudent(formData, before.birthYear !== null);
+  if ("error" in parsed) return parsed.error;
+  const d = { ...parsed.data, registeredOn: parsed.data.registeredOn || before.registeredOn };
+  const changes = diffFields(before as unknown as Record<string, unknown>, d, STUDENT_FIELD_LABELS);
+  if (!changes.length) return { status: "success", result: { studentId: id } };
+  const reason = String(formData.get("changeReason") ?? "").trim().slice(0, 500) || null;
+  await prisma.$transaction(async tx => {
+    await tx.student.update({ where: { id }, data: d });
+    await writeAudit(tx, { entity: "Student", entityId: id, studentId: id, action: "UPDATE", summary: `Updated ${changes.map(c => c.label.toLowerCase()).join(", ")}`, changes, reason, actor });
+  });
+  revalidatePath("/students");
+  revalidatePath(`/students/${id}`);
+  return { status: "success", result: { studentId: id } };
+}
+
+export async function updateStudentInPlace(
+  _prev: ContextMutationState<{ studentId: string }>,
+  formData: FormData,
+): Promise<ContextMutationState<{ studentId: string }>> {
+  return saveStudentProfile(formData);
+}
+
+/**
+ * Lifecycle change with an effective date and reason. Leaving statuses can
+ * end current subjects and teaching assignments from a chosen month, which is
+ * what removes the student from later rosters, billing and headcounts.
+ */
+export async function changeStudentStatus(
+  _prev: ContextMutationState<{ studentId: string }>,
+  formData: FormData,
+): Promise<ContextMutationState<{ studentId: string }>> {
+  requireFeature("students");
+  const actor = await requirePermission("student.lifecycle");
+  const id = String(formData.get("id") ?? "");
+  const to = String(formData.get("toStatus") ?? "");
+  const effectiveDate = String(formData.get("effectiveDate") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim().slice(0, 500);
+  const endSubjects = formData.get("endSubjects") === "yes";
+  const stopMonth = String(formData.get("stopMonth") ?? "");
+  const fieldErrors: Record<string, string> = {};
+  if (!isStudentStatus(to)) fieldErrors.toStatus = "Choose a status.";
+  if (!validIsoDate(effectiveDate)) fieldErrors.effectiveDate = "Choose the date this takes effect.";
+  if (!isCurrentStatus(to) && !reason) fieldErrors.reason = "Add a short reason so the next person understands the change.";
+  if (endSubjects && !validMonth(stopMonth)) fieldErrors.stopMonth = "Choose the first month that should not be billed.";
+  if (Object.keys(fieldErrors).length) return { status: "error", message: "Please fix the highlighted fields.", fieldErrors };
+  try {
+    await prisma.$transaction(async tx => {
+      const locked = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Student" WHERE "id" = ${id} FOR UPDATE`;
+      if (!locked.length) throw new Error("Student not found.");
+      const student = await tx.student.findUniqueOrThrow({ where: { id } });
+      if (student.status === to) throw new Error(`This student is already ${statusLabel(to).toLowerCase()}.`);
+      let ended = 0;
+      if (endSubjects && !isCurrentStatus(to)) {
+        const enrollments = await tx.studentEnrollment.findMany({ where: { studentId: id, startMonth: { lt: stopMonth }, OR: [{ endMonth: null }, { endMonth: { gt: stopMonth } }] }, include: { teachingAssignments: true } });
+        for (const e of enrollments) {
+          for (const a of e.teachingAssignments.filter(a => a.startMonth < stopMonth && (!a.endMonth || a.endMonth > stopMonth))) {
+            await assertTeacherEditable(tx, a.teacherId, stopMonth);
+            await tx.teachingAssignment.update({ where: { id: a.id }, data: { endMonth: stopMonth } });
+          }
+          await tx.studentEnrollment.update({ where: { id: e.id }, data: { endMonth: stopMonth } });
+          ended++;
+        }
+      }
+      await tx.student.update({ where: { id }, data: { status: to, active: isCurrentStatus(to) } });
+      await tx.studentStatusEvent.create({ data: { studentId: id, fromStatus: student.status, toStatus: to, effectiveDate, reason: reason || null, createdById: actor.id, createdByName: actor.name } });
+      await writeAudit(tx, { entity: "Student", entityId: id, studentId: id, action: "STATUS",
+        summary: `${transitionLabel(student.status, to)} from ${effectiveDate}${ended ? ` · ended ${ended} subject${ended === 1 ? "" : "s"} from ${stopMonth}` : ""}`,
+        changes: [{ field: "status", label: "Status", from: statusLabel(student.status), to: statusLabel(to) }], reason: reason || null, actor });
+    });
+  } catch (error) {
+    return { status: "error", message: error instanceof Error && !(error as { code?: string }).code ? error.message : "The status could not be saved. Reload and try again." };
+  }
+  for (const path of ["/students", `/students/${id}`, "/invoices/monthly", "/reports"]) revalidatePath(path);
+  revalidatePath("/teachers", "layout");
+  return { status: "success", result: { studentId: id } };
+}
+
+/** Legacy one-click toggle kept for older links; records a lifecycle event too. */
 export async function deleteStudent(formData: FormData) {
   requireFeature("students");
-  await requirePermission("student.delete");
+  const actor = await requirePermission("student.delete");
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Student id required.");
   const active = formData.get("active") === "true";
-  // Only this control changes status; editing contact details preserves it.
-  await prisma.student.update({ where: { id }, data: { active } });
+  const to = active ? "ACTIVE" : "INACTIVE";
+  await prisma.$transaction(async tx => {
+    const student = await tx.student.findUniqueOrThrow({ where: { id } });
+    if (student.status === to) return;
+    await tx.student.update({ where: { id }, data: { active, status: to } });
+    await tx.studentStatusEvent.create({ data: { studentId: id, fromStatus: student.status, toStatus: to, effectiveDate: currentDate(), createdById: actor.id, createdByName: actor.name } });
+    await writeAudit(tx, { entity: "Student", entityId: id, studentId: id, action: "STATUS", summary: transitionLabel(student.status, to), changes: [{ field: "status", label: "Status", from: statusLabel(student.status), to: statusLabel(to) }], actor });
+  });
   await setFlash(active ? "Student reactivated" : "Student marked inactive", "info");
   revalidatePath("/students");
   revalidatePath(`/students/${id}`);
   revalidatePath("/invoices/monthly");
   redirect(`/students/${id}`);
+}
+
+/** Remarks are visible to staff and, for TEAM remarks, the student's current teachers. */
+export async function addStudentRemark(
+  _prev: ContextMutationState<{ studentId: string }>,
+  formData: FormData,
+): Promise<ContextMutationState<{ studentId: string }>> {
+  requireFeature("students");
+  const user = await requireUser();
+  const studentId = String(formData.get("studentId") ?? "");
+  const body = String(formData.get("body") ?? "").trim();
+  const audience = user.role === "TEACHER" ? "TEAM" : formData.get("audience") === "STAFF" ? "STAFF" : "TEAM";
+  if (!body) return { status: "error", message: "Write a remark first.", fieldErrors: { body: "Write a remark first." } };
+  if (body.length > 2000) return { status: "error", message: "Keep remarks under 2,000 characters.", fieldErrors: { body: "Too long." } };
+  if (user.role === "TEACHER") {
+    const teacher = await prisma.teacher.findUnique({ where: { userId: user.id } });
+    const month = currentMonth();
+    const teaches = teacher && await prisma.teachingAssignment.findFirst({ where: { teacherId: teacher.id, enrollment: { studentId }, startMonth: { lte: month }, OR: [{ endMonth: null }, { endMonth: { gt: shiftMonth(month, -3) } }] } });
+    const billing = await prisma.studentBillingAccess.findFirst({ where: { userId: user.id, studentId } });
+    if (!teaches && !billing) return { status: "error", message: "You can only add remarks for your own students." };
+  } else if (!(await hasPermission(user, "student.edit")) && !(await hasPermission(user, "teacher.view"))) {
+    return { status: "error", message: "Your role cannot add remarks." };
+  }
+  await prisma.studentRemark.create({ data: { studentId, body, audience, authorId: user.id, authorName: user.name, authorRole: user.role } });
+  revalidatePath(`/students/${studentId}`);
+  return { status: "success", result: { studentId } };
 }

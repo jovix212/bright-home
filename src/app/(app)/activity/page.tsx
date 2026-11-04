@@ -1,0 +1,78 @@
+import Link from "next/link";
+import { prisma } from "@/lib/db";
+import { requirePermission } from "@/lib/auth";
+import { PageHeader } from "@/components/PageHeader";
+import { Pagination } from "@/components/Pagination";
+import { pageNumber } from "@/lib/date-range";
+import { auditChanges, daysAgo } from "@/lib/audit";
+
+const PER_PAGE = 40;
+const ENTITY_LABELS: Record<string, string> = { Student: "Student", ClassSession: "Class", StudentImport: "Import", ParentAccess: "Parent link" };
+
+function when(d: Date) {
+  return d.toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+}
+function device(ua: string | null) {
+  if (!ua) return "—";
+  if (ua === "sign-out") return "Signed out";
+  const os = /iPhone|iPad/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Mac OS X/.test(ua) ? "macOS" : /Windows/.test(ua) ? "Windows" : "Other";
+  const browser = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : /Firefox\//.test(ua) ? "Firefox" : "Browser";
+  return `${browser} · ${os}`;
+}
+
+export default async function ActivityPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  await requirePermission("audit.view");
+  const sp = await searchParams;
+  const view = sp.view === "signins" ? "signins" : "changes";
+  const page = pageNumber(sp.page);
+  const q = (sp.q ?? "").trim().slice(0, 80);
+  const tabs = <nav className="ops-tabs" aria-label="Activity views">
+    <Link className="ops-tab" aria-current={view === "changes" ? "page" : undefined} href="/activity">Change history</Link>
+    <Link className="ops-tab" aria-current={view === "signins" ? "page" : undefined} href="/activity?view=signins">Sign-in activity</Link>
+  </nav>;
+  if (view === "signins") {
+    const where = { ...(q ? { email: { contains: q.toLowerCase() } } : {}), ...(sp.failed === "1" ? { success: false } : {}) };
+    const [events, total] = await Promise.all([prisma.loginEvent.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * PER_PAGE, take: PER_PAGE }), prisma.loginEvent.count({ where })]);
+    return <>
+      <PageHeader wide title="Activity" subtitle="Who signed in, when, and from which device. Repeated failures lock an email for 15 minutes." />
+      <div className="ops-page space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">{tabs}
+          <form method="get" className="flex flex-wrap items-center gap-2"><input type="hidden" name="view" value="signins" />
+            <input className="ops-field w-64" name="q" defaultValue={q} placeholder="Filter by email" />
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="failed" value="1" defaultChecked={sp.failed === "1"} />Failed only</label>
+            <button className="ops-button-secondary">Filter</button></form></div>
+        <section className="ops-card overflow-hidden"><div className="ops-scroll"><table className="ops-table"><thead><tr><th>When</th><th>Email</th><th>Result</th><th>Device</th><th>IP address</th></tr></thead><tbody>
+          {events.map(e => <tr key={e.id}><td className="whitespace-nowrap">{when(e.createdAt)}</td><td>{e.email}</td>
+            <td>{e.userAgent === "sign-out" ? <span className="ops-pill">Signed out</span> : e.success ? <span className="ops-pill" data-tone="success">Signed in</span> : <span className="ops-pill" data-tone="danger">Failed</span>}</td>
+            <td>{device(e.userAgent)}</td><td className="tabular-nums">{e.ip ?? "—"}</td></tr>)}
+          {!events.length && <tr><td colSpan={5} className="ops-empty">No sign-in activity recorded yet.</td></tr>}
+        </tbody></table></div></section>
+        <Pagination page={page} totalPages={Math.ceil(total / PER_PAGE)} makeHref={p => `/activity?${new URLSearchParams({ view: "signins", ...(q ? { q } : {}), ...(sp.failed === "1" ? { failed: "1" } : {}), ...(p > 1 ? { page: String(p) } : {}) })}`} />
+      </div>
+    </>;
+  }
+  const where = q ? { OR: [{ summary: { contains: q, mode: "insensitive" as const } }, { actorName: { contains: q, mode: "insensitive" as const } }, { reason: { contains: q, mode: "insensitive" as const } }] } : {};
+  const [entries, total] = await Promise.all([prisma.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * PER_PAGE, take: PER_PAGE }), prisma.auditLog.count({ where })]);
+  const students = await prisma.student.findMany({ where: { id: { in: entries.map(e => e.studentId).filter((x): x is string => Boolean(x)) } }, select: { id: true, name: true } });
+  const recent = daysAgo(1).getTime();
+  return <>
+    <PageHeader wide title="Activity" subtitle="Every recorded change: who changed what, the old and new values, and the reason given." />
+    <div className="ops-page space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">{tabs}
+        <form method="get" className="flex items-center gap-2"><input className="ops-field w-64" name="q" defaultValue={q} placeholder="Search change, person or reason" /><button className="ops-button-secondary">Search</button></form></div>
+      <section className="ops-card overflow-hidden">
+        <ol className="divide-y divide-border">{entries.map(e => { const changes = auditChanges(e.changes); const student = students.find(s => s.id === e.studentId); return <li key={e.id} className="ops-activity-row">
+          <div className="ops-note tabular-nums">{when(e.createdAt)}{e.createdAt.getTime() > recent && <span className="ops-pill ml-2" data-tone="info">New</span>}</div>
+          <div className="min-w-0">
+            <p className="text-sm"><span className="ops-pill mr-2">{ENTITY_LABELS[e.entity] ?? e.entity}</span>{student ? <Link className="ops-link font-medium" href={`/students/${student.id}?tab=history`}>{student.name}</Link> : null}{student ? " · " : ""}{e.summary}</p>
+            {changes.length > 0 && <dl className="mt-2 grid gap-1 text-sm">{changes.map(c => <div key={c.field} className="ops-diff-row"><dt className="text-muted">{c.label}</dt><dd className="min-w-0 break-words"><span className="text-[var(--danger)] line-through decoration-1">{c.from ?? "empty"}</span> → <span className="font-medium text-[var(--success)]">{c.to ?? "empty"}</span></dd></div>)}</dl>}
+            {e.reason && <p className="mt-1 text-sm text-muted">Reason: “{e.reason}”</p>}
+          </div>
+          <div className="text-sm text-muted">{e.actorName}</div>
+        </li>; })}
+        {!entries.length && <li className="ops-empty">No changes recorded yet. Change tracking starts from this release.</li>}</ol>
+      </section>
+      <Pagination page={page} totalPages={Math.ceil(total / PER_PAGE)} makeHref={p => `/activity?${new URLSearchParams({ ...(q ? { q } : {}), ...(p > 1 ? { page: String(p) } : {}) })}`} />
+    </div>
+  </>;
+}

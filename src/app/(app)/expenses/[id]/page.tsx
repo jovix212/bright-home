@@ -1,53 +1,55 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
-import { requireUser, hasPermission } from "@/lib/auth";
+import { hasPermission } from "@/lib/auth";
 import { PageHeader } from "@/components/PageHeader";
 import { loadCreators } from "@/lib/users";
 import { ExpenseDetailClient } from "./ExpenseDetailClient";
+import { expenseEditorData, expenseListReturn, requireExpenseAccess } from "@/lib/expense-access";
+import { ExpenseEditorProvider } from "@/components/operations/ExpenseEditor";
 
 export default async function ExpenseDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ returnTo?: string }>;
 }) {
-  const user = await requireUser();
+  const user = await requireExpenseAccess();
   const { id } = await params;
+  const returnTo = expenseListReturn((await searchParams).returnTo);
 
-  const [expense, categories] = await Promise.all([
-    prisma.expense.findUnique({ where: { id } }),
-    prisma.expenseCategory.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
+  const [expense, canEdit, canDelete] = await Promise.all([
+    prisma.expense.findUnique({ where: { id } }), hasPermission(user, "expense.edit"), hasPermission(user, "expense.delete"),
   ]);
 
   if (!expense) notFound();
 
-  const [canEdit, canDelete, creators] = await Promise.all([
-    hasPermission(user, "expense.edit"),
-    hasPermission(user, "expense.delete"),
+  const [categories, creators] = await Promise.all([
+    canEdit ? prisma.expenseCategory.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }) : Promise.resolve([]),
     loadCreators([expense.createdById, expense.updatedById]),
   ]);
 
   return (
-    <>
+    <ExpenseEditorProvider records={[expenseEditorData(expense)]} categories={categories} canEdit={canEdit} returnTo={returnTo}>
       <PageHeader
         narrow
         title="Expense details"
         actions={
-          <Link href="/expenses" className="text-sm text-[var(--muted)] hover:text-[var(--foreground)] transition">
+          <Link href={returnTo} className="text-sm text-[var(--muted)] hover:text-[var(--foreground)] transition">
             ← All expenses
           </Link>
         }
       />
-      <div className="px-4 md:px-10 pb-12"><div className="max-w-3xl mx-auto">
+      <div className="ops-page ops-page-narrow"><div>
         <ExpenseDetailClient
           expense={expense}
-          categories={categories}
           canEdit={canEdit}
           canDelete={canDelete}
           creator={expense.createdById ? creators.get(expense.createdById) : undefined}
           updater={expense.updatedById ? creators.get(expense.updatedById) : undefined}
         />
       </div></div>
-    </>
+    </ExpenseEditorProvider>
   );
 }

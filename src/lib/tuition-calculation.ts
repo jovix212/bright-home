@@ -33,4 +33,4 @@ export function effectiveRate<T extends { effectiveMonth: string; amount: number
   return rates.filter(r => r.effectiveMonth <= month).sort((a, b) => b.effectiveMonth.localeCompare(a.effectiveMonth))[0];
 }
 
-export const TEACHER_BILLING_KEYS = ["invoice.monthly.create", "invoice.misc.add"] as const;
+export const TEACHER_BILLING_KEYS = ["invoice.monthly.create", "invoice.misc.add", "student.outstanding.view"] as const;

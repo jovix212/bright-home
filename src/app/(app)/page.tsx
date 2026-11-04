@@ -2,495 +2,112 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { getPermissionsForUser, requireUser } from "@/lib/auth";
-import { formatRM, formatDateShort } from "@/lib/format";
+import { formatRM, formatDateShort, formatBillingMonth, statusLabel } from "@/lib/format";
 import { getOrgSettings } from "@/lib/org";
 import { parseDateRange } from "@/lib/date-range";
 import { FEATURES } from "@/config/features";
+import { PageHeader } from "@/components/PageHeader";
 import { OutreachStatsFilter } from "./OutreachStatsFilter";
-import { invoiceBalance } from "@/lib/teacher-calculation";
+import { currentMonth, currentDate, invoiceBalance } from "@/lib/teacher-calculation";
+import { todayWorkspaceLinks, todayMonthRange, todayDueLabel, type TodayTask } from "@/lib/today-navigation";
 
-export default async function TodayPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ ofrom?: string; oto?: string }>;
-}) {
+export default async function TodayPage({ searchParams }: { searchParams: Promise<{ ofrom?: string; oto?: string }> }) {
   const user = await requireUser();
+  const month = currentMonth(), today = currentDate();
+  const monthLabel = formatBillingMonth(month, `${today}T12:00:00+08:00`);
+  const dateLabel = new Intl.DateTimeFormat("en-MY", { timeZone: "Asia/Kuala_Lumpur", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${today}T12:00:00+08:00`));
+  const keys = user.role === "OWNER" ? [] : await getPermissionsForUser(user);
+  // Resolve own identity and return before any centre-wide reader, including org.
   if (user.role === "TEACHER") {
-    const { hasPermission } = await import("@/lib/auth");
-    const allowed = FEATURES.tuitionBilling && await hasPermission(user, "invoice.monthly.create");
-    return <div className="p-8 space-y-4"><h1 className="text-2xl font-medium">Your workspace</h1>{FEATURES.teachers && await prisma.teacher.findUnique({ where: { userId: user.id } }) && <Link href="/teachers" className="block underline">My teaching workload & statements</Link>}{allowed ? <><Link href="/students" className="block underline">Assigned billing students</Link><Link href="/invoices/monthly" className="block underline">Issue monthly invoices</Link></> : <p>Ask admin to enable billing access if you need to issue student invoices.</p>}</div>;
+    const profile = FEATURES.teachers ? await prisma.teacher.findUnique({ where: { userId: user.id }, select: { id: true, name: true } }) : null;
+    const tasks = todayWorkspaceLinks({ role: user.role, keys, features: FEATURES, ownTeacherId: profile?.id, month });
+    return <><PageHeader wide title="Today" subtitle={`${dateLabel} · Your workspace`} />
+      <div className="ops-page space-y-6"><TaskList tasks={tasks} monthLabel={monthLabel} />
+        {!profile && FEATURES.teachers && <p className="ops-note">Ask an administrator to finish linking your teacher profile for teaching and pay access.</p>}
+        {!keys.includes("invoice.monthly.create") && FEATURES.tuitionBilling && <p className="ops-note">An administrator can enable billing access if issuing student invoices is part of your work.</p>}
+      </div></>;
   }
+
   const { ofrom, oto } = await searchParams;
-  const permissions = new Set(await getPermissionsForUser(user));
-  const allowed = (key: string) => user.role === "OWNER" || permissions.has(key);
-  const visible = {
-    invoicing: FEATURES.invoicing,
-    students: FEATURES.students,
-    expenses: FEATURES.expenses,
-    outreach: FEATURES.outreach && allowed("outreach.view"),
-  };
-
-  const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
-
+  const allowed = (key: string) => user.role === "OWNER" || keys.includes(key);
+  const visible = { invoicing: FEATURES.invoicing, students: FEATURES.students, expenses: FEATURES.expenses, outreach: FEATURES.outreach && allowed("outreach.view") };
+  const tasks = todayWorkspaceLinks({ role: user.role, keys, features: FEATURES, month });
+  const range = todayMonthRange(month), monthDates = parseDateRange(range.from, range.to);
   const org = await getOrgSettings();
-  const attentionWindowMs = org.attentionDays * 24 * 60 * 60 * 1000;
-  const windowEnd = new Date(+now + attentionWindowMs);
+  const now = new Date();
+  const windowEnd = new Date(+now + org.attentionDays * 86_400_000);
+  const outreachDates = parseDateRange(ofrom, oto);
 
-  // Each query runs only when its module is enabled; disabled modules get
-  // inert empty results so the maths below stays unconditional.
-  const outreachDateFilter = parseDateRange(ofrom, oto);
+  const [studentCount, issued, recent, unpaid, attention, spend, outreach] = await Promise.all([
+    visible.students ? prisma.student.count({ where: { active: true } }) : Promise.resolve(0),
+    visible.invoicing ? prisma.invoice.findMany({ where: { issueDate: monthDates, status: { in: ["SENT", "PAID"] } }, select: { items: { select: { amount: true } } } }) : Promise.resolve([]),
+    visible.invoicing ? prisma.invoice.findMany({ take: 6, orderBy: { createdAt: "desc" }, select: { id: true, number: true, status: true, issueDate: true, student: { select: { name: true } }, items: { select: { amount: true } } } }) : Promise.resolve([]),
+    visible.invoicing ? prisma.invoice.findMany({ where: { status: "SENT" }, select: { status: true, items: { select: { amount: true } }, allocations: { select: { amount: true } } } }) : Promise.resolve([]),
+    visible.invoicing ? prisma.invoice.findMany({ where: { status: "SENT", dueDate: { lte: windowEnd, not: null } }, take: 5, orderBy: { dueDate: "asc" }, select: { id: true, number: true, status: true, dueDate: true, student: { select: { name: true } }, items: { select: { amount: true } }, allocations: { select: { amount: true } } } }) : Promise.resolve([]),
+    visible.expenses ? prisma.expense.aggregate({ where: { date: monthDates }, _sum: { amount: true }, _count: true }) : Promise.resolve({ _sum: { amount: null }, _count: 0 }),
+    visible.outreach ? prisma.outreach.findMany({ where: outreachDates ? { date: outreachDates } : undefined, select: { status: true } }) : Promise.resolve([] as { status: string }[]),
+  ]);
+  const [joinedThisMonth, leftThisMonth, temporaryStops] = visible.students ? await Promise.all([
+    prisma.studentStatusEvent.count({ where: { effectiveDate: { gte: `${month}-01`, lte: `${month}-31` }, toStatus: { in: ["NEW", "ACTIVE"] }, OR: [{ fromStatus: null }, { fromStatus: { notIn: ["NEW", "ACTIVE"] } }] } }),
+    prisma.studentStatusEvent.count({ where: { effectiveDate: { gte: `${month}-01`, lte: `${month}-31` }, toStatus: { notIn: ["NEW", "ACTIVE", "NEVER_ATTENDED"] }, fromStatus: { in: ["NEW", "ACTIVE"] } } }),
+    prisma.student.count({ where: { status: "TEMPORARY_STOP" } }),
+  ]) : [0, 0, 0];
+  const issuedFees = issued.reduce((sum, inv) => sum + inv.items.reduce((s, item) => s + item.amount, 0), 0);
+  const outstanding = unpaid.reduce((sum, inv) => sum + invoiceBalance(inv).due, 0);
 
-  const [studentCount, invoices6mo, recent, unpaidAgg, unpaidCount, attention, spendAgg, spendByCategory, outreachRecords] =
-    await Promise.all([
-      visible.students
-        ? prisma.student.count({ where: { active: true } })
-        : Promise.resolve(0),
-      visible.invoicing
-        ? prisma.invoice.findMany({
-            where: { issueDate: { gte: sixMonthsAgo }, status: { in: ["SENT", "PAID"] } },
-            select: { issueDate: true, status: true, items: { select: { amount: true } } },
-          })
-        : Promise.resolve([]),
-      visible.invoicing
-        ? prisma.invoice.findMany({
-            take: 6,
-            orderBy: { createdAt: "desc" },
-            include: { student: true, items: true },
-          })
-        : Promise.resolve([]),
-      visible.invoicing
-        ? prisma.invoice.findMany({ where: { status: "SENT" }, include: { items: true, allocations: true } })
-        : Promise.resolve([]),
-      visible.invoicing
-        ? prisma.invoice.count({ where: { status: "SENT" } })
-        : Promise.resolve(0),
-      // Needs attention — SENT invoices due within the configured window (or already overdue)
-      visible.invoicing
-        ? prisma.invoice.findMany({
-            where: { status: "SENT", dueDate: { lte: windowEnd, not: null } },
-            orderBy: { dueDate: "asc" },
-            take: 5,
-            include: { student: true, items: { select: { amount: true } }, allocations: true },
-          })
-        : Promise.resolve([]),
-      // Money out, same month window as the revenue card beside it.
-      visible.expenses
-        ? prisma.expense.aggregate({
-            _sum: { amount: true },
-            _count: true,
-            where: { date: { gte: monthStart } },
-          })
-        : Promise.resolve({ _sum: { amount: null }, _count: 0 }),
-      visible.expenses
-        ? prisma.expense.groupBy({
-            by: ["category"],
-            where: { date: { gte: monthStart } },
-            _sum: { amount: true },
-          })
-        : Promise.resolve([] as { category: string; _sum: { amount: number | null } }[]),
-      visible.outreach
-        ? prisma.outreach.findMany({
-            where: outreachDateFilter ? { date: outreachDateFilter } : undefined,
-            select: { status: true },
-          })
-        : Promise.resolve([] as { status: string }[]),
-    ]);
-
-  const monthInvoices = invoices6mo.filter((i) => new Date(i.issueDate) >= monthStart);
-  const totalThisMonth = monthInvoices.reduce(
-    (s, i) => s + i.items.reduce((a, it) => a + it.amount, 0),
-    0,
-  );
-
-  const unpaidTotal = unpaidAgg.reduce((s, inv) => s + invoiceBalance(inv).due, 0);
-
-  const spentThisMonth = spendAgg._sum.amount ?? 0;
-  const spendCount = spendAgg._count;
-  // Billed this month minus spent this month. Deliberately billed rather than
-  // collected, so it reconciles with the Revenue card directly above it — the
-  // card labels this explicitly rather than calling it "profit".
-  const netThisMonth = totalThisMonth - spentThisMonth;
-  const topCost = [...spendByCategory]
-    .map((g) => [g.category, g._sum.amount ?? 0] as [string, number])
-    .sort((a, b) => b[1] - a[1])[0];
-
-  // Clicking a "this month" card should land on the same set of rows it
-  // counted, so both links carry the month as an explicit date range rather
-  // than dropping the user into an unfiltered ledger.
-  const isoDate = (d: Date) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-  const monthRange = `from=${isoDate(monthStart)}&to=${isoDate(monthEnd)}`;
-  const spentHref = `/expenses?${monthRange}`;
-  // Biggest cost additionally narrows to that category.
-  const topCostHref = topCost
-    ? `/expenses?${monthRange}&q=${encodeURIComponent(topCost[0])}`
-    : spentHref;
-
-  const outreachTotal = outreachRecords.length;
-  const outreachAppointments = outreachRecords.filter((record) => record.status === "APPOINTMENT_DONE").length;
-  const outreachConverted = outreachRecords.filter((record) => record.status === "CONVERTED").length;
-  const outreachFiltered = Boolean(ofrom || oto);
-
-  // Last 6 months revenue trend (sparkline data)
-  const sparkData: number[] = [];
-  for (let i = 5; i >= 0; i--) {
-    const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59);
-    const sum = invoices6mo
-      .filter((inv) => {
-        const d = new Date(inv.issueDate);
-        return d >= start && d <= end;
-      })
-      .reduce((s, inv) => s + inv.items.reduce((a, it) => a + it.amount, 0), 0);
-    sparkData.push(sum);
-  }
-
-  const todayStr = now.toLocaleDateString("en-MY", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-  const firstName = user.name.split(" ")[0] ?? user.name;
-
-  return (
-    <div className="px-4 md:px-10 pt-10 pb-12 max-w-5xl mx-auto">
-      {/* ── Greeting ── */}
-      <div className="mb-8">
-        <h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-tight">
-          Good {greeting()}, {firstName}.
-        </h1>
-        <p className="text-sm text-[var(--muted)] mt-1.5">{todayStr}</p>
-      </div>
-
-      {/* ── Bento layout — 3 explicit rows ── */}
-      <div className="space-y-4">
-
-        {/* ROW 1: Revenue (2/4) · Unpaid (1/4) · Students (1/4) */}
-        {(visible.invoicing || visible.students) && (
-        <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr_1fr] gap-4">
-          {/* Revenue */}
-          {visible.invoicing && (
-          <BentoCard href="/invoices">
-            <div className="flex items-start justify-between">
-              <div>
-                <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">
-                  Billed this month
-                </div>
-                <div className="mt-2 text-[34px] font-semibold tracking-tight leading-none">
-                  {formatRM(totalThisMonth)}
-                </div>
-                <div className="mt-1.5 text-xs text-[var(--muted)]">
-                  {monthInvoices.length} invoice{monthInvoices.length === 1 ? "" : "s"} issued · unpaid included
-                </div>
-              </div>
-              <Sparkline data={sparkData} />
-            </div>
-          </BentoCard>
-          )}
-
-          {/* Unpaid */}
-          {visible.invoicing && (
-          <BentoCard href="/invoices?status=sent">
-            <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Unpaid</div>
-            <div className="mt-2 text-[28px] font-semibold tracking-tight leading-none text-[var(--warning)]">
-              {unpaidCount}
-            </div>
-            <div className="mt-1.5 text-xs text-[var(--muted)]">{formatRM(unpaidTotal)} outstanding</div>
-          </BentoCard>
-          )}
-
-          {/* Students */}
-          {visible.students && (
-          <BentoCard href="/students">
-            <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Students</div>
-            <div className="mt-2 text-[28px] font-semibold tracking-tight leading-none">{studentCount}</div>
-            <div className="mt-1.5 text-xs text-[var(--muted)]">active</div>
-          </BentoCard>
-          )}
-        </div>
-        )}
-
-        {/* ROW 1b: money out — same grid template as row 1 so columns align */}
-        {visible.expenses && (
-        <div className="grid grid-cols-1 md:grid-cols-[2fr_1fr_1fr] gap-4">
-          <BentoCard href={spentHref}>
-            <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">
-              Spent this month
-            </div>
-            <div className="mt-2 text-[34px] font-semibold tracking-tight leading-none">
-              {formatRM(spentThisMonth)}
-            </div>
-            <div className="mt-1.5 text-xs text-[var(--muted)]">
-              {spendCount} expense{spendCount === 1 ? "" : "s"} this month
-            </div>
-          </BentoCard>
-
-          {visible.invoicing && (
-          <BentoCard>
-            <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Billed less expenses</div>
-            <div
-              className="mt-2 text-[28px] font-semibold tracking-tight leading-none"
-              style={{ color: netThisMonth < 0 ? "var(--danger)" : "var(--success)" }}
-            >
-              {formatRM(netThisMonth)}
-            </div>
-            <div className="mt-1.5 text-xs text-[var(--muted)]">Comparison only · not a cash P&amp;L</div>
-          </BentoCard>
-          )}
-
-          <BentoCard href={topCostHref}>
-            <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Biggest cost</div>
-            <div className="mt-2 text-[28px] font-semibold tracking-tight leading-none">
-              {topCost ? formatRM(topCost[1]) : formatRM(0)}
-            </div>
-            <div className="mt-1.5 text-xs text-[var(--muted)] truncate">
-              {topCost ? topCost[0] : "Nothing recorded yet"}
-            </div>
-          </BentoCard>
-        </div>
-        )}
-
-        {/* ROW 1c: outreach pipeline — independent date range */}
-        {visible.outreach && (
-        <BentoCard className="min-h-[120px]">
-          <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
-            <div className="flex items-center gap-2">
-              <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">
-                Outreach{outreachFiltered ? " (selected range)" : " (all time)"}
-              </div>
-              <Link href="/outreach" className="text-xs text-[var(--brand-dark)] hover:underline">
-                View all →
-              </Link>
-            </div>
-            <Suspense>
-              <OutreachStatsFilter from={ofrom ?? ""} to={oto ?? ""} />
-            </Suspense>
-          </div>
-          <div className="grid grid-cols-3 gap-3 sm:gap-4">
-            <div>
-              <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Outreach</div>
-              <div className="mt-2 text-xl sm:text-[28px] font-semibold tracking-tight leading-none">{outreachTotal}</div>
-              <div className="mt-1.5 text-xs text-[var(--muted)]">prospects contacted</div>
-            </div>
-            <div>
-              <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Appointment Done</div>
-              <div className="mt-2 text-xl sm:text-[28px] font-semibold tracking-tight leading-none">{outreachAppointments}</div>
-              <div className="mt-1.5 text-xs text-[var(--muted)]">appointments completed</div>
-            </div>
-            <div>
-              <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">Converted</div>
-              <div className="mt-2 text-xl sm:text-[28px] font-semibold tracking-tight leading-none text-[var(--success)]">{outreachConverted}</div>
-              <div className="mt-1.5 text-xs text-[var(--muted)]">converted leads</div>
-            </div>
-          </div>
-        </BentoCard>
-        )}
-
-        {/* ROW 2: New Invoice CTA (1/4) · Recent Activity (3/4) */}
-        {visible.invoicing && (
-        <div className={`grid grid-cols-1 ${allowed("invoice.create") ? "md:grid-cols-[1fr_3fr]" : ""} gap-4`}>
-          {/* + New Invoice CTA */}
-          {allowed("invoice.create") && (
-          <Link
-            href="/invoices/new"
-            className="rounded-2xl bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white p-5 transition flex flex-col justify-between min-h-[160px]"
-          >
-            <div className="text-[11px] uppercase tracking-wider opacity-80 font-medium">Quick action</div>
-            <div>
-              <div className="text-[20px] font-semibold leading-tight">+ New Invoice</div>
-              <div className="text-xs opacity-80 mt-1">Create for one or many students</div>
-            </div>
-          </Link>
-
-          )}
-
-          {/* Recent activity */}
-          <BentoCard className="min-h-[160px]">
-          <div className="flex items-center justify-between mb-3">
-            <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">
-              Recent activity
-            </div>
-            <Link href="/invoices" className="text-xs text-[var(--brand-dark)] hover:underline">
-              View all →
-            </Link>
-          </div>
-          {recent.length === 0 ? (
-            <div className="text-sm text-[var(--muted)] py-4">
-              No invoices yet.{allowed("invoice.create") && <>{" "}
-              <Link href="/invoices/new" className="text-[var(--brand-dark)] underline">
-                Create your first
-              </Link>
-              .</>}
-            </div>
-          ) : (
-            <ul className="divide-y divide-border -mx-1">
-              {recent.map((inv) => {
-                const total = inv.items.reduce((s, it) => s + it.amount, 0);
-                const isPaid = inv.status === "PAID";
-                return (
-                  <li key={inv.id}>
-                    <Link
-                      href={`/invoices/${inv.id}`}
-                      className="flex items-center justify-between gap-3 px-1 py-2.5 rounded hover:bg-[var(--surface-soft)] transition"
-                    >
-                      <div className="min-w-0 flex-1 flex items-center gap-3">
-                        <span
-                          className={`h-1.5 w-1.5 rounded-full shrink-0 ${
-                            isPaid ? "bg-[var(--success)]" : "bg-[var(--warning)]"
-                          }`}
-                        />
-                        <span className="font-medium text-sm truncate">{inv.student.name}</span>
-                        <span className="text-xs text-[var(--muted-soft)] font-mono">
-                          #{inv.number}
-                        </span>
-                      </div>
-                      <div className="text-xs text-[var(--muted)] shrink-0">
-                        {formatDateShort(inv.issueDate)}
-                      </div>
-                      <div className="text-sm font-medium tabular-nums shrink-0 w-20 text-right">
-                        {formatRM(total)}
-                      </div>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </BentoCard>
-        </div>
-        )}{/* end row 2 grid */}
-
-        {/* ROW 3: Needs Attention — full width */}
-        {visible.invoicing && (
-        <BentoCard>
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <div className="text-[11px] uppercase tracking-wider text-[var(--muted-soft)] font-medium">
-                Needs attention
-              </div>
-              {attention.length > 0 && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--warning)]/15 text-[var(--warning)] font-medium">
-                  {attention.length}
-                </span>
-              )}
-            </div>
-            {attention.length > 0 && (
-              <Link href="/invoices?status=sent" className="text-xs text-[var(--brand-dark)] hover:underline">
-                View unpaid →
-              </Link>
-            )}
-          </div>
-          {attention.length === 0 ? (
-            <div className="text-sm text-[var(--muted)] py-4">
-              ✓ No sent invoices due within {org.attentionDays} days. You&apos;re on track.
-            </div>
-          ) : (
-            <ul className="divide-y divide-border -mx-1">
-              {attention.map((inv) => {
-                const total = invoiceBalance(inv).due;
-                const due = new Date(inv.dueDate!);
-                const diffDays = Math.ceil((+due - +now) / (1000 * 60 * 60 * 24));
-                const isOverdue = diffDays < 0;
-                const dueLabel = isOverdue
-                  ? `${Math.abs(diffDays)}d overdue`
-                  : diffDays === 0
-                  ? "due today"
-                  : `due in ${diffDays}d`;
-                return (
-                  <li key={inv.id}>
-                    <Link
-                      href={`/invoices/${inv.id}`}
-                      className="flex items-center justify-between gap-3 px-1 py-2.5 rounded hover:bg-[var(--surface-soft)] transition"
-                    >
-                      <div className="min-w-0 flex-1 flex items-center gap-3">
-                        <span className="text-xs text-[var(--muted-soft)] font-mono w-14 shrink-0">
-                          #{inv.number}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-sm font-medium truncate">{inv.student.name}</div>
-                          <div className="text-xs text-[var(--muted-soft)] truncate">
-                            {inv.student.parentName}
-                          </div>
-                        </div>
-                      </div>
-                      <div className={`text-xs shrink-0 font-medium ${isOverdue ? "text-[var(--danger)]" : "text-[var(--warning)]"}`}>
-                        {dueLabel}
-                      </div>
-                      <div className="text-sm font-medium tabular-nums shrink-0 w-24 text-right">
-                        {formatRM(total)}
-                      </div>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </BentoCard>
-        )}
-
-      </div>{/* end space-y-4 */}
-    </div>
-  );
+  return <><PageHeader wide title="Today" subtitle={dateLabel} />
+    <div className="ops-page space-y-6">
+      <TaskList tasks={tasks} monthLabel={monthLabel} />
+      {visible.invoicing && <section className="ops-card" aria-labelledby="today-due">
+        <div className="ops-card-title"><h2 id="today-due">Due invoices</h2><Link className="ops-link text-sm font-normal" href="/invoices?status=sent">All sent invoices</Link></div>
+        <p className="px-5 pt-4 text-sm text-muted">Up to 5 sent invoices, overdue or due within {org.attentionDays} days. Amounts show remaining fees.</p>
+        {attention.length ? <ul className="divide-y divide-border px-5">{attention.map(inv => {
+          const due = todayDueLabel(inv.dueDate!, today);
+          return <li key={inv.id}><Link className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4 hover:text-[var(--brand-dark)]" href={`/invoices/${inv.id}`}>
+            <span className="min-w-0 basis-40 grow"><span className="block break-words text-sm font-medium">{inv.student.name}</span><span className="text-xs text-muted">Invoice #{inv.number} · {formatDateShort(inv.dueDate!)}</span></span>
+            <span className={`text-xs ${due.overdue ? "text-[var(--danger)]" : "text-muted"}`}>{due.text}</span>
+            <span className="text-sm font-semibold tabular-nums whitespace-nowrap">{formatRM(invoiceBalance(inv).due)}</span>
+          </Link></li>;
+        })}</ul> : <p className="px-5 py-5 text-sm text-muted">No sent invoices have a due date in this window. Open all sent invoices to review other outstanding fees.</p>}
+      </section>}
+      {(visible.invoicing || visible.students || visible.expenses) && <section className="ops-card" aria-labelledby="today-summary">
+        <h2 className="ops-card-title" id="today-summary">At a glance · {monthLabel}</h2>
+        <dl className="divide-y divide-border px-5">
+          {visible.invoicing && <><Summary label="Issued fees" basis={`${issued.length} sent or paid invoices · issue dates in ${monthLabel}`} value={formatRM(issuedFees)} />
+            <Summary label="Outstanding fees" basis={`${unpaid.length} sent invoices · all periods · after allocations`} value={formatRM(outstanding)} /></>}
+          {visible.expenses && <Summary label="Recorded expenses" basis={`${spend._count} expense records · expense dates in ${monthLabel}`} value={formatRM(spend._sum.amount ?? 0)} />}
+          {visible.students && <Summary label="Current students" basis={<>New and active records · <Link className="ops-link" href="/students?status=current">open list</Link></>} value={String(studentCount)} />}
+          {visible.students && <Summary label="Joined or resumed" basis={`Status changes effective in ${monthLabel}`} value={`+${joinedThisMonth}`} />}
+          {visible.students && <Summary label="Left or stopped" basis={<>{temporaryStops} on temporary stop now · <Link className="ops-link" href="/teachers/movement">headcount by teacher</Link></>} value={`−${leftThisMonth}`} />}
+        </dl>
+      </section>}
+      {visible.invoicing && <section className="ops-card" aria-labelledby="today-recent">
+        <div className="ops-card-title"><h2 id="today-recent">Recent invoices</h2><Link className="ops-link text-sm font-normal" href="/invoices">All invoices</Link></div>
+        <p className="px-5 pt-4 text-sm text-muted">The 6 most recently created documents. Amounts show full invoice fees.</p>
+        {recent.length ? <ul className="divide-y divide-border px-5">{recent.map(inv => <li key={inv.id}><Link className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4 hover:text-[var(--brand-dark)]" href={`/invoices/${inv.id}`}>
+          <span className="min-w-0 basis-40 grow"><span className="block break-words text-sm font-medium">{inv.student.name}</span><span className="text-xs text-muted">Invoice #{inv.number} · issued {formatDateShort(inv.issueDate)}</span></span>
+          <span className="text-xs text-muted">{statusLabel(inv.status)}</span><span className="text-sm font-semibold tabular-nums whitespace-nowrap">{formatRM(inv.items.reduce((sum, item) => sum + item.amount, 0))}</span>
+        </Link></li>)}</ul> : <p className="px-5 py-5 text-sm text-muted">No invoices have been created yet. Use your available billing task above to prepare the first one.</p>}
+      </section>}
+      {visible.outreach && <section className="ops-card p-5 space-y-4" aria-labelledby="today-outreach">
+        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-[15px] font-semibold" id="today-outreach">Outreach · {outreachDates ? "selected range" : "all time"}</h2><Link className="ops-link text-sm" href="/outreach">Open Outreach</Link></div>
+        <Suspense><OutreachStatsFilter from={ofrom ?? ""} to={oto ?? ""} /></Suspense>
+        <dl className="divide-y divide-border"><Summary label="Outreach" basis="Prospects contacted" value={String(outreach.length)} />
+          <Summary label="Appointment Done" basis="Appointments completed" value={String(outreach.filter(r => r.status === "APPOINTMENT_DONE").length)} />
+          <Summary label="Converted" basis="Converted leads" value={String(outreach.filter(r => r.status === "CONVERTED").length)} /></dl>
+      </section>}
+    </div></>;
 }
 
-function greeting() {
-  const h = new Date().getHours();
-  if (h < 12) return "morning";
-  if (h < 18) return "afternoon";
-  return "evening";
+function TaskList({ tasks, monthLabel }: { tasks: TodayTask[]; monthLabel: string }) {
+  return <section aria-labelledby="today-tasks"><h2 id="today-tasks" className="text-lg font-semibold">Your tasks · {monthLabel}</h2>
+    {tasks.length ? <ul className="mt-3 divide-y divide-border">{tasks.map(task => <li key={task.id}><Link className="group flex min-h-16 items-center justify-between gap-4 rounded-lg py-3 pr-2 hover:bg-[var(--surface-soft)]" href={task.href}>
+      <span className="min-w-0"><span className="block text-sm font-semibold group-hover:text-[var(--brand-dark)]">{task.title}</span><span className="mt-1 block text-sm text-muted">{task.description}</span></span>
+      <svg aria-hidden="true" className="h-4 w-4 shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m9 5 7 7-7 7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    </Link></li>)}</ul> : <p className="mt-3 text-sm text-muted">No task shortcuts are available for your current access. Use the navigation for other available records, or ask an administrator about the access you need.</p>}
+  </section>;
 }
 
-function BentoCard({
-  children,
-  className = "",
-  href,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  href?: string;
-}) {
-  const base =
-    "rounded-2xl bg-[var(--surface)] border border-border p-5 transition";
-  const interactive = href ? " hover:border-border-strong hover:shadow-sm cursor-pointer" : "";
-  if (href) {
-    return (
-      <Link href={href} className={`${base}${interactive} block ${className}`}>
-        {children}
-      </Link>
-    );
-  }
-  return <div className={`${base} ${className}`}>{children}</div>;
-}
-
-function Sparkline({ data }: { data: number[] }) {
-  if (data.length === 0 || data.every((d) => d === 0)) {
-    return null;
-  }
-  const max = Math.max(...data, 1);
-  const w = 110;
-  const h = 44;
-  const step = w / (data.length - 1 || 1);
-  const points = data
-    .map((v, i) => `${i * step},${h - (v / max) * (h - 4) - 2}`)
-    .join(" ");
-  // Area fill (close path to baseline)
-  const area = `M0,${h} L${points.split(" ").join(" L")} L${w},${h} Z`;
-
-  return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="shrink-0">
-      <path d={area} fill="var(--brand)" opacity="0.12" />
-      <polyline
-        points={points}
-        fill="none"
-        stroke="var(--brand)"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
+function Summary({ label, basis, value }: { label: string; basis: React.ReactNode; value: string }) {
+  return <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4"><dt className="min-w-0 basis-48 grow text-sm font-medium">{label}<span className="mt-1 block text-xs font-normal text-muted">{basis}</span></dt><dd className="text-base font-semibold tabular-nums whitespace-nowrap">{value}</dd></div>;
 }

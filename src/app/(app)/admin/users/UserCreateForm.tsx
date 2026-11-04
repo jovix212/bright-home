@@ -35,7 +35,7 @@ export function UserCreateForm() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label className="block text-xs text-[var(--muted)] mb-1">Password</label>
-          <input name="password" type="password" required placeholder="Min 6 characters" className={inputCls} />
+          <input name="password" type="password" required placeholder="10+ characters, letters and numbers" className={inputCls} />
           <FieldError error={errors.password} />
         </div>
         <div>

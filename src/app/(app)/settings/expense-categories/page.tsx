@@ -7,6 +7,7 @@ import {
   deleteExpenseCategory,
 } from "@/app/actions/expenses";
 import { DeleteCategoryButton } from "./DeleteCategoryButton";
+import { SettingsNavigation } from "@/components/SettingsNavigation";
 
 export default async function ExpenseCategoriesPage() {
   await requirePermission("preset.manage");
@@ -17,9 +18,10 @@ export default async function ExpenseCategoriesPage() {
 
   return (
     <>
-      <PageHeader title="Expense Categories" />
+      <PageHeader narrow title="Expense Categories" />
+      <SettingsNavigation />
 
-      <div className="px-4 md:px-10 pb-12 max-w-2xl mx-auto space-y-8">
+      <div className="ops-page ops-page-narrow space-y-8">
         {/* Category list */}
         <section>
           {categories.length === 0 ? (

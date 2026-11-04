@@ -10,6 +10,7 @@ import { UserCreateForm } from "./UserCreateForm";
 import { UserEditForm } from "./UserEditForm";
 import { TeacherBillingAccessForm } from "@/components/TeacherBillingAccessForm";
 import { FEATURES } from "@/config/features";
+import { SettingsNavigation } from "@/components/SettingsNavigation";
 
 export default async function UsersPage() {
   const currentUser = await requireAdmin();
@@ -27,6 +28,7 @@ export default async function UsersPage() {
   return (
     <>
       <PageHeader wide title="Users & Permissions" actions={FEATURES.teachers ? <Link className="ops-button-secondary" href="/teachers?add=1#add-teacher">Add teacher</Link> : undefined} />
+      <SettingsNavigation />
 
       <div className="ops-page"><div className="space-y-8">
         {/* ── User list ── */}

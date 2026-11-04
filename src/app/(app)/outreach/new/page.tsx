@@ -13,8 +13,8 @@ export default async function NewOutreachPage() {
 
   return (
     <>
-      <PageHeader title="Add Outreach" subtitle="Log a new prospect contact." />
-      <div className="px-4 md:px-10 pb-12 max-w-2xl mx-auto">
+      <PageHeader narrow title="Add Outreach" subtitle="Log a new prospect contact." />
+      <div className="ops-page ops-page-narrow">
         <OutreachForm
           action={createOutreach}
           sectors={sectors.map((sector) => sector.name)}

@@ -12,6 +12,7 @@ import { pageNumber } from "@/lib/date-range";
 import { studentBillingScope } from "@/lib/billing-access";
 import { FEATURES } from "@/config/features";
 import { invoiceBalance } from "@/lib/teacher-calculation";
+import { BillingNavigation } from "@/components/operations/BillingViewController";
 
 const PER_PAGE = 25;
 
@@ -90,9 +91,10 @@ export default async function InvoicesPage({
 
   return (
     <>
+      <BillingNavigation view="documents" wide={false} />
       <PageHeader
-        title="Invoices & Receipts"
-        subtitle="All invoices. Once marked paid, they become receipts."
+        title="Documents"
+        subtitle="Invoices and receipts for the students you can access."
         actions={
           canMonthly ? <Link href="/invoices/monthly" className="px-4 py-2 rounded-lg bg-[var(--brand)] text-white">Monthly invoices</Link> : canCreate ? (
             <Link href="/invoices/new"
@@ -103,10 +105,10 @@ export default async function InvoicesPage({
         }
       />
 
-      <div className="px-4 md:px-10 pb-12 max-w-5xl mx-auto">
+      <div className="ops-page">
         {/* Pill filters + search */}
         <div className="flex flex-wrap items-center gap-3 mb-5">
-          <div className="flex gap-1">
+          <nav className="flex flex-wrap gap-1" aria-label="Document status">
           {filters.map((f) => {
             const active = statusFilter === f.key;
             const href = new URLSearchParams();
@@ -115,21 +117,22 @@ export default async function InvoicesPage({
             return (
               <Link
                 key={f.key}
+                aria-current={active ? "page" : undefined}
                 href={`/invoices?${href.toString()}`}
                 className={`px-3.5 py-1.5 rounded-full text-[13px] transition flex items-center gap-2 ${
-                  active ? "bg-[var(--foreground)] text-white" : "text-[var(--muted)] hover:bg-[var(--surface-soft)]"
+                  active ? "bg-[var(--foreground)] text-[var(--background)]" : "text-[var(--muted)] hover:bg-[var(--surface-soft)]"
                 }`}
               >
                 {f.label}
                 <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
-                  active ? "bg-white/15 text-white" : "bg-[var(--border)] text-[var(--muted)]"
+                  active ? "bg-[var(--background)]/15" : "bg-[var(--border)] text-[var(--muted)]"
                 }`}>
                   {countMap[f.key] ?? 0}
                 </span>
               </Link>
             );
           })}
-          </div>
+          </nav>
           <div className="flex-1 min-w-[220px] sm:max-w-xs sm:ml-auto">
             <SearchInput placeholder="Search student name or invoice #…" />
           </div>
@@ -145,9 +148,9 @@ export default async function InvoicesPage({
             <Link href="/invoices/new" className="text-[var(--brand-dark)] underline">Create one</Link>.</>}
           </div>
         ) : (
-          <div className="rounded-2xl border border-border bg-[var(--surface)] overflow-hidden">
+          <div className="@container rounded-2xl border border-border bg-[var(--surface)] overflow-hidden">
             {/* Header — desktop only */}
-            <div className="hidden md:grid md:grid-cols-[80px_1fr_110px_140px_110px_110px_44px] md:items-center px-5 py-3 border-b border-border bg-[var(--surface-soft)]">
+            <div className="hidden @min-[880px]:grid @min-[880px]:grid-cols-[64px_minmax(160px,1fr)_88px_112px_128px_80px_20px] @min-[880px]:gap-x-3 @min-[880px]:items-center px-5 py-3 border-b border-border bg-[var(--surface-soft)]">
               <div className="text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-semibold">#</div>
               <div className="text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-semibold">Student / Parent</div>
               <div className="text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-semibold">Type</div>
@@ -166,30 +169,30 @@ export default async function InvoicesPage({
                   <li key={inv.id}>
                     <Link
                       href={`/invoices/${inv.id}`}
-                      className="block md:grid md:grid-cols-[80px_1fr_110px_140px_110px_110px_44px] md:items-center px-5 py-3.5 hover:bg-[var(--surface-soft)] transition"
+                      className="block @min-[880px]:grid @min-[880px]:grid-cols-[64px_minmax(160px,1fr)_88px_112px_128px_80px_20px] @min-[880px]:gap-x-3 @min-[880px]:items-center px-5 py-3.5 hover:bg-[var(--surface-soft)] transition"
                     >
                       {/* Mobile: number + student+parent */}
-                      <div className="md:col-start-1 md:row-start-1 mb-2 md:mb-0">
+                      <div className="@min-[880px]:col-start-1 @min-[880px]:row-start-1 mb-2 @min-[880px]:mb-0">
                         <div className="font-mono text-xs text-[var(--muted-soft)]">#{inv.number}</div>
                       </div>
-                      <div className="md:col-start-2 md:row-start-1 min-w-0 mb-3 md:mb-0">
+                      <div className="@min-[880px]:col-start-2 @min-[880px]:row-start-1 min-w-0 mb-3 @min-[880px]:mb-0">
                         <div className="text-sm font-medium truncate">{inv.student.name}</div>
                         <div className="text-xs text-[var(--muted-soft)] truncate">{inv.student.parentName}</div>
                       </div>
 
                       {/* Mobile: type + date + amount + status in metadata row */}
-                      <div className="md:contents flex flex-wrap items-center gap-3 text-xs text-[var(--muted-soft)]">
-                        <div className="md:col-start-3 md:row-start-1">
+                      <div className="@min-[880px]:contents flex flex-wrap items-center gap-3 text-xs text-[var(--muted-soft)]">
+                        <div className="@min-[880px]:col-start-3 @min-[880px]:row-start-1">
                           <span className={`text-[11px] px-2 py-0.5 rounded-full ${
                             isReceipt ? "bg-[var(--info)]/10 text-[var(--info)]" : "bg-[var(--surface-soft)] text-[var(--muted)]"
                           }`}>
                             {isReceipt ? "Receipt" : "Invoice"}
                           </span>
                         </div>
-                        <div className="md:col-start-4 md:row-start-1 text-sm text-[var(--muted)]">{formatDateShort(inv.issueDate)}</div>
-                        <div className="md:col-start-5 md:row-start-1 md:text-right text-sm font-medium tabular-nums">{formatRM(total)}{invoiceBalance(inv).paid > 0 && !isReceipt && <p className="text-[10px] text-muted font-normal">{formatRM(invoiceBalance(inv).due)} due</p>}</div>
-                        <div className="md:col-start-6 md:row-start-1"><StatusPill status={inv.status} /></div>
-                        <div className="md:col-start-7 md:row-start-1 md:flex md:justify-end text-[var(--muted-soft)]">
+                        <div className="@min-[880px]:col-start-4 @min-[880px]:row-start-1 text-sm text-[var(--muted)]">{formatDateShort(inv.issueDate)}</div>
+                        <div className="@min-[880px]:col-start-5 @min-[880px]:row-start-1 @min-[880px]:text-right text-sm font-medium tabular-nums">{formatRM(total)}{invoiceBalance(inv).paid > 0 && !isReceipt && <p className="text-[10px] text-muted font-normal">{formatRM(invoiceBalance(inv).due)} due</p>}</div>
+                        <div className="@min-[880px]:col-start-6 @min-[880px]:row-start-1"><StatusPill status={inv.status} /></div>
+                        <div className="@min-[880px]:col-start-7 @min-[880px]:row-start-1 @min-[880px]:flex @min-[880px]:justify-end text-[var(--muted-soft)]">
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                             <polyline points="9 18 15 12 9 6" />
                           </svg>
