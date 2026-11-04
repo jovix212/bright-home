@@ -35,8 +35,8 @@ export function toOrgRenderData(org: {
 export function sampleInvoice(): InvoiceRenderData {
   const issueDate = new Date();
   const items = [
-    { description: "Daycare Fee", unitPriceLabel: "RM 650", unitPrice: 650, quantity: 1, amount: 650 },
-    { description: "Material Fee", unitPriceLabel: "RM 650/12", unitPrice: 54, quantity: 1, amount: 54 },
+    { description: "Mathematics · Form 2", unitPriceLabel: "RM 90", unitPrice: 90, quantity: 1, amount: 90 },
+    { description: "Workbook", unitPriceLabel: "RM 54", unitPrice: 54, quantity: 1, amount: 54 },
     { description: "Extra Class (per session)", unitPriceLabel: null, unitPrice: 40, quantity: 3, amount: 120 },
   ];
   return {

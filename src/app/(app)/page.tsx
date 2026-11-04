@@ -10,6 +10,8 @@ import { FEATURES } from "@/config/features";
 import { PageHeader } from "@/components/PageHeader";
 import { OutreachStatsFilter } from "./OutreachStatsFilter";
 import { currentMonth, currentDate, invoiceBalance } from "@/lib/teacher-calculation";
+import { unreadRemarks } from "@/lib/remarks";
+import { NewRemarksCard } from "@/components/students/NewRemarksCard";
 import { todayWorkspaceLinks, todayMonthRange, todayDueLabel, type TodayTask } from "@/lib/today-navigation";
 
 export default async function TodayPage({ searchParams }: { searchParams: Promise<{ ofrom?: string; oto?: string }> }) {
@@ -22,10 +24,10 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   if (user.role === "TEACHER") {
     const profile = FEATURES.teachers ? await prisma.teacher.findUnique({ where: { userId: user.id }, select: { id: true, name: true } }) : null;
     const tasks = todayWorkspaceLinks({ role: user.role, keys, features: FEATURES, ownTeacherId: profile?.id, month });
+    const remarks = FEATURES.students ? await unreadRemarks(user) : null;
     return <><PageHeader wide title="Today" subtitle={`${dateLabel} · Your workspace`} />
-      <div className="ops-page space-y-6"><TaskList tasks={tasks} monthLabel={monthLabel} />
+      <div className="ops-page space-y-6">{remarks && <NewRemarksCard teacher remarks={remarks.latest} />}<TaskList tasks={tasks} monthLabel={monthLabel} />
         {!profile && FEATURES.teachers && <p className="ops-note">Ask an administrator to finish linking your teacher profile for teaching and pay access.</p>}
-        {!keys.includes("invoice.monthly.create") && FEATURES.tuitionBilling && <p className="ops-note">An administrator can enable billing access if issuing student invoices is part of your work.</p>}
       </div></>;
   }
 

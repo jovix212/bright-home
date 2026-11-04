@@ -142,6 +142,11 @@ export function StudentContactEditor({ initial, action, compact = false }: {
   </section>;
 }
 
+/** "2026-08-01" → "1 Aug 2026"; anything else is shown as typed. */
+function dayLabel(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00Z`).toLocaleDateString("en-MY", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : value;
+}
+
 export function StudentProfileFacts({ student, compact = false }: { student: StudentInitial; compact?: boolean }) {
   const facts: [string, ReactNode][] = [
     ["Parent", student.parentName],
@@ -149,11 +154,11 @@ export function StudentProfileFacts({ student, compact = false }: { student: Stu
     ["Birth year", student.birthYear ?? <span className="text-muted">Not recorded</span>],
     ["Standard / form", student.schoolLevel || <span className="text-muted">—</span>],
     ["School", student.school || <span className="text-muted">—</span>],
-    ["Registered", student.registeredOn || <span className="text-muted">—</span>],
+    ["Registered", student.registeredOn ? dayLabel(student.registeredOn) : <span className="text-muted">—</span>],
   ];
   const extra: [string, ReactNode][] = [
     ...(student.chineseName ? [["Chinese name", student.chineseName] as [string, ReactNode]] : []),
-    ...(student.dateOfBirth ? [["Date of birth", student.dateOfBirth] as [string, ReactNode]] : []),
+    ...(student.dateOfBirth ? [["Date of birth", dayLabel(student.dateOfBirth)] as [string, ReactNode]] : []),
     ...(student.gender ? [["Gender", GENDER_LABELS[student.gender] ?? student.gender] as [string, ReactNode]] : []),
     ...(student.parentEmail ? [["Email", student.parentEmail] as [string, ReactNode]] : []),
     ...(student.parentTelegram ? [["Telegram", student.parentTelegram] as [string, ReactNode]] : []),
@@ -161,7 +166,7 @@ export function StudentProfileFacts({ student, compact = false }: { student: Stu
     ["Marketing", MARKETING_LABELS[student.marketingStatus as keyof typeof MARKETING_LABELS] ?? "Not recorded"],
   ];
   return <dl className={compact ? "ops-facts ops-facts-compact" : "ops-facts"}>
-    {[...facts, ...extra].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+    {[...facts, ...extra].map(([label, value]) => <div key={label} className={label === "Email" || label === "Address" ? "ops-facts-span" : undefined}><dt>{label}</dt><dd>{value}</dd></div>)}
     {student.notes && <div className="ops-facts-wide"><dt>Notes</dt><dd className="whitespace-pre-wrap">{student.notes}</dd></div>}
   </dl>;
 }

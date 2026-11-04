@@ -43,7 +43,7 @@ export async function StudentAccountPanel({ studentId, canManage, invoiceHistory
           </tbody></table></div>
         </div>}
       </div>
-      <p className="ops-note border-t border-border px-5 py-3">Arrears stay on their original invoices. Credits carry forward without creating another tuition charge or another cash receipt.</p>
+      <p className="ops-note border-t border-border px-5 py-3">Unpaid amounts stay on their own month’s invoice. If a parent pays extra, it is kept as credit and used on the next invoice automatically.</p>
     </div>
   </section>;
 }

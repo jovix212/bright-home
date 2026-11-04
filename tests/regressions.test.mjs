@@ -49,6 +49,8 @@ function actionMocks(prisma) {
   return {
     "@/lib/db": { prisma },
     "@/lib/student-accounts": { applyAvailableStudentCredit: async () => 0 },
+    "@/lib/remarks": { markRemarksRead: async () => {} },
+    "@/lib/menu-counts": { forgetMenuCounts() {} },
     "@/lib/teacher-service": { serializable: async fn => fn(prisma), assertFinanceAccess: async () => {} },
     "@/lib/auth": { requirePermission: async () => ({ id: "staff" }) },
     "@/config/feature-guards": { requireFeature() {}, featureDisabledResponse: () => null },

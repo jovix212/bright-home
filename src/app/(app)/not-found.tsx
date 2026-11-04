@@ -3,9 +3,9 @@ import Link from "next/link";
 export default function NotFound() {
   return (
     <div className="px-4 md:px-10 py-24 max-w-xl mx-auto text-center space-y-4">
-      <h2 className="text-xl font-semibold">This record doesn&apos;t exist or was deleted.</h2>
+      <h2 className="text-xl font-semibold">This page isn&apos;t available</h2>
       <p className="text-sm text-[var(--muted)]">
-        It may have been removed or the link is broken. You can go back to the main page.
+        It may have been removed, the link may be wrong, or your account may not have access to it. Ask the centre admin if you think you should see it.
       </p>
       <Link
         href="/"

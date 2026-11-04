@@ -35,17 +35,20 @@ test('the two menus keep shared centre tools singular', () => {
 test('staff menus open on "To settle" and list each job once', () => {
   const staff = { ...owner, canViewOutstanding: true, canRecordPayments: true };
   const nav = workspaceNavigation(staff, features);
-  assert.deepEqual(Array.from(nav.students, item => item.label), ['To settle', 'Students', 'Monthly billing', 'Payments', 'Unpaid fees']);
+  assert.deepEqual(Array.from(nav.students, item => item.label), ['To settle', 'Students', 'Monthly billing', 'Payments', 'Unpaid fees', 'Invoices & receipts']);
   assert.deepEqual(Array.from(nav.teachers, item => item.label), ['To settle', 'Teachers & pay', 'Attendance', 'Student headcount', 'Teaching assignments']);
   assert.equal(nav.shared.some(item => item.href === '/'), false);
-  // Without monthly billing, documents need their own menu entry.
+  // Documents keep their own menu entry with or without monthly billing.
   assert.equal(workspaceNavigation({ ...staff, canIssueMonthlyInvoices: false }, features).students.some(item => item.href === '/invoices'), true);
 });
 test('teacher sign-in exposes only own pay and existing student billing grants', () => {
   const nav = workspaceNavigation(teacher, features);
   assert.deepEqual(Array.from(nav.teachers, item => item.href), ['/teachers/own-profile', '/teachers/pay', '/teachers/movement', '/attendance']);
   assert.equal(nav.students.some(item => item.href === '/invoices/monthly'), true);
-  assert.equal(workspaceNavigation({ ...teacher, canIssueMonthlyInvoices: false }, features).students.some(item => item.href === '/invoices/monthly'), false);
+  const noBilling = workspaceNavigation({ ...teacher, canIssueMonthlyInvoices: false }, features);
+  // Without billing access a teacher can't open student records, so no dead-end student links.
+  assert.equal(noBilling.students.some(item => ['/invoices/monthly', '/students', '/invoices'].includes(item.href)), false);
+  assert.equal(readWorkspaceMemory(null, { ...teacher, canIssueMonthlyInvoices: false }, features).workspace, 'teachers');
   assert.deepEqual(Array.from(nav.shared, item => item.href), ['/']);
   assert.equal(rememberReportsLocation('/reports?kind=teachers', { ...teacher, canViewReports: true }, features), null);
   assert.equal(rememberWorkspaceLocation('/teachers/other-profile', 'teachers', teacher, features), null);

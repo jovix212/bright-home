@@ -83,7 +83,7 @@ export async function TeacherEarningsScreen({ params, entry = "teachers" }: { pa
 }
 
 function EarningsExportMenu({ query }: { query: string }) {
-  return <details className="relative bh-no-print"><summary className="ops-button-secondary cursor-pointer list-none">Export</summary><div className="absolute right-0 z-40 mt-2 flex min-w-40 flex-col gap-1 rounded-lg border border-border bg-surface p-2"><a className="ops-tab" href={`/api/teachers/earnings/export?${query}&format=xlsx`}>Excel</a><a className="ops-tab" href={`/api/teachers/earnings/export?${query}&format=csv`}>CSV</a><Link className="ops-tab" href={`/teachers/pay/print?${query}`} target="_blank">PDF / Print</Link></div></details>;
+  return <details className="relative bh-no-print"><summary className="ops-button-secondary cursor-pointer list-none">Export</summary><div className="absolute right-0 z-40 mt-2 flex min-w-40 flex-col gap-1 rounded-lg border border-border bg-surface p-2"><a className="ops-tab" href={`/api/teachers/earnings/export?${query}&format=xlsx`}>Excel</a><a className="ops-tab" href={`/api/teachers/earnings/export?${query}&format=csv`}>CSV</a><a className="ops-tab" href={`/api/teachers/earnings/export?${query}&format=pdf`}>PDF</a><Link className="ops-tab" href={`/teachers/pay/print?${query}`} target="_blank">Print</Link></div></details>;
 }
 
 function ReadOnlyEarningsStatement({ read, back }: { read: TeacherEarningsRead; back: string }) {

@@ -143,7 +143,7 @@ export function Sidebar({
       : path === "/students" ? pathname === path || (pathname.startsWith("/students/") && pathname !== "/students/to-settle")
       : path === "/reports" ? pathname === "/reports"
       : path === "/teachers" ? pathname === path || (pathname.startsWith("/teachers/") && !["/teachers/assignments", "/teachers/movement", "/teachers/to-settle"].includes(pathname))
-      : path === "/invoices" ? pathname === path || (pathname.startsWith("/invoices/") && !pathname.startsWith("/invoices/monthly"))
+      : path === "/invoices" ? pathname === path || (pathname.startsWith("/invoices/") && !pathname.startsWith("/invoices/monthly") && !pathname.startsWith("/invoices/outstanding"))
       : pathname === path || pathname.startsWith(`${path}/`);
     const month = searchParams.get("month");
     let href = path === "/reports" ? reportsDestination(memory, access, FEATURES, month) ?? item.href : item.href;
@@ -190,12 +190,13 @@ export function Sidebar({
         </button>)}
       </div>}
       <nav id="bright-home-navigation" className="bh-sidebar-navigation">
+        {/* A teacher's Today page is their home, so it leads the menu. */}
+        {userRole === "TEACHER" && menus.shared.map(item => navLink(item))}
         {menus[workspace].length > 0 && <>
           {section(workspace === "students" ? "Student operations" : userRole === "TEACHER" ? "My teaching" : "Teacher management")}
           <div id="bright-home-workspace-navigation" className="bh-workspace-links" key={workspace} aria-label={`${workspace === "students" ? "Student" : "Teacher"} modules`} aria-busy={isPending}>{menus[workspace].map(item => navLink(item))}</div>
         </>}
-        {section("Centre")}
-        {menus.shared.map(item => navLink(item))}
+        {userRole !== "TEACHER" && menus.shared.length > 0 && <>{section("Centre")}{menus.shared.map(item => navLink(item))}</>}
         {settingsItems.length > 0 && navLink({ href: settingsItems[0].href, label: "Settings", icon: "org" }, true)}
       </nav>
       <div className="bh-sidebar-theme"><ThemeToggle expanded={navigationOpen} /></div>

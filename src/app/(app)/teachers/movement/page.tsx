@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatMonthShort } from "@/lib/format";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUser, hasPermission } from "@/lib/auth";
@@ -79,13 +80,13 @@ function AllTeachers({ all, teachers, month }: { all: HeadcountAssignment[]; tea
   const total = rows.reduce((s, r) => ({ opening: s.opening + r.opening, joined: s.joined + r.joined, left: s.left + r.left, closing: s.closing + r.closing }), { opening: 0, joined: 0, left: 0, closing: 0 });
   const link = (teacherId: string, list: string) => `/teachers/movement?${new URLSearchParams({ teacherId, month, list })}#movement-list`;
   return <section className="ops-card overflow-hidden">
-    <h2 className="ops-card-title">{month} · all teachers<span className="ops-note">Click any number to see the students. A student with two teachers counts for each.</span></h2>
+    <h2 className="ops-card-title">{formatMonthShort(month)} · all teachers<span className="ops-note">Click any number to see the students. A student with two teachers counts for each.</span></h2>
     <div className="ops-scroll"><table className="ops-table ops-table-numeric"><thead><tr><th>Teacher</th><th>Start of month</th><th>New</th><th>Left</th><th>End of month</th><th>Net change</th></tr></thead><tbody>
       {rows.map(r => <tr key={r.id}><td><Link className="ops-link font-medium" href={`/teachers/movement?${new URLSearchParams({ teacherId: r.id, month })}`}>{r.name}</Link></td>
         <td><Num value={r.opening} href={link(r.id, "opening")} /></td><td><Num value={r.joined} tone="up" href={link(r.id, "joined")} /></td>
         <td><Num value={r.left} tone="down" href={link(r.id, "left")} /></td><td><Num value={r.closing} href={link(r.id, "closing")} /></td>
         <td className={r.closing - r.opening > 0 ? "text-success" : r.closing - r.opening < 0 ? "text-danger" : "text-muted"}>{r.closing - r.opening > 0 ? "+" : ""}{r.closing - r.opening}</td></tr>)}
-      {!rows.length && <tr><td colSpan={6} className="ops-empty">No teaching assignments in {month} or the month before.</td></tr>}
+      {!rows.length && <tr><td colSpan={6} className="ops-empty">No teaching assignments in {formatMonthShort(month)} or the month before.</td></tr>}
     </tbody>{rows.length > 0 && <tfoot><tr><th>All teachers</th><th>{total.opening}</th><th>+{total.joined}</th><th>−{total.left}</th><th>{total.closing}</th><th>{total.closing - total.opening > 0 ? "+" : ""}{total.closing - total.opening}</th></tr></tfoot>}</table></div>
   </section>;
 }
@@ -102,14 +103,14 @@ function TeacherDetail({ all, events, scope, month, list, href }: {
   const scopeLabel = [breakdown.length === 1 || scope.subjectId ? breakdown[0]?.subject : null, scope.level].filter(Boolean).join(" · ");
   return <>
     <section className="ops-headcount-equation" aria-label={`${month} headcount`}>
-      <Link href={href({ list: "opening" })} aria-current={list === "opening" ? "true" : undefined}><span>Start of {month}</span><strong>{m.opening}</strong></Link>
+      <Link href={href({ list: "opening" })} aria-current={list === "opening" ? "true" : undefined}><span>Start of {formatMonthShort(month)}</span><strong>{m.opening}</strong></Link>
       <Link href={href({ list: "joined" })} className={m.joined ? "is-up" : "is-zero"} aria-current={list === "joined" ? "true" : undefined}><span>New</span><strong>+{m.joined}</strong></Link>
       <Link href={href({ list: "left" })} className={m.left ? "is-down" : "is-zero"} aria-current={list === "left" ? "true" : undefined}><span>Left</span><strong>−{m.left}</strong></Link>
       <Link href={href({ list: "closing" })} className="is-total" aria-current={list === "closing" ? "true" : undefined}><span>Current students</span><strong>{m.closing}</strong></Link>
     </section>
 
     {list && <section id="movement-list" className="ops-card overflow-hidden">
-      <h2 className="ops-card-title">{LISTS[list]} · {students.length} student{students.length === 1 ? "" : "s"}<span className="ops-note">{month}{scopeLabel ? ` · ${scopeLabel}` : ""} · <Link className="ops-link" href={href({}).replace("#movement-list", "")}>Close list</Link></span></h2>
+      <h2 className="ops-card-title">{LISTS[list]} · {students.length} student{students.length === 1 ? "" : "s"}<span className="ops-note">{formatMonthShort(month)}{scopeLabel ? ` · ${scopeLabel}` : ""} · <Link className="ops-link" href={href({}).replace("#movement-list", "")}>Close list</Link></span></h2>
       <div className="ops-scroll"><table className="ops-table"><thead><tr><th>Student</th><th>Subject · form</th><th>{list === "left" ? "Reason / effective date" : list === "joined" ? "How they joined" : "Registered"}</th><th>Status now</th></tr></thead><tbody>
         {students.map(s => <tr key={s.studentId}><td><Link className="ops-link font-medium" href={`/students/${s.studentId}`}>{s.name}</Link>{s.code && <span className="block ops-note">{s.code}</span>}</td>
           <td>{s.subjects.join(", ")}</td><td>{s.note}{s.returning && <span className="ops-pill ml-2" data-tone="info">Returning</span>}</td><td><StatusPill status={s.status} /></td></tr>)}
@@ -118,7 +119,7 @@ function TeacherDetail({ all, events, scope, month, list, href }: {
     </section>}
 
     <section className="ops-card overflow-hidden">
-      <h2 className="ops-card-title">Subject and form breakdown · {month}<span className="ops-note">Teacher → subject → form → students</span></h2>
+      <h2 className="ops-card-title">Subject and form breakdown · {formatMonthShort(month)}<span className="ops-note">Teacher → subject → form → students</span></h2>
       <div className="ops-scroll"><table className="ops-table ops-table-numeric ops-text-2"><thead><tr><th>Subject</th><th>Form</th><th>Start</th><th>New</th><th>Left</th><th>Current</th></tr></thead><tbody>
         {breakdown.map(b => { const h = (l: string) => href({ subjectId: b.subjectId, level: b.level, list: l }); return <tr key={`${b.subjectId}|${b.level}`}>
           <td className="font-medium">{b.subject}</td><td>{b.level}</td><td><Num value={b.opening} href={h("opening")} /></td><td><Num value={b.joined} tone="up" href={h("joined")} /></td><td><Num value={b.left} tone="down" href={h("left")} /></td><td><Num value={b.closing} href={h("closing")} /></td></tr>; })}

@@ -10,7 +10,6 @@ import { FEATURES } from "@/config/features";
 import { prisma } from "@/lib/db";
 import { invoiceBalance } from "@/lib/teacher-calculation";
 import { StudentPaymentContext } from "@/components/operations/StudentPaymentContext";
-import { BillingNavigation } from "@/components/operations/BillingViewController";
 import {
   markInvoiceSent,
   markInvoicePaid,
@@ -40,7 +39,7 @@ export default async function InvoiceDetailPage({
 
   return (
     <>
-      <BillingNavigation view="documents" month={accountInvoice.billingMonth ?? undefined} wide={false} />
+
       <PageHeader
         title={`${docLabel} #${data.invoice.number}`}
         subtitle={`${data.invoice.studentName} · ${formatDateShort(data.invoice.issueDate)}`}

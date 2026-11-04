@@ -11,6 +11,8 @@ import { setFlash } from "@/lib/flash";
 import { ActionState, actionError, toFieldErrors } from "@/lib/forms";
 import type { ContextMutationState } from "@/lib/context-forms";
 import { writeAudit } from "@/lib/audit";
+import { markRemarksRead } from "@/lib/remarks";
+import { forgetMenuCounts } from "@/lib/menu-counts";
 import { currentDate, currentMonth, shiftMonth } from "@/lib/teacher-calculation";
 import { validMonth } from "@/lib/tuition-calculation";
 import { assertTeacherEditable } from "@/lib/teacher-service";
@@ -270,4 +272,14 @@ export async function addStudentRemark(
   await prisma.studentRemark.create({ data: { studentId, body, audience, authorId: user.id, authorName: user.name, authorRole: user.role } });
   revalidatePath(`/students/${studentId}`);
   return { status: "success", result: { studentId } };
+}
+
+/** Called by the Remarks tab once it has been shown. Only stores the viewer's own read time. */
+export async function markStudentRemarksRead(studentId: string, seenAt: string) {
+  const user = await requireUser();
+  const at = new Date(seenAt);
+  if (!studentId || Number.isNaN(at.getTime())) return;
+  if (!(await prisma.student.findUnique({ where: { id: studentId }, select: { id: true } }))) return;
+  await markRemarksRead(user.id, studentId, at);
+  forgetMenuCounts(user.id);
 }

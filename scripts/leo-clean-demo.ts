@@ -43,7 +43,7 @@ const TEACHERS = [
   { key: "wong", name: "Mr Wong Kah Wai", subjects: ["MATH"], levels: LEVELS, pay: { mode: "COMMISSION", percent: 50 } },
   { key: "faizal", name: "Encik Faizal Hakim", subjects: ["SCI"], levels: ["Form 1", "Form 2", "Form 3"], pay: { mode: "COMMISSION", percent: 45 } },
   { key: "tan", name: "Cikgu Tan Hui Min", subjects: ["BC"], levels: LEVELS, pay: { mode: "COMMISSION", percent: 40 } },
-  { key: "priya", name: "Ms Priya Nair", subjects: ["BI", "SCI", "ART"], levels: ["Standard 4", "Standard 5", "Standard 6"], pay: { mode: "SALARY", salary: 2400 } },
+  { key: "priya", name: "Ms Priya Nair", subjects: ["BI", "SCI", "ART"], levels: ["Standard 4", "Standard 5", "Standard 6"], pay: { mode: "SALARY", salary: 1000 } },
 ] as const;
 const teacherFor = (subject: string, level: string) => TEACHERS.find(t => (t.subjects as readonly string[]).includes(subject) && (t.levels as readonly string[]).includes(level))!;
 
@@ -109,7 +109,7 @@ async function main() {
       await tx.invoiceItem.deleteMany(); await tx.invoice.deleteMany();
       await tx.teachingAssignment.deleteMany(); await tx.studentBillingAccess.deleteMany(); await tx.studentEnrollment.deleteMany();
       await tx.teacherSubjectRate.deleteMany(); await tx.teacherPayArrangement.deleteMany(); await tx.teacherSubject.deleteMany();
-      await tx.studentRemark.deleteMany(); await tx.studentStatusEvent.deleteMany(); await tx.parentAccess.deleteMany();
+      await tx.remarkRead.deleteMany(); await tx.studentRemark.deleteMany(); await tx.studentStatusEvent.deleteMany(); await tx.parentAccess.deleteMany();
       await tx.auditLog.deleteMany(); await tx.loginEvent.deleteMany();
       await tx.teacher.deleteMany(); await tx.student.deleteMany();
       await tx.feePlanRate.deleteMany(); await tx.feePlan.deleteMany(); await tx.subject.deleteMany();
@@ -292,12 +292,14 @@ async function main() {
       await tx.studentRemark.createMany({ data: [
         { studentId: aisyah.id, body: "Strong in algebra; needs more practice on fractions word problems.", audience: "TEAM", authorId: teacherUser.id, authorName: "Mr Wong Kah Wai", authorRole: "TEACHER", createdAt: at(dayOf(month, 2), "18:10") },
         { studentId: arjun.id, body: "Parent asked for a progress update before the PT3 trial exam.", audience: "STAFF", authorId: staff.id, authorName: staff.name, authorRole: "STAFF", createdAt: at(dayOf(month, 3), "11:00") },
+        // Office → teacher: shows as a new remark on Mr Wong's Today page.
+        { studentId: aisyah.id, body: "Parent says Aisyah will miss class next Tuesday for a school trip.", audience: "TEAM", authorId: staff.id, authorName: staff.name, authorRole: "STAFF", createdAt: at(dayOf(month, 4), "16:20") },
       ] });
       const categories = ["Rent", "Utilities", "Supplies", "Maintenance", "Marketing"];
       for (const [sortOrder, name] of categories.entries()) await tx.expenseCategory.create({ data: { name, sortOrder } });
       for (const [m, serviceMonth] of months.entries()) {
         const rows: [string, string, string, number, number][] = [
-          ["Rent", "Taman Contoh Properties", "Monthly centre rental", 3200, 1], ["Utilities", "Demo Electricity", "Electricity bill", 410 + m * 15, 6],
+          ["Rent", "Taman Contoh Properties", "Monthly centre rental", 1200, 1], ["Utilities", "Demo Electricity", "Electricity bill", 410 + m * 15, 6],
           ["Utilities", "Demo Fibre", "Internet", 149, 6], ["Supplies", "Demo Stationers", "Workbooks and stationery", 260 + m * 30, 8],
         ];
         if (m === 1) rows.push(["Marketing", "Demo Print Shop", "Flyers for school holiday class", 180, 12]);

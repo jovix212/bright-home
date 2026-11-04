@@ -565,7 +565,10 @@ dialog { container-type: inline-size; }
 .stu-glance-sub { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .stu-glance-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: auto; padding-top: 10px; }
 .stu-glance-actions .ops-button-primary { min-height: 34px; padding: 6px 12px; }
-.ops-facts.ops-facts-compact { grid-template-columns: repeat(auto-fit, minmax(min(100%, 108px), 1fr)); gap: 12px 16px; }
+.ops-facts.ops-facts-compact { grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr)); gap: 12px 16px; }
+/* Email and address get two columns so they don't split mid-word. */
+.ops-facts .ops-facts-span { grid-column: span 2; }
+@media (max-width: 420px) { .ops-facts .ops-facts-span { grid-column: 1 / -1; } }
 @media (max-width: 640px) {
   .stu-glance { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .stu-glance-card { padding: 12px; gap: 2px; }
@@ -683,3 +686,9 @@ dialog { container-type: inline-size; }
   .bh-sidebar-slot:not([data-ready]) .bh-sidebar-label, .bh-sidebar-slot:not([data-ready]) .bh-workspace-label { opacity: 0; max-width: 0; }
   .bh-sidebar-slot:not([data-ready]) .bh-sidebar-section > span { opacity: 0; transition: none; }
 }
+
+/* Unread remarks: a quiet left rule so new notes stand out without alarm. */
+.remark-item[data-new] { background: color-mix(in srgb, var(--info) 5%, transparent); box-shadow: inset 3px 0 0 var(--info); }
+.settle-remarks li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid var(--border); }
+.settle-remarks li:first-child { border-top: 0; padding-top: 0; }
+.settle-remarks p { font-size: 0.8125rem; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

@@ -23,7 +23,7 @@ export default async function OrgSettingsPage() {
             {hasLogo ? (
               <Image src={org.logoUrl} alt="Current logo" width={110} height={80} className="object-contain object-left" />
             ) : (
-              <span className="text-4xl">🐑</span>
+              <span className="px-2 text-center text-xs text-muted">No logo yet</span>
             )}
           </div>
 
@@ -57,7 +57,7 @@ export default async function OrgSettingsPage() {
       <Section title="Business Details">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="Business name"  name="name"    defaultValue={org.name} />
-          <Field label="Tagline"        name="tagline" defaultValue={org.tagline} placeholder="e.g. Daycare Center" />
+          <Field label="Tagline"        name="tagline" defaultValue={org.tagline} placeholder="e.g. Tuition for Standard 4 to Form 5" />
           <Field label="Phone"          name="phone"   defaultValue={org.phone} />
           <Field label="Email"          name="email"   type="email" defaultValue={org.email} />
         </div>

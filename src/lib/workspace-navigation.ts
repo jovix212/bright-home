@@ -38,12 +38,14 @@ export function workspaceNavigation(access: NavigationAccess, features: Navigati
   const teacher = access.userRole === "TEACHER";
   // Staff land on each workspace's "To settle" page; teachers keep their own views.
   if (features.students && !teacher) students.push({ href: "/students/to-settle", label: "To settle", icon: "home" });
-  if (features.students) students.push({ href: "/students", label: "Students", icon: "users" });
+  // Teachers open student records only through billing access; without it the list would be empty.
+  const teacherBilling = !teacher || (features.tuitionBilling && access.canIssueMonthlyInvoices);
+  if (features.students && teacherBilling) students.push({ href: "/students", label: "Students", icon: "users" });
   if (features.tuitionBilling && access.canIssueMonthlyInvoices) students.push({ href: "/invoices/monthly", label: "Monthly billing", icon: "invoice" });
   if (access.canRecordPayments && !teacher) students.push({ href: "/invoices/monthly?view=payments", label: "Payments", icon: "expense" });
   if (features.invoicing && access.canViewOutstanding) students.push({ href: "/invoices/outstanding", label: teacher ? "Unpaid months" : "Unpaid fees", icon: "reports" });
   // Documents stay one tab away inside billing; list them only when billing is not available.
-  if (features.invoicing && !(features.tuitionBilling && access.canIssueMonthlyInvoices)) students.push({ href: "/invoices", label: "Invoices & receipts", icon: "invoice" });
+  if (features.invoicing && teacherBilling) students.push({ href: "/invoices", label: "Invoices & receipts", icon: "invoice" });
   if (features.teachers && access.canViewTeachers) {
     if (!teacher) teachers.push({ href: "/teachers/to-settle", label: "To settle", icon: "home" });
     teachers.push({ href: teacher && access.teacherId ? `/teachers/${encodeURIComponent(access.teacherId)}` : "/teachers", label: teacher ? "My teaching & pay" : "Teachers & pay", icon: "teaching" });
@@ -109,7 +111,9 @@ export function rememberReportsLocation(href: string, access: NavigationAccess, 
 
 export function readWorkspaceMemory(raw: string | null, access: NavigationAccess, features: NavigationFeatures): WorkspaceMemory {
   const menu = workspaceNavigation(access, features);
-  const result: WorkspaceMemory = { workspace: menu.students.length ? "students" : "teachers", destinations: {} };
+  // Teachers start in their own teaching workspace; staff start with students.
+  const prefer: Workspace = access.userRole === "TEACHER" && menu.teachers.length ? "teachers" : "students";
+  const result: WorkspaceMemory = { workspace: menu[prefer].length ? prefer : prefer === "students" ? "teachers" : "students", destinations: {} };
   try {
     const value = raw && raw.length < 8192 ? JSON.parse(raw) : null;
     if (!value || typeof value !== "object") return result;

@@ -7,6 +7,7 @@ import { MonthCycle, SettleList } from "@/components/operations/ToSettle";
 import { studentsToSettle, studentActivityToday, monthName } from "@/lib/to-settle";
 import { currentMonth, currentDate } from "@/lib/teacher-calculation";
 import { formatRM } from "@/lib/format";
+import { NewRemarksCard } from "@/components/students/NewRemarksCard";
 
 export default async function StudentsToSettlePage() {
   if (!FEATURES.students) notFound();
@@ -36,6 +37,7 @@ export default async function StudentsToSettlePage() {
             <form className="settle-card-body space-y-2" method="get" action="/invoices/monthly"><input type="hidden" name="view" value="payments" />
               <label className="ops-label"><span className="sr-only">Who paid</span><input className="ops-field" name="find" maxLength={80} placeholder="Student, parent, phone or student ID" /></label>
               <p className="ops-note">Pick who paid and the payment form opens with their unpaid invoices.</p></form></section>}
+          <NewRemarksCard remarks={data.remarks} />
           {data.can.accounts && <section className="ops-card" aria-labelledby="today-title"><div className="settle-card-head"><h2 id="today-title">Today</h2><small>{activity.length ? `${activity.length} latest` : "Nothing yet"}</small></div>
             <div className="settle-card-body">{activity.length ? <ul className="settle-feed">{activity.map(a => <li key={a.id}><time>{a.time}</time><span>{a.studentName && a.studentId ? <><Link className="font-medium hover:text-brand-dark" href={`/students/${a.studentId}`}>{a.studentName}</Link> · </> : null}<span className="text-muted">{a.summary}</span></span></li>)}</ul>
               : <p className="ops-note">Payments, invoices and new students recorded today appear here.</p>}</div></section>}

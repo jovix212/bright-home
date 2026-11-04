@@ -68,16 +68,17 @@ test('filter text is encoded as query data without adding navigation or export a
   assert.equal(query.has('q'), false);
 });
 
-test('one export menu offers unchanged full-filter Excel, CSV and print routes with one format each', () => {
+test('one export menu offers full-filter Excel, CSV, PDF download and print routes with one format each', () => {
   const query = params(link(state, 'teachers')).toString();
   const items = reportExportLinks(`${query}&format=csv&format=pdf`);
-  assert.deepEqual(Array.from(items, item => item.label), ['Excel', 'CSV', 'PDF / Print']);
+  assert.deepEqual(Array.from(items, item => item.label), ['Excel', 'CSV', 'PDF', 'Print']);
+  const formats = ['xlsx', 'csv', 'pdf', null];
   for (const [index, item] of items.entries()) {
     const url = new URL(item.href, 'https://example.test');
-    assert.equal(url.pathname, index === 2 ? '/reports/print' : '/api/reports/export');
+    assert.equal(url.pathname, index === 3 ? '/reports/print' : '/api/reports/export');
     for (const [key, value] of params(`/reports?${query}`)) assert.equal(url.searchParams.get(key), value);
-    assert.equal(url.searchParams.getAll('format').length, index === 2 ? 0 : 1);
-    assert.equal(url.searchParams.get('format'), index === 2 ? null : index === 0 ? 'xlsx' : 'csv');
-    assert.equal(item.newTab, index === 2);
+    assert.equal(url.searchParams.getAll('format').length, index === 3 ? 0 : 1);
+    assert.equal(url.searchParams.get('format'), formats[index]);
+    assert.equal(item.newTab, index === 3);
   }
 });

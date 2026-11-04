@@ -44,9 +44,10 @@ test('report-only Staff can reach setup/earnings independently of teacher operat
 
 test('Teacher gets only linked own teaching/year view and explicit individual monthly billing', () => {
   const own = links({ role: 'TEACHER', ownTeacherId: 'own/id ?&', keys: ['report.view', 'teacher.view', 'expense.create'] });
-  assert.deepEqual(Array.from(own, r => r.id), ['teaching', 'own-earnings']);
-  assert.equal(own[0].href, '/teachers/own%2Fid%20%3F%26?month=2026-11&tab=teaching&section=students');
-  assert.equal(own[1].href, '/teachers/pay?view=year&year=2026');
+  assert.deepEqual(Array.from(own, r => r.id), ['attendance', 'teaching', 'own-earnings']);
+  assert.equal(own[1].href, '/teachers/own%2Fid%20%3F%26?month=2026-11&tab=teaching&section=students');
+  assert.equal(own[2].href, '/teachers/pay?view=year&year=2026');
+  assert.equal(own[0].href, '/attendance');
   assert.deepEqual(Array.from(links({ role: 'TEACHER', keys: [] }), r => r.id), []);
   assert.deepEqual(Array.from(links({ role: 'TEACHER', keys: ['invoice.monthly.create'] }), r => r.id), ['assigned-billing', 'monthly-billing']);
 });
@@ -116,7 +117,7 @@ function pageFixture({ role = 'OWNER', keys = [], flags = features, profile = { 
     '@/lib/org': { getOrgSettings: role === 'TEACHER' ? denied('org') : async () => ({ attentionDays: 7 }) },
     '@/lib/format': formats, '@/lib/date-range': dates, '@/config/features': { FEATURES: flags },
     '@/components/PageHeader': { PageHeader: ({ title }) => React.createElement('h1', null, title) }, './OutreachStatsFilter': { OutreachStatsFilter: stub },
-    '@/lib/teacher-calculation': { ...calculation, currentMonth: () => '2026-11', currentDate: () => '2026-11-04' }, '@/lib/today-navigation': nav,
+    '@/lib/teacher-calculation': { ...calculation, currentMonth: () => '2026-11', currentDate: () => '2026-11-04' }, '@/lib/today-navigation': nav, '@/lib/remarks': { unreadRemarks: async () => ({ total: 0, students: 0, latest: [] }) }, '@/components/students/NewRemarksCard': { NewRemarksCard: () => null },
   }).default;
   return { calls, render: async (search = {}) => renderToStaticMarkup(await page({ searchParams: Promise.resolve(search) })) };
 }

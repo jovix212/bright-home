@@ -6,9 +6,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
-import { updateStudentInPlace, changeStudentStatus, addStudentRemark } from "@/app/actions/students";
+import { updateStudentInPlace, changeStudentStatus } from "@/app/actions/students";
 import { StudentContactEditor, StudentProfileFacts } from "../StudentForm";
-import { formatRM, formatDateShort, formatBillingMonth, statusLabel as invoiceStatusLabel } from "@/lib/format";
+import { formatMonthShort, formatRM, formatDateShort, formatBillingMonth, statusLabel as invoiceStatusLabel } from "@/lib/format";
 import { StudentAccountPanel } from "@/components/StudentAccountPanel";
 import { invoiceBalance, currentDate, currentMonth, shiftMonth, roundMoney } from "@/lib/teacher-calculation";
 import { studentAccount } from "@/lib/student-accounts";
@@ -17,7 +17,8 @@ import { StudentPaymentContext } from "@/components/operations/StudentPaymentCon
 import { validMonth, eligibleMonth } from "@/lib/tuition-calculation";
 import { StudentAccountAnchor } from "../StudentDetailTabs";
 import { ChangeStatusButton, StatusPill } from "@/components/students/StudentLifecycle";
-import { RemarkForm } from "@/components/students/RemarkForm";
+import { RemarksThread } from "@/components/students/RemarksThread";
+import { isNewRemark, lastRemarkRead, NEW_WINDOW_DAYS } from "@/lib/remarks";
 import { ParentLinkCreator } from "@/components/students/ParentLinkCreator";
 import { createParentLink, revokeParentLink } from "@/app/actions/parent-access";
 import { transitionLabel, statusLabel } from "@/lib/student-lifecycle";
@@ -65,13 +66,16 @@ export default async function StudentPage({ params, searchParams }: {
   // Money history needs finance or audit access; profile history is visible to student editors.
   const financeHistory = canAudit || canManageAccount;
   const hiddenEntities = financeHistory ? [] : ["Payment", "Invoice"];
-  const [recentChange, remarkCount, account, monthPreview, attendance] = await Promise.all([
+  const [recentChange, remarkCount, account, monthPreview, attendance, remarkReadAt] = await Promise.all([
     staff ? prisma.auditLog.findFirst({ where: { studentId: id, createdAt: { gte: daysAgo(7) }, action: { not: "CREATE" }, entity: { notIn: hiddenEntities } }, orderBy: { createdAt: "desc" } }) : null,
     prisma.studentRemark.count({ where: { studentId: id, ...(staff ? {} : { audience: "TEAM" }) } }),
     financeAccount ? studentAccount(id) : null,
     FEATURES.tuitionBilling && student.active && (student.enrollments.some(e => eligibleMonth(e.startMonth, e.endMonth, month)) || student.invoices.some(i => i.billingMonth === month)) ? resolveMonthly(id, month).catch((error: unknown) => ({ error: error instanceof Error ? error.message : "Fees could not be calculated." })) : null,
     prisma.attendanceRecord.findMany({ where: { studentId: id, session: { status: "HELD" } }, select: { status: true, session: { select: { date: true } } }, take: 400 }),
+    lastRemarkRead(user.id, id),
   ]);
+  const newRemarks = (await prisma.studentRemark.findMany({ where: { studentId: id, createdAt: { gte: daysAgo(NEW_WINDOW_DAYS) }, ...(staff ? {} : { audience: "TEAM" }) }, select: { authorId: true, createdAt: true } }))
+    .filter(r => isNewRemark(r, user.id, remarkReadAt)).length;
   const thisMonthSubjects = student.enrollments.filter(e => eligibleMonth(e.startMonth, e.endMonth, month)).map(e => e.feePlan.subject.name);
   const attendanceStats = attendanceSummary(attendance.map(r => ({ status: r.status, date: r.session.date })));
   const monthInvoice = monthPreview && "existingId" in monthPreview && monthPreview.existingId ? student.invoices.find(i => i.id === monthPreview.existingId) : undefined;
@@ -85,7 +89,7 @@ export default async function StudentPage({ params, searchParams }: {
       {student.invoices.map(inv => {
         const balance = invoiceBalance(inv);
         return <li key={inv.id}><Link href={`/invoices/${inv.id}`} className="flex items-start justify-between gap-4 py-3 hover:bg-surface-soft">
-          <div className="min-w-0"><p className="text-sm font-medium">#{inv.number} · {inv.status === "PAID" ? "Receipt" : "Invoice"}{inv.billingMonth ? ` · ${inv.billingMonth}` : ""}</p>
+          <div className="min-w-0"><p className="text-sm font-medium">#{inv.number} · {inv.status === "PAID" ? "Receipt" : "Invoice"}{inv.billingMonth ? ` · ${formatMonthShort(inv.billingMonth)}` : ""}</p>
             <p className="mt-1 text-xs text-muted">{formatDateShort(inv.issueDate)}</p>
             {inv.notes && <p className="mt-1 break-words text-xs text-muted">{inv.notes}</p>}</div>
           <div className="shrink-0 text-right text-sm"><p className="tabular-nums">{formatRM(balance.total)}</p>
@@ -101,7 +105,7 @@ export default async function StudentPage({ params, searchParams }: {
     ["account", financeAccount ? "Account" : "Invoices & receipts"],
     ...(staff ? [["family", "Family"] as [Tab, string]] : []),
     ["attendance", "Attendance"],
-    ["remarks", `Remarks${remarkCount ? ` · ${remarkCount}` : ""}`],
+    ["remarks", newRemarks ? `Remarks · ${newRemarks} new` : `Remarks${remarkCount ? ` · ${remarkCount}` : ""}`],
     ...(showHistory ? [["history", "History"] as [Tab, string]] : []),
   ];
   const profile = {
@@ -165,7 +169,7 @@ export default async function StudentPage({ params, searchParams }: {
           : <div className="ops-card p-5">{invoiceHistory}</div>)}
         {tab === "family" && staff && <FamilyTab studentId={id} phoneKey={student.phoneKey} canLink={await hasPermission(user, "parent.access.manage")} />}
         {tab === "attendance" && <AttendanceTab studentId={id} />}
-        {tab === "remarks" && <RemarksTab studentId={id} staff={staff} />}
+        {tab === "remarks" && <RemarksThread studentId={id} staff={staff} viewerId={user.id} readAt={remarkReadAt} />}
         {tab === "history" && showHistory && <HistoryTab studentId={id} hiddenEntities={hiddenEntities} />}
       </div>
     </div>
@@ -221,22 +225,6 @@ async function AttendanceTab({ studentId }: { studentId: string }) {
   </div>;
 }
 
-async function RemarksTab({ studentId, staff }: { studentId: string; staff: boolean }) {
-  const remarks = await prisma.studentRemark.findMany({ where: { studentId, ...(staff ? {} : { audience: "TEAM" }) }, orderBy: { createdAt: "desc" }, take: 200 });
-  return <div className="ops-split">
-    <section className="ops-card overflow-hidden">
-      <h2 className="ops-card-title">Remarks<span className="ops-note">Newest first</span></h2>
-      {remarks.length ? <ol className="divide-y divide-border">{remarks.map(r => <li key={r.id} className="px-5 py-4">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted"><span className="font-medium text-foreground">{r.authorName}</span>
-          <span className="ops-pill" data-tone={r.authorRole === "TEACHER" ? "brand" : undefined}>{r.authorRole === "TEACHER" ? "Teacher" : "Staff"}</span>
-          {r.audience === "STAFF" && <span className="ops-pill" data-tone="warning">Staff only</span>}
-          <span>{r.createdAt.toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</span></div>
-        <p className="mt-2 whitespace-pre-wrap text-sm">{r.body}</p></li>)}</ol>
-        : <p className="ops-empty">No remarks yet. Teachers and staff can leave notes for each other here.</p>}
-    </section>
-    <section className="ops-card p-5"><RemarkForm studentId={studentId} staff={staff} action={addStudentRemark} /></section>
-  </div>;
-}
 
 async function HistoryTab({ studentId, hiddenEntities }: { studentId: string; hiddenEntities: string[] }) {
   const [events, audit] = await Promise.all([

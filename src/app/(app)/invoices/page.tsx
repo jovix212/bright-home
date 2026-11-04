@@ -12,7 +12,6 @@ import { pageNumber } from "@/lib/date-range";
 import { studentBillingScope } from "@/lib/billing-access";
 import { FEATURES } from "@/config/features";
 import { invoiceBalance } from "@/lib/teacher-calculation";
-import { BillingNavigation } from "@/components/operations/BillingViewController";
 
 const PER_PAGE = 25;
 
@@ -91,7 +90,6 @@ export default async function InvoicesPage({
 
   return (
     <>
-      <BillingNavigation view="documents" wide={false} />
       <PageHeader
         title="Invoices & receipts"
         subtitle="Find any invoice or receipt. To see who owes money, open Unpaid fees."

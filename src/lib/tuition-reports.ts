@@ -6,7 +6,8 @@ import type { ReportSection } from "@/components/operations/ReportTable";
 
 export const REPORT_KINDS = ["overview", "enrolment", "teachers", "billing", "finance", "teacher"] as const;
 export type ReportKind = typeof REPORT_KINDS[number];
-export type ReportInput = { kind: ReportKind; month: string; subjectId?: string; level?: string; teacherId?: string; window?: "6" | "12" };
+export type ReportInput = { kind: ReportKind; month: string; subjectId?: string; level?: string; teacherId?: string; window?: "6" | "12"; period?: "day" | "year" };
+export const FINANCE_PERIODS = [{ id: "day", label: "Daily" }, { id: "month", label: "Monthly" }, { id: "year", label: "Yearly" }] as const;
 export type TuitionReport = { title: string; month: string; generatedAt: string; basis: string[]; scope: string; comparison: string; metrics: { label: string; value: number | null; money?: boolean; change?: number | null; percent?: number | null }[]; chart: { month: string; students: number | null; enrolments: number | null; teachers: number | null; partial: boolean }[]; sections: ReportSection[] };
 export function parseReport(params: URLSearchParams): ReportInput {
   const kind = params.get("kind") || "overview", month = params.get("month") || currentMonth();
@@ -16,8 +17,13 @@ export function parseReport(params: URLSearchParams): ReportInput {
   const input: ReportInput = { window, kind: kind as ReportKind, month, subjectId: params.get("subjectId") || undefined, level: params.get("level") || undefined, teacherId: params.get("teacherId") || undefined };
   if (["overview", "billing", "finance"].includes(kind) && (input.subjectId || input.level || input.teacherId)) throw new Error("Subject, form and teacher filters apply to enrolment and teaching reports. Centre finances use the whole centre.");
   if (kind === "teacher" && (!input.teacherId || input.subjectId || input.level)) throw new Error("Choose one teacher for the individual report.");
+  const period = params.get("period") || "month";
+  if (!["day", "month", "year"].includes(period)) throw new Error("Choose a daily, monthly or yearly view.");
+  if (kind === "finance" && period !== "month") input.period = period as "day" | "year";
   return input;
 }
+const monthShort = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-MY", { month: "short", year: "numeric", timeZone: "UTC" });
+const monthLong = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-MY", { month: "long", year: "numeric", timeZone: "UTC" });
 function sum(rows: { amount: number }[]) { return roundMoney(rows.reduce((s, r) => s + r.amount, 0)); }
 function dateMonth(date: Date) { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit" }).format(date).slice(0, 7); }
 function dateLabel(date: Date) { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(date); }
@@ -63,7 +69,7 @@ export async function buildTuitionReport(input: ReportInput): Promise<TuitionRep
   const inMonth = (m: string) => enrollments.filter(e => eligibleMonth(e.startMonth, e.endMonth, m) && matches(e, m));
   const current = inMonth(month), previous = inMonth(previousMonth), knownBefore = Boolean(firstMonth && previousMonth >= firstMonth && previousMonth <= currentMonth());
   const studentCount = new Set(current.map(e => e.studentId)).size;
-  report.scope = [input.subjectId ? enrollments.find(e => e.feePlan.subjectId === input.subjectId)?.feePlan.subject.name ?? "Selected subject" : "All subjects", input.level || "All forms", input.teacherId ? teachers.find(t => t.id === input.teacherId)?.name : "All teachers"].filter(Boolean).join(" · ");
+  if (kind === "enrolment" || kind === "teachers") report.scope = [input.subjectId ? enrollments.find(e => e.feePlan.subjectId === input.subjectId)?.feePlan.subject.name ?? "Selected subject" : "All subjects", input.level || "All forms", input.teacherId ? teachers.find(t => t.id === input.teacherId)?.name : "All teachers"].filter(Boolean).join(" · ");
   if (month > currentMonth()) report.basis.push("Future service month: enrolments and earnings are planned values; trend observations are N/A.");
   const window = input.window === "12" ? 12 : 6;
   const months = Array.from({ length: window }, (_, i) => shiftMonth(month, i - window + 1));
@@ -72,6 +78,58 @@ export async function buildTuitionReport(input: ReportInput): Promise<TuitionRep
   const calculations = selectedTeachers.map(t => ({ teacher: t, calc: teacherMonth(t, month) }));
   const scopedLines = (c: typeof calculations[number]["calc"]) => c.lines.filter(l => (!input.subjectId || enrollments.some(e => e.feePlanId === l.feePlanId && e.feePlan.subjectId === input.subjectId)) && (!input.level || l.level === input.level));
   const missing = current.filter(e => !effectiveRate(e.feePlan.rates, month) || e.teachingAssignments.filter(a => eligibleMonth(a.startMonth, a.endMonth, month) && eligibleMonth(a.teacher.startMonth, a.teacher.endMonth, month)).length !== 1);
+
+  /** One service month of the management P&L: issued fees less teacher earnings and expenses. */
+  function financeMonth(m: string) {
+    if (!financialFirstMonth || m < financialFirstMonth || m > currentMonth()) return null;
+    const fees = roundMoney(issued.filter(i => (i.billingMonth ?? dateMonth(i.issueDate)) === m).reduce((s, i) => s + sum(i.items), 0));
+    const costs = teachers.filter(t => eligibleMonth(t.startMonth, t.endMonth, m)).map(t => teacherMonth(t, m));
+    const incomplete = costs.some(c => c.issues.length) || inMonth(m).some(e => e.teachingAssignments.filter(a => eligibleMonth(a.startMonth, a.endMonth, m) && eligibleMonth(a.teacher.startMonth, a.teacher.endMonth, m)).length !== 1);
+    const teacherPay = incomplete ? null : roundMoney(costs.reduce((s, c) => s + c.payable, 0)), spent = sum(expenses.filter(e => dateMonth(e.date) === m));
+    return { fees, teacherPay, spent, net: teacherPay === null ? null : roundMoney(fees - teacherPay - spent),
+      status: m === currentMonth() ? "In progress" : teacherPay === null ? "Teacher pay setup incomplete" : costs.some(c => !c.approved) ? "Includes unapproved teacher pay" : "Complete" };
+  }
+  function financeYear() {
+    const year = month.slice(0, 4), yearMonths = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
+    const rows = yearMonths.map(m => ({ m, f: financeMonth(m) })), seen = rows.filter(r => r.f), counted = seen.filter(r => r.f!.net !== null);
+    const fees = roundMoney(seen.reduce((s, r) => s + r.f!.fees, 0)), spent = roundMoney(seen.reduce((s, r) => s + r.f!.spent, 0));
+    const pay = roundMoney(counted.reduce((s, r) => s + r.f!.teacherPay!, 0)), net = roundMoney(counted.reduce((s, r) => s + r.f!.net!, 0));
+    const left = seen.filter(r => r.f!.net === null).map(r => monthShort(r.m));
+    const monthsNote = left.length ? ` · leaves out ${left.join(", ")}` : "";
+    const byCategory = [...expenses.filter(e => dateMonth(e.date).startsWith(year)).reduce((map, e) => map.set(e.category, (map.get(e.category) ?? 0) + e.amount), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
+    return { title: `Profit & loss · ${year}`, period: year, comparison: "Each month uses its service month for fees and teacher pay, and the expense date for expenses.",
+      metrics: [{ label: `Fees issued · ${year}`, value: fees, money: true }, { label: `Teacher pay${monthsNote}`, value: counted.length ? pay : null, money: true }, { label: `Other expenses · ${year}`, value: spent, money: true }, { label: `Net profit / loss${monthsNote}`, value: counted.length ? net : null, money: true }],
+      sections: [
+        { title: `Month by month · ${year}`, columns: ["Month", "Fees issued (RM)", "Teacher pay (RM)", "Other expenses (RM)", "Net profit / loss (RM)", "Status"], rows: [
+          ...seen.map(({ m, f }) => [monthShort(m), f!.fees, f!.teacherPay, f!.spent, f!.net, f!.status]),
+          ["Total", fees, counted.length ? pay : null, spent, counted.length ? net : null, left.length ? `Leaves out ${left.join(", ")}` : ""],
+        ] },
+        { title: `Other expenses by category · ${year}`, columns: ["Category", "Amount (RM)"], rows: byCategory.map(([c, a]) => [c, roundMoney(a)]) },
+      ] as ReportSection[],
+      basis: ["Profit & loss = fees issued − teacher pay − other expenses. This is a management view for the centre, not audited accounts.", "Months before the first saved fee, enrolment or expense, and months still to come, are not listed.", "Teacher pay uses approved statements, or the calculated amount where a month is not approved yet. A month whose teacher pay can’t be calculated is left out of the yearly teacher pay and profit totals."] };
+  }
+  function financeDays() {
+    const day = (d: Date) => dateLabel(d), inThisMonth = (d: Date) => dateMonth(d) === month;
+    const paid = payments.filter(p => inThisMonth(p.receivedAt));
+    const payouts = teachers.flatMap(t => t.statements.flatMap(st => st.settlement && inThisMonth(st.settlement.date) ? [{ teacher: t.name, statementMonth: st.month, ...st.settlement }] : []));
+    const spentRows = expenses.filter(e => inThisMonth(e.date));
+    const dates = [...new Set([...paid.map(p => day(p.receivedAt)), ...payouts.map(p => day(p.date)), ...spentRows.map(e => day(e.date))])].sort();
+    const totals = { in: sum(paid), pay: roundMoney(payouts.reduce((s, p) => s + p.paidAmount + p.offsetAmount, 0)), spent: sum(spentRows) };
+    const net = roundMoney(totals.in - totals.pay - totals.spent);
+    const weekday = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-MY", { weekday: "short", timeZone: "UTC" });
+    return { title: `Profit & loss · daily, ${monthLong(month)}`, period: month, comparison: "Daily figures follow the date money was received or paid out.",
+      metrics: [{ label: "Money received from parents", value: totals.in, money: true }, { label: "Teacher pay paid out", value: totals.pay, money: true }, { label: "Other expenses", value: totals.spent, money: true }, { label: "Net for the month", value: net, money: true }],
+      sections: [
+        { title: `Day by day · ${monthLong(month)}`, columns: ["Date", "Day", "Received (RM)", "Teacher pay (RM)", "Other expenses (RM)", "Net (RM)"], rows: [
+          ...dates.map(d => { const i = sum(paid.filter(p => day(p.receivedAt) === d)), t = roundMoney(payouts.filter(p => day(p.date) === d).reduce((s, p) => s + p.paidAmount + p.offsetAmount, 0)), x = sum(spentRows.filter(e => day(e.date) === d)); return [d, weekday(d), i, t, x, roundMoney(i - t - x)]; }),
+          ["Total", "", totals.in, totals.pay, totals.spent, net],
+        ] },
+        { title: "Money received from parents", columns: ["Date", "Student", "Method", "Amount (RM)", "Who has it", "Reference"], rows: paid.map(p => [day(p.receivedAt), p.student.name, p.method, p.amount, p.holder === "TEACHER" ? `Teacher (${p.teacher?.name ?? "unknown"})` : "Centre", p.reference ?? ""]) },
+        { title: "Teacher pay paid out", columns: ["Date", "Teacher", "For month", "Paid (RM)", "Kept from parent money (RM)", "Reference"], rows: payouts.map(p => [day(p.date), p.teacher, monthShort(p.statementMonth), p.paidAmount, p.offsetAmount, p.reference]) },
+        { title: "Other expenses", columns: ["Date", "Vendor", "Category", "Description", "Amount (RM)"], rows: spentRows.map(e => [day(e.date), e.vendor, e.category, e.description ?? "", e.amount]) },
+      ] as ReportSection[],
+      basis: ["Daily view counts money on the day it moved: parent payments when received, teacher pay when paid out, expenses on their date. Fees invoiced but not yet paid are not counted here; see the monthly view for that.", "Money a teacher collected counts as received on the day the parent paid. If the teacher keeps it as pay, it is counted as teacher pay on the payout date.", "Days with no money in or out are left out."] };
+  }
   if (kind === "enrolment") {
     const planIds = [...new Set([...current, ...previous].map(e => e.feePlanId))];
     report.sections.push({ title: "Subject and form demand", columns: ["Subject", "Form", "This month", "Previous month", "Change", "Change (%)", "Teachers", "Normal fee (RM)"], rows: planIds.map(id => {
@@ -145,6 +203,13 @@ export async function buildTuitionReport(input: ReportInput): Promise<TuitionRep
     report.sections.find(s => s.title === "Outstanding invoices and ageing — current balances, all service months")!.cellLinks = unpaid.map(({ i }) => [`/invoices/${i.id}`, `/students/${i.studentId}#student-account`]);
     report.sections.push({ title: "Student credit — current unused balances", columns: ["Student", "Payment date", "Method", "Unused credit (RM)"], rows: credits.map(({ p, credit }) => [p.student.name, dateLabel(p.receivedAt), p.method, credit]) });
     report.basis.push("Billing uses service month (manual invoices use issue month); draft invoices are excluded. Cash uses actual recorded payment dates. Debt, ageing and credit show current balances across all months, not reconstructed historical balances.", "Previously paid invoices without ledger payments stay settled; they are not fabricated as new cash received. Recording ledger payments begins with this module.");
+  }
+  if (kind === "finance" && input.period) {
+    const view = input.period === "year" ? financeYear() : financeDays();
+    report.title = view.title; report.month = view.period; report.comparison = view.comparison;
+    report.metrics = view.metrics; report.sections = view.sections; report.basis.push(...view.basis);
+    if (partial || (input.period === "year" && month.slice(0, 4) === currentMonth().slice(0, 4))) report.basis.push(`Figures are as at ${today}; the current ${input.period === "year" ? "year" : "month"} is still in progress.`);
+    return report;
   }
   if (["overview", "finance"].includes(kind)) {
     const billed = roundMoney(monthlyInvoices.reduce((s, i) => s + sum(i.items), 0)), teacherIncomplete = calculations.some(c => c.calc.issues.length) || missing.length > 0, teacherCost = teacherIncomplete ? null : roundMoney(calculations.reduce((s, c) => s + c.calc.payable, 0));

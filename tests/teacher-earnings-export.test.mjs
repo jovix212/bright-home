@@ -31,6 +31,7 @@ function routeFixture({ status } = {}) {
     '@/lib/teacher-earnings-export': { earningsExportTables },
     '@/lib/spreadsheet': { spreadsheetText: value => /^[=+\-@]/.test(value) ? `'${value}` : value },
     '@/lib/org': { getOrgSettings: async () => ({ name: 'Fictional QA' }), appIdentity: () => ({ appName: 'QA' }) },
+    '@/lib/pdf-report': { renderPdfReport: () => new Uint8Array([37, 80, 68, 70]) },
   });
   return { GET, calls };
 }
@@ -64,6 +65,9 @@ test('CSV matches the same DTO, while denied and invalid-format downloads return
   assert.match(text, /2000,APPROVED,ELAPSED,Yes/);
   assert.match(text, /FUTURE/);
   for (const status of [401, 403, 404]) assert.equal((await routeFixture({ status }).GET(new Request('http://localhost/api/teachers/earnings/export?entry=reports'))).status, status);
-  assert.equal((await routeFixture().GET(new Request('http://localhost/api/teachers/earnings/export?format=pdf'))).status, 400);
+  assert.equal((await routeFixture().GET(new Request('http://localhost/api/teachers/earnings/export?format=docx'))).status, 400);
+  const pdf = await routeFixture().GET(new Request('http://localhost/api/teachers/earnings/export?format=pdf'));
+  assert.equal(pdf.headers.get('Content-Type'), 'application/pdf');
+  assert.match(pdf.headers.get('Content-Disposition'), /teacher_earnings_.*\.pdf/);
   assert.equal((await routeFixture().GET(new Request('http://localhost/api/teachers/earnings/export?format=csv&format=xlsx'))).status, 400);
 });

@@ -13,6 +13,7 @@ import { previewMonthlyBatch } from "./tuition-billing";
 import { studentsForBillingMonth, eligibleMonth } from "./tuition-calculation";
 import { invoiceBalance, roundMoney, shiftMonth, currentDate } from "./teacher-calculation";
 import { teacherInclude, teacherMonth } from "./teacher-service";
+import { unreadRemarks } from "./remarks";
 
 export type SettleTone = "danger" | "warning" | "brand" | "info";
 export type SettleItem = { key: string; group: string; tone: SettleTone; count: number; title: string; detail: string; action: string; href: string; primary?: boolean };
@@ -46,7 +47,7 @@ export async function studentsToSettle(user: SessionUser, month: string) {
     invoices: { where: { billingMonth: { not: null } }, select: { billingMonth: true } },
   } });
   const monthStudents = studentsForBillingMonth(students.map(s => ({ ...s, invoicedMonths: s.invoices.flatMap(i => i.billingMonth ? [i.billingMonth] : []) })), month);
-  const previews = can.monthly ? await previewMonthlyBatch(monthStudents.map(s => s.id), month) : [];
+  const [previews, remarks] = await Promise.all([can.monthly ? previewMonthlyBatch(monthStudents.map(s => s.id), month) : [], unreadRemarks(user)]);
   const blocked = previews.filter(p => p.error), ready = previews.filter(p => !p.error && !p.existingId), invoiced = previews.filter(p => p.existingId);
   const readyTotal = roundMoney(ready.reduce((s, p) => s + p.total, 0));
   const noPrice = blocked.filter(p => /No fee set|switched off/.test(p.error ?? "")).length, twice = blocked.filter(p => /same subject twice/i.test(p.error ?? "")).length;
@@ -78,13 +79,16 @@ export async function studentsToSettle(user: SessionUser, month: string) {
     detail: `Oldest unpaid month: ${monthName(oldest)}`, action: "See who owes", href: "/invoices/outstanding" });
   if (noSubjects) items.push({ key: "subjects", group: "To check", tone: "warning", count: noSubjects, title: `Active ${noSubjects === 1 ? "student" : "students"} with no subjects`, detail: "They won’t be billed until subjects are added", action: "Add subjects", href: "/students?status=current&subjectId=none" });
   if (newcomers) items.push({ key: "new", group: "To check", tone: "info", count: newcomers, title: `New ${newcomers === 1 ? "student" : "students"} this week`, detail: "Confirm their details and parent contact", action: "Check", href: "/students?status=NEW" });
+  if (remarks.total) items.push({ key: "remarks", group: "To read", tone: "info", count: remarks.total, title: `New ${remarks.total === 1 ? "remark" : "remarks"} on ${plural(remarks.students, "student")}`,
+    detail: `Latest from ${remarks.latest[0].authorName} about ${remarks.latest[0].studentName}`, action: "Read",
+    href: remarks.students === 1 ? `/students/${remarks.latest[0].studentId}?tab=remarks` : "#new-remarks" });
   if (items.length) items[0].primary = true;
 
   const clear: SettleClear[] = [];
   if (can.monthly && !blocked.length) clear.push({ key: "blocked", text: `Every enrolled student can be billed for ${monthName(month)}.` });
   if (can.monthly && !ready.length && monthStudents.length) clear.push({ key: "ready", text: `All ${monthName(month)} invoices are issued.` });
 
-  return { can, items, clear, cycle: {
+  return { can, items, clear, remarks: remarks.latest, cycle: {
     enrolled: monthStudents.length, invoiced: invoiced.length, ready: ready.length, blocked: blocked.length,
     billed, collected, owedThisMonth: roundMoney(billed - collected),
   } };

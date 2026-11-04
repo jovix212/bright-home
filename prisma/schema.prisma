@@ -228,6 +228,15 @@ model StudentRemark {
   @@index([studentId, createdAt])
 }
 
+// When each person last read a student's remarks. Newer remarks by someone else show as new.
+model RemarkRead {
+  userId    String
+  studentId String
+  readAt    DateTime @default(now())
+
+  @@id([userId, studentId])
+}
+
 // Append-only change history: who changed what, old and new values, and why.
 model AuditLog {
   id         String   @id @default(cuid())

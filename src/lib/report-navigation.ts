@@ -40,6 +40,7 @@ export function reportExportLinks(query: string) {
   return [
     { label: "Excel", href: `/api/reports/export?${search}&format=xlsx`, newTab: false },
     { label: "CSV", href: `/api/reports/export?${search}&format=csv`, newTab: false },
-    { label: "PDF / Print", href: `/reports/print?${search}`, newTab: true },
+    { label: "PDF", href: `/api/reports/export?${search}&format=pdf`, newTab: false },
+    { label: "Print", href: `/reports/print?${search}`, newTab: true },
   ];
 }

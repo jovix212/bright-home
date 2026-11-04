@@ -15,6 +15,7 @@ export function todayWorkspaceLinks(input: {
   const monthly = f.tuitionBilling && f.invoicing && f.students && allowed("invoice.monthly.create");
   if (role === "TEACHER") {
     if (f.teachers && ownTeacherId) {
+      tasks.push({ id: "attendance", title: "Mark attendance for a class", description: "Record a class you taught and tick who came.", href: "/attendance" });
       tasks.push({ id: "teaching", title: "My teaching this month", description: "Assigned students, subjects and workload.",
         href: `/teachers/${encodeURIComponent(ownTeacherId)}?${new URLSearchParams({ month, tab: "teaching", section: "students" })}` });
       tasks.push({ id: "own-earnings", title: "My earnings at a glance", description: `${month.slice(0, 4)} monthly earnings and statement details.`,

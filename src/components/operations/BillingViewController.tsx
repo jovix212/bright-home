@@ -36,9 +36,8 @@ export async function BillingPaymentsView({ params }: { params: { q?: string; fr
   const invalidType = [params.q, params.from, params.to, params.page, params.month, params.find, params.pay].some(value => value !== undefined && typeof value !== "string");
   const q = typeof params.q === "string" ? params.q.trim() : "";
   const from = typeof params.from === "string" ? params.from : "", to = typeof params.to === "string" ? params.to : "";
-  const month = typeof params.month === "string" ? params.month : undefined;
   const invalid = invalidType || q.length > 160 || from && !isValidDateInput(from) || to && !isValidDateInput(to) || from && to && from > to;
-  if (invalid) return <><BillingNavigation view="payments" month={month} /><PageHeader wide title="Payments" /><div className="ops-page"><p role="alert" className="ops-error">Check the search and received-date range.</p><Link className="ops-link" href="/invoices/monthly?view=payments">Clear filters</Link></div></>;
+  if (invalid) return <><PageHeader wide title="Payments" /><div className="ops-page"><p role="alert" className="ops-error">Check the search and received-date range.</p><Link className="ops-link" href="/invoices/monthly?view=payments">Clear filters</Link></div></>;
   const where: Prisma.StudentPaymentWhereInput = {
     ...(q ? { OR: [{ student: { name: { contains: q, mode: "insensitive" } } }, { reference: { contains: q, mode: "insensitive" } }] } : {}),
     ...((from || to) ? { receivedAt: {
@@ -72,7 +71,6 @@ export async function BillingPaymentsView({ params }: { params: { q?: string; fr
     return `/invoices/monthly?${query}`;
   }
   return <>
-    <BillingNavigation view="payments" month={params.month} />
     <PageHeader wide title="Payments" subtitle="Record money received and find past receipts." />
     <div className="ops-page space-y-5">
       <section className="ops-card p-5 space-y-4" aria-labelledby="record-payment-title">

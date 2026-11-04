@@ -1,4 +1,6 @@
-import { reportTrend } from "@/lib/report-trend";
+import { reportTrend, printableReportSections } from "@/lib/report-trend";
+import { renderPdfReport, formatPdfCell } from "@/lib/pdf-report";
+import { formatRM, formatMonthShort } from "@/lib/format";
 import * as XLSX from "xlsx";
 import { NextResponse } from "next/server";
 import { parseReport, buildTuitionReport } from "@/lib/tuition-reports";
@@ -10,14 +12,22 @@ export async function GET(request: Request) {
   let input; try { input = parseReport(params); } catch (error) { return new NextResponse(error instanceof Error ? error.message : "Invalid report", { status: 400 }); }
   const denied = await reportAccess(input, true); if (denied) return new NextResponse(denied === 401 ? "Unauthorized" : "Forbidden", { status: denied });
   const format = params.get("format") || "xlsx";
-  if (!["xlsx", "csv"].includes(format)) return new NextResponse("Choose Excel or CSV. Use the printable report for PDF.", { status: 400 });
+  if (!["xlsx", "csv", "pdf"].includes(format)) return new NextResponse("Choose Excel, CSV or PDF.", { status: 400 });
   const [report, org] = await Promise.all([buildTuitionReport(input), getOrgSettings()]);
   const trend = reportTrend(report, input);
   const metadata = [["Organisation", org.name], ["Report", report.title], ["Service month", report.month], ["Scope", report.scope], ["Comparison", report.comparison], ["Generated at (UTC)", report.generatedAt], ...report.basis.map((b, i) => [`Basis ${i + 1}`, b])];
   const metrics = [["Measure", "Value", "Unit", "Change", "Change (%)"], ...report.metrics.map(m => [m.label, m.value, m.money ? "RM" : "Count", m.change ?? null, m.percent ?? null])];
   const safe = (rows: (string | number | null)[][]) => rows.map(row => row.map(v => typeof v === "string" ? spreadsheetText(v) : v));
-  const filename = `${(appIdentity(org).appName.replace(/[^\w.-]+/g, "_") || "Tuition").slice(0, 40)}_${input.kind}_${input.month}.${format}`;
+  const filename = `${(appIdentity(org).appName.replace(/[^\w.-]+/g, "_") || "Tuition").slice(0, 40)}_${input.kind}${input.period ? `_${input.period}` : ""}_${input.period === "year" ? input.month.slice(0, 4) : input.month}.${format}`;
   const headers = { "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "private, no-store" };
+  if (format === "pdf") {
+    const generated = `Generated ${new Date(report.generatedAt).toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur" })} (Malaysia time)`;
+    const pdf = renderPdfReport({ organisation: org.name, title: report.title, subtitle: `${formatMonthShort(report.month)} · ${report.scope}`, generated,
+      metrics: report.metrics.map(m => ({ label: m.label, value: m.value === null ? "N/A" : m.money ? formatRM(m.value) : formatPdfCell(m.value, "") })),
+      tables: [...(report.chart.length && !["finance", "billing"].includes(input.kind) ? [reportTrend(report, input)] : []), ...printableReportSections(report.sections)],
+      notes: [report.comparison, ...report.basis] });
+    return new NextResponse(pdf as BodyInit, { headers: { ...headers, "Content-Type": "application/pdf" } });
+  }
   if (format === "csv") {
     const rows = [...metadata, [], ...metrics, [], ...(report.chart.length ? [[trend.title], trend.columns, ...trend.rows] : []), ...report.sections.flatMap(s => [[], [s.title], s.columns, ...s.rows])];
     const ws = XLSX.utils.aoa_to_sheet(safe(rows));

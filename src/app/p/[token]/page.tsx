@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/db";
 import { resolveParentToken, documentWindowStart } from "@/lib/parent-access";
 import { invoiceBalance } from "@/lib/teacher-calculation";
-import { formatRM } from "@/lib/format";
+import { formatBillingMonth, formatRM } from "@/lib/format";
 import { appIdentity } from "@/lib/org";
 import { Unavailable } from "./Unavailable";
 
@@ -37,7 +37,7 @@ export default async function ParentDocuments({ params }: { params: Promise<{ to
       <h2>{c.name}{c.schoolLevel ? <span> · {c.schoolLevel}</span> : null}</h2>
       {c.invoices.length ? <ul>{c.invoices.map(inv => { const b = invoiceBalance(inv); const receipt = inv.status === "PAID" || b.due === 0; return <li key={inv.id}>
         <Link href={`/p/${token}/${inv.id}`}>
-          <span className="parent-doc"><strong>{receipt ? "Receipt" : "Invoice"} #{inv.number}</strong><span>{inv.billingMonth ? `For ${inv.billingMonth}` : inv.issueDate.toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric" })}</span></span>
+          <span className="parent-doc"><strong>{receipt ? "Receipt" : "Invoice"} #{inv.number}</strong><span>{inv.billingMonth ? `For ${formatBillingMonth(inv.billingMonth, inv.issueDate)}` : inv.issueDate.toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric" })}</span></span>
           <span className="parent-amount"><strong>{formatRM(b.total)}</strong><span className={receipt ? "is-paid" : "is-due"}>{receipt ? "Paid" : b.paid > 0 ? `${formatRM(b.due)} due` : "Unpaid"}</span></span>
         </Link></li>; })}</ul> : <p className="parent-muted">No documents in the last 12 months.</p>}
     </section>)}

@@ -8,7 +8,7 @@ import { notFound } from "next/navigation";
 import { eligibleMonth, studentsForBillingMonth, validMonth } from "@/lib/tuition-calculation";
 import { previewMonthlyBatch } from "@/lib/tuition-billing";
 import { invoiceBalance, roundMoney } from "@/lib/teacher-calculation";
-import { BillingNavigation, BillingPaymentsView } from "@/components/operations/BillingViewController";
+import { BillingPaymentsView } from "@/components/operations/BillingViewController";
 
 export default async function MonthlyInvoicesPage({ searchParams }: { searchParams: Promise<{ student?: string; month?: string; view?: string; q?: string; from?: string; to?: string; page?: string; find?: string; pay?: string; fix?: string }> }) {
   const params = await searchParams;
@@ -66,7 +66,7 @@ export default async function MonthlyInvoicesPage({ searchParams }: { searchPara
   const setupPlans = canManageSubjects ? await prisma.feePlan.findMany({ where: { active: true, subject: { active: true } }, select: { id: true, subjectId: true, level: true, mode: true, subject: { select: { name: true } }, rates: { select: { amount: true, effectiveMonth: true } } }, orderBy: { label: "asc" } }) : [];
   const setupStudents = canManageSubjects ? withMonths.filter(s => ids.includes(s.id)).map(s => ({ id: s.id, name: s.name, enrollments: s.enrollments })) : [];
 
-  return <><BillingNavigation view="monthly" month={month} />
+  return <>
     <MonthlyBillingWorkspace key={month} rows={rows} month={month} today={today} focusStudent={params.student ?? ""} initialTab={params.fix ? "attention" : "all"}
       unassigned={students.filter(s => !s.enrollments.length).length} showBalances={canAccounts}
       canMisc={await hasPermission(user, "invoice.misc.add")} canManageSubjects={canManageSubjects} setupPlans={setupPlans} setupStudents={setupStudents} />

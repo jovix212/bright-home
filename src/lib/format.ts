@@ -50,3 +50,9 @@ export function statusColor(status: string): string {
     }[status] ?? "bg-zinc-100 text-zinc-700 ring-zinc-200"
   );
 }
+
+/** "2026-09" → "Sep 2026" for compact chips and lists; other text passes through. */
+export function formatMonthShort(month: string): string {
+  if (!validMonth(month)) return month;
+  return new Date(`${month}-01T12:00:00Z`).toLocaleDateString("en-MY", { month: "short", year: "numeric", timeZone: "UTC" });
+}

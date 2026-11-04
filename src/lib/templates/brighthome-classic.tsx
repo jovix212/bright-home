@@ -5,7 +5,7 @@ import { formatRM, formatDate, formatBillingMonth } from "@/lib/format";
 // Design inspired by Open Design output: warm tones, dark table header, large doc title.
 // INVOICE mode: bank details grid, payment instructions, sub-total row.
 // RECEIPT mode: PAID stamp, green "received" confirmation, bank details hidden.
-// Logo renders as uploaded image (no colour tinting). Falls back to detailed sheep SVG.
+// Logo renders as uploaded image (no colour tinting). Without one, only the centre name shows.
 
 function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
   const isReceipt = mode === "receipt";
@@ -183,7 +183,7 @@ function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
             {invoice.parentName}
           </div>
 
-          <BillRow label="Child" value={invoice.studentName} muted={muted} bodyCol={bodyCol} />
+          <BillRow label="Student" value={invoice.studentName} muted={muted} bodyCol={bodyCol} />
           <BillRow label="Month" value={monthStr} muted={muted} bodyCol={bodyCol} />
           {invoice.parentPhone && (
             <BillRow label="Phone" value={invoice.parentPhone} muted={muted} bodyCol={bodyCol} />
@@ -545,51 +545,8 @@ function LogoBlock({ logoUrl }: { logoUrl: string }) {
       />
     );
   }
-  // Detailed sheep mascot — matches Open Design output anatomy
-  return (
-    <svg
-      width="66"
-      height="74"
-      viewBox="0 0 66 74"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      role="img"
-      aria-label="Sheep mascot placeholder logo"
-      style={{ flexShrink: 0 }}
-    >
-      {/* Legs */}
-      <rect x="20" y="52" width="8"  height="17" rx="4" fill="#5c4a3a" />
-      <rect x="38" y="52" width="8"  height="17" rx="4" fill="#5c4a3a" />
-      {/* Fluffy body */}
-      <circle cx="33" cy="43" r="18" fill="#edead9" />
-      <circle cx="19" cy="45" r="14" fill="#edead9" />
-      <circle cx="47" cy="45" r="14" fill="#edead9" />
-      <circle cx="26" cy="34" r="13" fill="#edead9" />
-      <circle cx="40" cy="34" r="13" fill="#edead9" />
-      <circle cx="33" cy="28" r="12" fill="#edead9" />
-      {/* Head */}
-      <circle cx="33" cy="21" r="12" fill="#d1c8b5" />
-      {/* Ears */}
-      <ellipse cx="22" cy="15" rx="5"   ry="7.5" fill="#d1c8b5" transform="rotate(-14 22 15)" />
-      <ellipse cx="44" cy="15" rx="5"   ry="7.5" fill="#d1c8b5" transform="rotate(14 44 15)" />
-      <ellipse cx="22" cy="15" rx="2.8" ry="4.8" fill="#e8a0aa" transform="rotate(-14 22 15)" />
-      <ellipse cx="44" cy="15" rx="2.8" ry="4.8" fill="#e8a0aa" transform="rotate(14 44 15)" />
-      {/* Eyes */}
-      <circle cx="28.5" cy="19.5" r="2.4" fill="#2a2018" />
-      <circle cx="37.5" cy="19.5" r="2.4" fill="#2a2018" />
-      <circle cx="29.3" cy="18.6" r="0.85" fill="white" />
-      <circle cx="38.3" cy="18.6" r="0.85" fill="white" />
-      {/* Nose + smile */}
-      <ellipse cx="33" cy="24.5" rx="3" ry="2.2" fill="#c08888" />
-      <path d="M 30 27 Q 33 29.5 36 27" stroke="#2a2018" strokeWidth="1.2" fill="none" strokeLinecap="round" />
-      {/* Wool texture dots */}
-      <circle cx="26" cy="38" r="1.5" fill="rgba(0,0,0,.06)" />
-      <circle cx="33" cy="35" r="1.5" fill="rgba(0,0,0,.06)" />
-      <circle cx="40" cy="38" r="1.5" fill="rgba(0,0,0,.06)" />
-      <circle cx="22" cy="44" r="1.5" fill="rgba(0,0,0,.06)" />
-      <circle cx="44" cy="44" r="1.5" fill="rgba(0,0,0,.06)" />
-    </svg>
-  );
+  // No logo uploaded: show nothing; the centre name beside it carries the header.
+  return null;
 }
 
 // ─── Utility: derive a very light tint from a hex colour ─────────────────────

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { requireUser, hasPermission } from "@/lib/auth";
 import { requireFeature } from "@/config/feature-guards";
 import { PageHeader } from "@/components/PageHeader";
-import { formatRM } from "@/lib/format";
+import { formatMonthShort, formatRM } from "@/lib/format";
 import { invoiceBalance, currentMonth, roundMoney } from "@/lib/teacher-calculation";
 import { eligibleMonth } from "@/lib/tuition-calculation";
 import { AGE_BUCKETS, AGE_LABELS, AGE_TONES, ageBucket, isAgeBucket, type AgeBucket } from "@/lib/outstanding";
@@ -91,8 +91,8 @@ export default async function OutstandingPage({ searchParams }: { searchParams: 
             <td>{r.student.parentName}<span className="block ops-note">{r.student.parentPhone}</span></td>
             {!teacher && <td className="text-sm">{r.teachers.join(", ") || <span className="text-muted">—</span>}</td>}
             <td><div className="flex flex-wrap gap-1.5">{r.months.map(m => teacher
-              ? <span key={m.invoiceId} className="ops-pill" data-tone={AGE_TONES[m.bucket]} title={`${formatRM(m.due)} unpaid`}>{m.month}</span>
-              : <Link key={m.invoiceId} href={`/invoices/${m.invoiceId}`} className="ops-pill" data-tone={AGE_TONES[m.bucket]} title={`Invoice #${m.number} · ${formatRM(m.due)} unpaid`}>{m.month} · {formatRM(m.due)}</Link>)}</div></td>
+              ? <span key={m.invoiceId} className="ops-pill" data-tone={AGE_TONES[m.bucket]} title={`${formatRM(m.due)} unpaid`}>{formatMonthShort(m.month)}</span>
+              : <Link key={m.invoiceId} href={`/invoices/${m.invoiceId}`} className="ops-pill" data-tone={AGE_TONES[m.bucket]} title={`Invoice #${m.number} · ${formatRM(m.due)} unpaid`}>{formatMonthShort(m.month)} · {formatRM(m.due)}</Link>)}</div></td>
             <td className="text-right tabular-nums font-semibold">{formatRM(r.total)}</td>
             {canRecord && <td className="text-right"><Link className="ops-button-secondary whitespace-nowrap" href={`/invoices/monthly?view=payments&pay=${r.student.id}`}>Record payment</Link></td>}
           </tr>)}

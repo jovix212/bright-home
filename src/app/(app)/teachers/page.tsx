@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { hasPermission } from "@/lib/auth";
 import { teacherViewer } from "@/lib/teacher-access";
 import { teacherInclude, teacherMonth } from "@/lib/teacher-service";
-import { currentMonth } from "@/lib/teacher-calculation";
+import { currentMonth, shiftMonth } from "@/lib/teacher-calculation";
 import { validMonth, eligibleMonth } from "@/lib/tuition-calculation";
 import { formatRM, formatBillingMonth, formatDateShort } from "@/lib/format";
 import { PageHeader } from "@/components/PageHeader";
@@ -44,6 +44,7 @@ export default async function TeachersPage({ searchParams }: { searchParams: Pro
   const filterHref = (key: string | null) => `/teachers?month=${month}${key ? `&pay=${key}` : ""}`;
   return <><PageHeader wide title="Teachers" subtitle="Who is teaching this month, and where each teacher’s pay stands." actions={<div className="flex flex-wrap gap-2"><Link className="ops-button-secondary" href={`/teachers/pay?view=month&month=${month}`}>Monthly pay</Link>{access.canAssign && <Link className="ops-button-secondary" href={`/teachers/assignments?month=${month}`}>Assign students in bulk</Link>}{access.canManage && <Link className="ops-button-secondary" href={`/teachers?month=${month}&add=1#add-teacher`}>Add teacher</Link>}</div>} />
     <div className="ops-page space-y-5"><PeriodFilter month={month} />
+      {month === currentMonth() && access.canStatements && <div className="ops-banner" data-tone="info"><span className="flex-1">{formatBillingMonth(month, new Date())} is still running, so these earnings will change as students join or leave. Approve pay after the month ends.</span><Link className="ops-link" href={`/teachers?month=${shiftMonth(month, -1)}&pay=approve`}>Go to {formatBillingMonth(shiftMonth(month, -1), new Date())} pay</Link></div>}
       <nav className="ops-status-strip" aria-label="Teacher pay status">
         <Link href={filterHref(null)} aria-current={filter === null ? "true" : undefined}><span>All teachers</span><strong>{rows.length}</strong><small>{formatRM(total)}</small></Link>
         {gaps > 0 && <Link href={filterHref("setup")} aria-current={filter === "setup" ? "true" : undefined} data-tone="warning"><span>Need setup</span><strong>{gaps}</strong></Link>}
