@@ -86,12 +86,12 @@ export default async function InvoiceDetailPage({
               <SummaryRow label="Phone"    value={data.invoice.parentPhone} />
               <div className="pt-1 border-t border-border">
                 <SummaryRow label="Total" value={formatRM(data.invoice.total)} bold />
-                {FEATURES.studentAccounts && <><SummaryRow label="Paid / credit applied" value={formatRM(balance.paid)} /><SummaryRow label="Outstanding" value={formatRM(balance.due)} /></>}
+                {FEATURES.studentAccounts && <><SummaryRow label="Paid so far" value={formatRM(balance.paid)} /><SummaryRow label="Still to pay" value={formatRM(balance.due)} /></>}
               </div>
               {/* Status pill */}
               <div className="flex items-center justify-between pt-0.5">
                 <span className="text-sm text-[var(--muted)]">Status</span>
-                <StatusPill status={data.invoice.status} monthly={Boolean(data.invoice.billingMonth)} />
+                <StatusPill status={data.invoice.status} />
               </div>
             </div>
 
@@ -111,7 +111,7 @@ export default async function InvoiceDetailPage({
                   </form>
                 )}
 
-                {FEATURES.studentAccounts ? <p className="ops-note">Partial payments and excess credit are recorded in the student&apos;s account. Issue draft invoices before applying a payment.</p> : <form action={markInvoicePaid} className="space-y-2">
+                {FEATURES.studentAccounts ? <p className="ops-note">Record what the parent paid. Part-payments are fine; anything paid over this invoice is kept as credit for the next one. Drafts must be issued before they can be paid.</p> : <form action={markInvoicePaid} className="space-y-2">
                   <input type="hidden" name="id" value={id} />
                   <input
                     name="paymentMethod"
@@ -183,7 +183,7 @@ function SummaryRow({ label, value, bold }: { label: string; value: string; bold
   );
 }
 
-function StatusPill({ status, monthly }: { status: string; monthly: boolean }) {
+function StatusPill({ status }: { status: string }) {
   const s = status.toUpperCase();
   let cls = "bg-[var(--surface-soft)] text-[var(--muted)]";
   if (s === "PAID")  cls = "bg-[var(--success)]/10 text-[var(--success)]";
@@ -191,7 +191,7 @@ function StatusPill({ status, monthly }: { status: string; monthly: boolean }) {
   if (s === "DRAFT") cls = "bg-[var(--border)] text-[var(--muted)]";
   return (
     <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${cls}`}>
-      {monthly && s === "SENT" ? "Issued" : statusLabel(s)}
+      {statusLabel(s)}
     </span>
   );
 }
