@@ -36,7 +36,7 @@ export function StudentPaymentEditor({ context, autoOpen = false }: { context: S
       <button ref={recordButton} type="button" className="ops-button-primary" onClick={event => startDraft(event.currentTarget, "new")}>Record payment</button>
       {context.credits.length > 0 && <button type="button" className="ops-link text-sm" onClick={event => startDraft(event.currentTarget, "credit")}>Apply existing credit</button>}
     </div>
-    <ContextEditor open={open} title={`Payment · ${context.studentName}`} description="Verify received funds and review the invoice allocations before saving."
+    <ContextEditor open={open} title={`Payment · ${context.studentName}`} description="Enter what the parent paid and choose which invoices it pays. A receipt is created when you save."
       dirty={dirty} pending={pending} returnFocus={trigger} layout={result ? "scroll" : "form"} onRequestClose={() => setOpen(false)}>
       {result ? <div className="space-y-4"><h3 ref={resultHeading} tabIndex={-1} className="font-semibold outline-none">{"paymentId" in result ? "Payment recorded" : "Existing credit applied"}</h3>
         <p role="status" className="text-sm">{"paymentId" in result ? "The account balance has been refreshed." : "No new cash payment or receipt was created. The account balance has been refreshed."}</p>

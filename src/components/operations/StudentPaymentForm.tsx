@@ -67,26 +67,26 @@ export function StudentPaymentForm({ studentId, invoices, teachers, credits, req
 
   const review = <div className="ops-payment-review" aria-label="Payment review before saving" aria-live="polite">
     <div><span className="text-muted">{mode === "new" ? "Amount received" : "Available credit"}</span><strong className="tabular-nums">{invalidAmount ? "—" : formatRM(budget)}</strong></div>
-    <div><span className="text-muted">Applied to invoices</span><strong className="tabular-nums">{invalidAllocation ? "—" : formatRM(total)}</strong></div>
-    <div><span className="text-muted">{mode === "new" ? "Unused payment credit" : "Credit remaining"}</span><strong className={unused < 0 ? "text-danger tabular-nums" : "tabular-nums"}>{invalidAmount || invalidAllocation ? "—" : formatRM(unused)}</strong></div>
-    <div className="ops-payment-after"><span>Outstanding after</span><strong className="tabular-nums">{error ? "Review amounts" : formatRM(roundMoney(outstanding - total))}</strong></div>
+    <div><span className="text-muted">Paying invoices</span><strong className="tabular-nums">{invalidAllocation ? "—" : formatRM(total)}</strong></div>
+    <div><span className="text-muted">{mode === "new" ? "Left over as credit" : "Credit remaining"}</span><strong className={unused < 0 ? "text-danger tabular-nums" : "tabular-nums"}>{invalidAmount || invalidAllocation ? "—" : formatRM(unused)}</strong></div>
+    <div className="ops-payment-after"><span>Still owed after this</span><strong className="tabular-nums">{error ? "Review amounts" : formatRM(roundMoney(outstanding - total))}</strong></div>
   </div>;
   const fields = <>
     <input type="hidden" name="studentId" value={studentId} />
     <input type="hidden" name="requestKey" value={requestKey} />
     <input type="hidden" name="allocations" value={JSON.stringify(entries)} />
-    <p className="flex flex-wrap justify-between gap-2 text-sm"><span className="text-muted">Outstanding before</span><strong className="tabular-nums">{formatRM(outstanding)}</strong></p>
+    <p className="flex flex-wrap justify-between gap-2 text-sm"><span className="text-muted">Owed now</span><strong className="tabular-nums">{formatRM(outstanding)}</strong></p>
     {mode === "new" ? <>
       <label className="ops-label">Amount received (RM)<input className="ops-field" name="amount" type="number" step="0.01" min="0.01" max="100000000" required value={amount} onChange={e => { setAmount(e.target.value); suggest(Number(e.target.value)); }} /></label>
       <div className="ops-form-grid">
         <label className="ops-label">Date received<DatePicker label="Payment received date" name="receivedAt" defaultValue={date} required /></label>
         <label className="ops-label">Payment method<select name="method" className="ops-field" required><option>Bank transfer</option><option>Online banking</option><option>DuitNow</option><option>Cash</option><option>TNG</option><option>Other</option></select></label>
-        <label className="ops-label">Where are the funds now?<select name="holder" className="ops-field" value={holder} onChange={e => setHolder(e.target.value)}><option value="CENTRE">Received by centre</option><option value="TEACHER">Still held by teacher</option></select></label>
-        <label className="ops-label">Collecting teacher{holder === "CENTRE" && " (optional)"}<select name="teacherId" className="ops-field" defaultValue="" required={holder === "TEACHER"}><option value="">{holder === "TEACHER" ? "Choose the teacher holding the money" : "No teacher / paid directly"}</option>{teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+        <label className="ops-label">Who has the money now?<select name="holder" className="ops-field" value={holder} onChange={e => setHolder(e.target.value)}><option value="CENTRE">The centre</option><option value="TEACHER">A teacher (collected in class)</option></select></label>
+        <label className="ops-label">Collecting teacher{holder === "CENTRE" && " (optional)"}<select name="teacherId" className="ops-field" defaultValue="" required={holder === "TEACHER"}><option value="">{holder === "TEACHER" ? "Which teacher has it?" : "No teacher, paid to the centre"}</option>{teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
       </div>
     </> : <label className="ops-label">Available payment credit<select name="paymentId" className="ops-field" value={paymentId} onChange={e => { setPaymentId(e.target.value); suggest(credits.find(c => c.id === e.target.value)?.credit ?? 0); }}>{credits.map(c => <option key={c.id} value={c.id}>{c.label} · {formatRM(c.credit)} unused</option>)}</select></label>}
     <section aria-label="Invoice allocations">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-medium text-sm">Apply to issued invoices</h3><button type="button" className="ops-link text-xs" onClick={() => suggest(budget)}>Suggest oldest month first</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-medium text-sm">Which invoices does it pay?</h3><button type="button" className="ops-link text-xs" onClick={() => suggest(budget)}>Fill oldest months first</button></div>
       <div className="mt-2 divide-y divide-border">{invoices.map(invoice => <div key={invoice.id} className={`ops-allocation-row ${highlightInvoiceId === invoice.id ? "bg-brand-soft rounded-lg px-3" : ""}`}>
         <div className="min-w-0"><p className="text-sm font-medium">Invoice #{invoice.number}</p><p className="ops-note">{formatBillingMonth(invoice.month, invoice.issueDate)}</p><p className="ops-note">{formatRM(invoice.due)} outstanding</p>{highlightInvoiceId === invoice.id && <p className="ops-note text-brand-dark">Selected invoice</p>}</div>
         <label className="ops-label">Apply (RM)<input aria-label={`Allocate to invoice ${invoice.number}`} className="ops-field" type="number" min="0" max={invoice.due} step="0.01" value={allocations[invoice.id] ?? ""} onChange={e => setAllocations(previous => ({ ...previous, [invoice.id]: e.target.value }))} /></label>
@@ -94,12 +94,12 @@ export function StudentPaymentForm({ studentId, invoices, teachers, credits, req
     </section>
     {mode === "new" && <details><summary className="ops-note cursor-pointer">Add a reference or note (optional)</summary><label className="ops-label mt-3">Reference / note<input name="reference" className="ops-field" maxLength={250} placeholder="Optional bank or cash reference" /></label></details>}
     {error && <p role="alert" className="ops-error">{error}</p>}
-    <p className="ops-note">Oldest unpaid months are suggested first. Review the amounts and verify teacher-held funds before saving. Handovers are recorded separately.</p>
+    <p className="ops-note">Check the amounts before saving. If a teacher is holding the cash, it stays with them until it’s handed over (recorded on the teacher’s page).</p>
     {onSuccess && <p className="ops-note">If the result is unclear, keep this draft open and check the account before starting another payment. A retry keeps the same submission reference.</p>}
     {!onSuccess && review}
   </>;
   const submitDisabled = Boolean(error) || budget <= 0 || mode === "credit" && total <= 0;
-  const submit = mode === "new" ? "Save verified payment" : "Apply credit to invoices";
+  const submit = mode === "new" ? "Save payment" : "Use credit on these invoices";
   return <div className={onSuccess ? "flex h-full min-h-0 flex-col" : "space-y-4"} onChangeCapture={() => changeDirty(true)}>
     <div className={`flex shrink-0 flex-wrap gap-2 ${onSuccess ? "px-5 pt-4" : ""}`}>
       <button ref={newModeTrigger} type="button" disabled={pending} className="ops-tab" aria-current={mode === "new" ? "page" : undefined} onClick={() => requestMode("new")}>Record payment</button>
