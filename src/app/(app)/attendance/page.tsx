@@ -69,10 +69,10 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
           <h2 className="ops-card-title">{month} classes · {sessions.length}<span className="ops-note">{summary.present} present · {summary.late} late · {summary.absent} absent · {summary.excused} excused</span></h2>
           <div className="ops-scroll"><table className="ops-table"><thead><tr><th>Date</th><th>Class</th><th>Teacher</th><th>Marked</th></tr></thead><tbody>
             {sessions.map(s => <tr key={s.id}>
-              <td className="tabular-nums whitespace-nowrap"><Link className="ops-link font-medium" href={`/attendance/${s.id}`}>{s.date}</Link>{s.startTime && <span className="block ops-note">{s.startTime}</span>}</td>
+              <td className="tabular-nums whitespace-nowrap">{canRecord ? <Link className="ops-link font-medium" href={`/attendance/${s.id}`}>{s.date}</Link> : <span className="font-medium">{s.date}</span>}{s.startTime && <span className="block ops-note">{s.startTime}</span>}</td>
               <td>{s.feePlan.subject.name} · {s.feePlan.level}<span className="block ops-note">{SESSION_KIND_LABELS[s.kind as SessionKind] ?? s.kind}</span></td>
               <td>{s.taughtBy.name}{s.taughtById !== s.teacherId && <span className="block ops-note">Replacing {s.teacher.name}</span>}</td>
-              <td>{s.status === "CANCELLED" ? <span className="ops-pill" data-tone="danger">Cancelled</span> : s.records.length ? <span className="ops-pill" data-tone="success">{s.records.length} marked</span> : <Link className="ops-pill" data-tone="warning" href={`/attendance/${s.id}`}>Not marked</Link>}</td>
+              <td>{s.status === "CANCELLED" ? <span className="ops-pill" data-tone="danger">Cancelled</span> : s.records.length ? <span className="ops-pill" data-tone="success">{s.records.length} marked</span> : <span className="ops-pill" data-tone="warning">Not marked</span>}</td>
             </tr>)}
             {!sessions.length && <tr><td colSpan={4} className="ops-empty">No classes recorded for {month}.{canRecord ? " Use “Record a class” to start." : ""}</td></tr>}
           </tbody></table></div>

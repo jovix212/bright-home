@@ -8,7 +8,8 @@ import { requirePermission } from "@/lib/auth";
 import { writeAudit } from "@/lib/audit";
 import { currentDate } from "@/lib/teacher-calculation";
 import { validateImport, type ImportRow } from "@/lib/student-import";
-import { findDuplicateStudents, isCurrentStatus, nextStudentCode } from "@/lib/student-lifecycle";
+import { findDuplicateStudents, isCurrentStatus } from "@/lib/student-lifecycle";
+import { nextStudentCodeNumber, formatStudentCode } from "@/lib/student-code";
 
 export type ImportPreview = {
   status: "idle" | "error" | "preview" | "done";
@@ -59,16 +60,15 @@ export async function commitStudentImport(_prev: ImportPreview, form: FormData):
     const today = currentDate();
     const imported = await prisma.$transaction(async tx => {
       await tx.$executeRaw`LOCK TABLE "Student" IN SHARE ROW EXCLUSIVE MODE`;
-      const codes = await tx.student.findMany({ where: { studentCode: { startsWith: "S" } }, select: { studentCode: true }, orderBy: { studentCode: "desc" }, take: 50 });
-      let code = nextStudentCode(codes.map(c => c.studentCode));
+      let next = await nextStudentCodeNumber(tx);
       for (const r of ready) {
         const student = await tx.student.create({ data: {
-          studentCode: code, name: r.name, chineseName: r.chineseName, birthYear: r.birthYear, dateOfBirth: r.dateOfBirth, gender: r.gender, school: r.school,
+          studentCode: formatStudentCode(next), name: r.name, chineseName: r.chineseName, birthYear: r.birthYear, dateOfBirth: r.dateOfBirth, gender: r.gender, school: r.school,
           schoolLevel: r.schoolLevel, address: r.address, parentName: r.parentName, parentPhone: r.parentPhone, phoneKey: r.phoneKey, parentEmail: r.parentEmail,
           parentTelegram: r.parentTelegram, registeredOn: r.registeredOn ?? today, status: r.status, marketingStatus: r.marketingStatus, notes: r.notes, active: isCurrentStatus(r.status),
         } });
         await tx.studentStatusEvent.create({ data: { studentId: student.id, toStatus: r.status, effectiveDate: r.registeredOn ?? today, reason: "Imported from Excel", createdById: actor.id, createdByName: actor.name } });
-        code = nextStudentCode([code]);
+        next++;
       }
       await writeAudit(tx, { entity: "StudentImport", entityId: fingerprint.slice(0, 16), action: "IMPORT", summary: `Imported ${ready.length} students from Excel (${rows.length - ready.length} rows skipped)`, actor });
       return ready.length;

@@ -1,22 +1,8 @@
 import { headers } from "next/headers";
-import type { Prisma } from "@/generated/prisma/client";
-import { prisma } from "./db";
 import type { FieldChange } from "./student-lifecycle";
 
-type Client = Prisma.TransactionClient | typeof prisma;
-export type AuditActor = { id: string; name: string } | null;
-
-/** Append one change-history entry. Callers pass their transaction to keep it atomic. */
-export async function writeAudit(db: Client, entry: {
-  entity: string; entityId: string; studentId?: string | null; action: string; summary: string;
-  changes?: FieldChange[]; reason?: string | null; actor: AuditActor;
-}) {
-  await db.auditLog.create({ data: {
-    entity: entry.entity, entityId: entry.entityId, studentId: entry.studentId ?? null, action: entry.action,
-    summary: entry.summary, changes: (entry.changes ?? []) as unknown as Prisma.InputJsonValue,
-    reason: entry.reason?.trim() || null, actorId: entry.actor?.id ?? null, actorName: entry.actor?.name ?? "System",
-  } });
-}
+export { writeAudit } from "./audit-log";
+export type { AuditActor } from "./audit-log";
 
 export function auditChanges(value: unknown): FieldChange[] {
   return Array.isArray(value) ? value.filter((c): c is FieldChange => Boolean(c && typeof c === "object" && "label" in c)) : [];

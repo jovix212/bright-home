@@ -1,4 +1,5 @@
 "use server";
+import { writeAudit, auditAfterCommit, changed } from "@/lib/audit-log";
 import { normaliseStaffPermissions, DEFAULT_PERMISSIONS } from "@/lib/permission-registry";
 import { setFlash } from "@/lib/flash";
 
@@ -33,7 +34,7 @@ export async function createUser(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  await requirePermission("user.manage");
+  const actor = await requirePermission("user.manage");
 
   const parsed = createUserSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return toFieldErrors(parsed.error);
@@ -43,7 +44,7 @@ export async function createUser(
   const existing = await prisma.user.findUnique({ where: { email: d.email } });
   if (existing) return actionError("A user with that email already exists.");
 
-  await prisma.user.create({
+  const created = await prisma.user.create({
     data: {
       email: d.email,
       name: d.name,
@@ -52,6 +53,7 @@ export async function createUser(
     },
   });
 
+  await auditAfterCommit(prisma, { entity: "User", entityId: created.id, action: "CREATE", actor, summary: `Created ${d.role.toLowerCase()} account ${d.email}` });
   revalidatePath("/admin/users");
   return { status: "idle" };
 }
@@ -99,6 +101,8 @@ export async function updateUser(
 
   await prisma.$transaction(async (tx) => {
     await tx.user.update({ where: { id }, data });
+    await writeAudit(tx, { entity: "User", entityId: id, action: "UPDATE", actor: currentUser, summary: `Updated account ${target.email}${password ? " (password reset)" : ""}`,
+      changes: changed({ name: "Name", role: "Role", active: "Active" }, target, { name, role, active }) });
     // Role changes revoke old individual billing access, including a later return to TEACHER.
     if (target.role !== role) {
       await tx.userPermission.deleteMany({ where: { userId: id } });
@@ -125,13 +129,16 @@ export async function deleteUser(formData: FormData) {
     if (ownerCount <= 1) throw new Error("Cannot delete the last owner.");
   }
 
-  await prisma.user.delete({ where: { id } });
+  await prisma.$transaction(async tx => {
+    await tx.user.delete({ where: { id } });
+    await writeAudit(tx, { entity: "User", entityId: id, action: "DELETE", actor: currentUser, summary: `Deleted account ${target.email} (${target.role.toLowerCase()})` });
+  });
   revalidatePath("/admin/users");
   revalidatePath("/", "layout");
 }
 
 export async function updateRolePermissions(formData: FormData) {
-  await requireAdmin();
+  const actor = await requireAdmin();
 
   const permissionKeys = normaliseStaffPermissions(formData.getAll("permissions").map(String));
 
@@ -142,7 +149,12 @@ export async function updateRolePermissions(formData: FormData) {
 
   const granted = allPerms.filter((p) => permissionKeys.includes(p.key));
   // A failed insert must not leave staff without their existing permissions.
+  const before = await prisma.rolePermission.findMany({ where: { role: "STAFF" }, include: { permission: true } });
   await prisma.$transaction(async (tx) => {
+    const added = granted.filter(p => !before.some(b => b.permissionId === p.id)).map(p => p.label);
+    const removed = before.filter(b => !granted.some(p => p.id === b.permissionId)).map(b => b.permission.label);
+    if (added.length || removed.length) await writeAudit(tx, { entity: "Permissions", entityId: "STAFF", action: "UPDATE", actor, summary: "Changed staff permissions",
+      changes: [...(added.length ? [{ field: "added", label: "Granted", from: null, to: added.join(", ") }] : []), ...(removed.length ? [{ field: "removed", label: "Removed", from: removed.join(", "), to: null }] : [])] });
     await tx.rolePermission.deleteMany({ where: { role: "STAFF" } });
     if (granted.length > 0) {
       await tx.rolePermission.createMany({

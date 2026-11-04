@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { writeAudit, auditAfterCommit, auditMoney } from "@/lib/audit-log";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -100,6 +101,8 @@ export async function createInvoice(
         },
       });
       ids.push(invoice.id);
+      const total = Math.round(items.reduce((sum, it) => sum + it.unitPrice * it.quantity, 0) * 100) / 100;
+      await writeAudit(tx, { entity: "Invoice", entityId: invoice.id, studentId, action: "CREATE", actor: user, summary: `Created draft invoice #${number} for ${auditMoney(total)} (${items.map(i => i.description).join(", ").slice(0, 200)})` });
     }
     return ids;
   });
@@ -122,7 +125,8 @@ export async function markInvoiceSent(formData: FormData) {
     await assertFinanceAccess(tx, user.id, "invoice.status");
     const result = await tx.invoice.updateMany({ where: { id, status: "DRAFT" }, data: { status: "SENT" } });
     if (result.count !== 1) throw new Error("Only draft invoices can be marked as sent.");
-    const invoice = await tx.invoice.findUniqueOrThrow({ where: { id }, select: { studentId: true } });
+    const invoice = await tx.invoice.findUniqueOrThrow({ where: { id }, select: { studentId: true, number: true } });
+    await writeAudit(tx, { entity: "Invoice", entityId: id, studentId: invoice.studentId, action: "STATUS", actor: user, summary: `Issued invoice #${invoice.number}`, changes: [{ field: "status", label: "Status", from: "Draft", to: "Sent" }] });
     const applied = FEATURES.studentAccounts ? await applyAvailableStudentCredit(tx, invoice.studentId, user.id) : 0;
     return { studentId: invoice.studentId, applied };
   });
@@ -137,7 +141,7 @@ export async function markInvoiceSent(formData: FormData) {
 
 export async function markInvoicePaid(formData: FormData) {
   requireFeature("invoicing");
-  await requirePermission("invoice.status");
+  const actor = await requirePermission("invoice.status");
   if (FEATURES.studentAccounts) throw new Error("Record the payment or apply existing credit from the student's account so the balance and receipt stay linked.");
   const id = String(formData.get("id") ?? "");
   const paymentMethod = String(formData.get("paymentMethod") ?? "").trim() || null;
@@ -153,6 +157,8 @@ export async function markInvoicePaid(formData: FormData) {
     },
   });
   if (result.count !== 1) throw new Error("Invoice is already paid or no longer exists.");
+  const paidInvoice = await prisma.invoice.findUnique({ where: { id }, select: { number: true, studentId: true } });
+  await auditAfterCommit(prisma, { entity: "Invoice", entityId: id, studentId: paidInvoice?.studentId, action: "STATUS", actor, summary: `Marked invoice #${paidInvoice?.number ?? ""} as paid${paymentMethod ? ` (${paymentMethod})` : ""}`, changes: [{ field: "status", label: "Status", from: null, to: "Paid" }] });
   await setFlash("Marked as paid — receipt generated");
   revalidatePath(`/invoices/${id}`);
   revalidatePath("/invoices");
@@ -161,14 +167,15 @@ export async function markInvoicePaid(formData: FormData) {
 
 export async function reopenInvoice(formData: FormData) {
   requireFeature("invoicing");
-  await requirePermission("invoice.status");
+  const actor = await requirePermission("invoice.status");
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Invoice id required.");
   if (await prisma.paymentAllocation.findFirst({ where: { invoiceId: id } })) throw new Error("This invoice has recorded payments. It cannot be reopened without a separate payment correction.");
-  await prisma.invoice.update({
+  const reopened = await prisma.invoice.update({
     where: { id },
     data: { status: "DRAFT", paidAt: null, paymentMethod: null, paymentProofUrl: null },
   });
+  await auditAfterCommit(prisma, { entity: "Invoice", entityId: id, studentId: reopened.studentId, action: "STATUS", actor, summary: `Re-opened invoice #${reopened.number} as a draft`, changes: [{ field: "status", label: "Status", from: null, to: "Draft" }] });
   await setFlash("Invoice re-opened", "info");
   revalidatePath(`/invoices/${id}`);
   revalidatePath("/invoices");
@@ -176,13 +183,16 @@ export async function reopenInvoice(formData: FormData) {
 
 export async function deleteInvoice(formData: FormData) {
   requireFeature("invoicing");
-  await requirePermission("invoice.delete");
+  const actor = await requirePermission("invoice.delete");
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Invoice id required.");
-  const invoice = await prisma.invoice.findUnique({ where: { id }, select: { billingMonth: true } });
+  const invoice = await prisma.invoice.findUnique({ where: { id }, select: { billingMonth: true, number: true, studentId: true, items: { select: { amount: true } } } });
   if (invoice?.billingMonth) throw new Error("Monthly invoices cannot be deleted or reissued. Ask owner to review the existing document.");
   if (await prisma.paymentAllocation.findFirst({ where: { invoiceId: id } })) throw new Error("Invoices with recorded payments cannot be deleted.");
-  await prisma.invoice.delete({ where: { id } });
+  await prisma.$transaction(async tx => {
+    await tx.invoice.delete({ where: { id } });
+    if (invoice) await writeAudit(tx, { entity: "Invoice", entityId: id, studentId: invoice.studentId, action: "DELETE", actor, summary: `Deleted draft invoice #${invoice.number} (${auditMoney(invoice.items.reduce((s, i) => s + i.amount, 0))})` });
+  });
   await setFlash("Invoice deleted", "info");
   revalidatePath("/invoices");
   redirect("/invoices");

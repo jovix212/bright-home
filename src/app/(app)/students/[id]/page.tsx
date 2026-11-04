@@ -58,8 +58,11 @@ export default async function StudentPage({ params, searchParams }: {
     return `/students/${encodeURIComponent(id)}?${query}`;
   };
 
+  // Money history needs finance or audit access; profile history is visible to student editors.
+  const financeHistory = canAudit || canManageAccount;
+  const hiddenEntities = financeHistory ? [] : ["Payment", "Invoice"];
   const [recentChange, remarkCount] = await Promise.all([
-    staff ? prisma.auditLog.findFirst({ where: { studentId: id, createdAt: { gte: daysAgo(7) }, action: { not: "CREATE" } }, orderBy: { createdAt: "desc" } }) : null,
+    staff ? prisma.auditLog.findFirst({ where: { studentId: id, createdAt: { gte: daysAgo(7) }, action: { not: "CREATE" }, entity: { notIn: hiddenEntities } }, orderBy: { createdAt: "desc" } }) : null,
     prisma.studentRemark.count({ where: { studentId: id, ...(staff ? {} : { audience: "TEAM" }) } }),
   ]);
 
@@ -124,7 +127,7 @@ export default async function StudentPage({ params, searchParams }: {
         {tab === "family" && staff && <FamilyTab studentId={id} phoneKey={student.phoneKey} canLink={await hasPermission(user, "parent.access.manage")} />}
         {tab === "attendance" && <AttendanceTab studentId={id} />}
         {tab === "remarks" && <RemarksTab studentId={id} staff={staff} />}
-        {tab === "history" && showHistory && <HistoryTab studentId={id} />}
+        {tab === "history" && showHistory && <HistoryTab studentId={id} hiddenEntities={hiddenEntities} />}
       </div>
     </div>
   </>;
@@ -196,10 +199,10 @@ async function RemarksTab({ studentId, staff }: { studentId: string; staff: bool
   </div>;
 }
 
-async function HistoryTab({ studentId }: { studentId: string }) {
+async function HistoryTab({ studentId, hiddenEntities }: { studentId: string; hiddenEntities: string[] }) {
   const [events, audit] = await Promise.all([
     prisma.studentStatusEvent.findMany({ where: { studentId }, orderBy: [{ effectiveDate: "desc" }, { createdAt: "desc" }] }),
-    prisma.auditLog.findMany({ where: { studentId }, orderBy: { createdAt: "desc" }, take: 200 }),
+    prisma.auditLog.findMany({ where: { studentId, entity: { notIn: hiddenEntities } }, orderBy: { createdAt: "desc" }, take: 200 }),
   ]);
   const when = (d: Date) => d.toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
   return <div className="ops-split ops-split-even">

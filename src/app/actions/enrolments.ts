@@ -1,4 +1,5 @@
 "use server";
+import { writeAudit, changed } from "@/lib/audit-log";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/auth";
 import { requireFeature } from "@/config/feature-guards";
@@ -28,8 +29,11 @@ export async function saveEnrollment(_prev: ActionState, form: FormData): Promis
       }
       const others = await tx.studentEnrollment.findMany({ where: { studentId, subjectId: plan.subjectId, ...(id ? { id: { not: id } } : {}) } });
       if (others.some(e => monthsOverlap(startMonth, endMonth, e.startMonth, e.endMonth))) throw new Error("This student's subject enrolment overlaps an existing one. End the earlier enrolment before adding its replacement.");
+      const before = id ? await tx.studentEnrollment.findUnique({ where: { id } }) : null;
       if (id) await tx.studentEnrollment.update({ where: { id }, data: { startMonth, endMonth } });
       else await tx.studentEnrollment.create({ data: { studentId, subjectId: plan.subjectId, feePlanId, startMonth, endMonth } });
+      await writeAudit(tx, { entity: "Enrollment", entityId: id || plan.id, studentId, action: id ? "UPDATE" : "CREATE", actor, summary: `${id ? "Changed dates for" : "Enrolled in"} ${plan.label}`,
+        changes: changed({ startMonth: "Start month", endMonth: "First month not billed" }, before, { startMonth, endMonth }) });
     });
   } catch (error) { return actionError((error as { code?: string }).code ? "Unable to save enrolment. Please retry." : error instanceof Error ? error.message : "Unable to save enrolment."); }
   revalidatePath(`/students/${studentId}`); revalidatePath("/invoices/monthly"); revalidatePath("/teachers", "layout"); revalidatePath("/reports"); return { status: "idle" };
@@ -53,6 +57,7 @@ export async function assignStudentSubjects(input: { studentId: string; startMon
         if (others.some(e => e.subjectId === plan.subjectId && monthsOverlap(input.startMonth, null, e.startMonth, e.endMonth))) throw new Error(`${plan.subject.name} is already enrolled during that period. End its earlier enrolment first.`);
         await tx.studentEnrollment.create({ data: { studentId: input.studentId, subjectId: plan.subjectId, feePlanId: plan.id, startMonth: input.startMonth } });
       }
+      await writeAudit(tx, { entity: "Enrollment", entityId: input.studentId, studentId: input.studentId, action: "CREATE", actor, summary: `Enrolled from ${input.startMonth} in ${plans.map(p => p.label).join(", ")}` });
     });
   } catch (error) { return { error: (error as { code?: string }).code ? "Subjects could not be saved. Reload and try again." : error instanceof Error ? error.message : "Unable to assign subjects." }; }
   revalidatePath(`/students/${input.studentId}`); revalidatePath("/invoices/monthly"); revalidatePath("/teachers", "layout"); revalidatePath("/reports"); return {};

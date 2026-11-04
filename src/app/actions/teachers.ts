@@ -15,6 +15,10 @@ import { addTeacherTeachingSubjects, saveTeacherIdentity, saveTeacherSignIn } fr
 import type { ContextMutationState } from "@/lib/context-forms";
 import { saveTeacherCommission } from "@/lib/teacher-commission";
 import { saveDatedTeacherPayArrangement } from "@/lib/teacher-pay-arrangement";
+import { writeAudit, auditAfterCommit, auditMoney } from "@/lib/audit-log";
+import { prisma } from "@/lib/db";
+
+async function teacherName(id: string) { return (await prisma.teacher?.findUnique?.({ where: { id }, select: { name: true } }))?.name ?? "teacher"; }
 
 const month = z.string().refine(validMonth, "Choose a valid month.");
 const amount = z.coerce.number().finite().min(0).max(100_000_000).refine(n => { try { money(n); return true; } catch { return false; } }, "Use at most two decimal places.");
@@ -65,6 +69,8 @@ export async function saveTeacher(_state: ActionState, form: FormData): Promise<
       login = { email: credentials.email, password: await hashPassword(credentials.password) };
     }
     teacherId = await serializable(tx => saveTeacherIdentity(tx, user.id, { ...data, login }));
+    await auditAfterCommit(prisma, { entity: "Teacher", entityId: teacherId, action: data.id ? "UPDATE" : "CREATE", actor: user,
+      summary: `${data.id ? "Updated" : "Added"} teacher ${data.name} (teaching ${data.startMonth}${data.endMonth ? ` to ${data.endMonth}` : " onwards"})${login ? " with sign-in" : ""}` });
   } catch (error) { return failure(error); }
   refresh(); revalidatePath("/admin/users"); revalidatePath("/", "layout"); await setFlash("Teacher saved");
   redirect(`/teachers/${teacherId}?month=${viewMonth}&tab=details`);
@@ -77,6 +83,7 @@ export async function saveTeacherLogin(_state: ActionState, form: FormData): Pro
       password: z.string().max(200).refine(v => !v || !passwordProblem(v), PASSWORD_HINT) }).parse(Object.fromEntries(form));
     const password = data.password ? await hashPassword(data.password) : undefined;
     await serializable(tx => saveTeacherSignIn(tx, user.id, { ...data, password }));
+    await auditAfterCommit(prisma, { entity: "Teacher", entityId: data.teacherId, action: "ACCESS", actor: user, summary: `Updated sign-in for ${await teacherName(data.teacherId)}: ${data.email}, ${data.active ? "active" : "blocked"}${password ? ", password reset" : ""}` });
   } catch (error) { return failure(error); }
   refresh(); revalidatePath("/admin/users"); revalidatePath("/", "layout"); await setFlash("Sign-in access saved"); return { status: "idle" };
 }
@@ -85,6 +92,7 @@ export async function savePayArrangement(_state: ActionState, form: FormData): P
   try {
     const data = payArrangementInput.parse(Object.fromEntries(form));
     await serializable(tx => saveDatedTeacherPayArrangement(tx, user.id, data));
+    await auditPay(user, data).catch(error => console.error("Change history could not be recorded", error));
   } catch (error) { return failure(error); }
   refresh(); await setFlash("Dated pay arrangement saved"); return { status: "idle" };
 }
@@ -95,6 +103,7 @@ export async function savePayArrangementInPlace(_state: ContextMutationState<{ t
     if (user.role === "TEACHER" || !(await hasPermission(user, "teacher.rules.manage"))) throw new Error("Teacher pay-rule permission is required to update pay arrangements.");
     const data = payArrangementInput.parse(Object.fromEntries(form));
     const result = await serializable(tx => saveDatedTeacherPayArrangement(tx, user.id, data));
+    await auditPay(user, data).catch(error => console.error("Change history could not be recorded", error));
     refresh();
     return { status: "success", result };
   } catch (error) {
@@ -107,6 +116,7 @@ export async function saveTeacherRates(_state: ActionState, form: FormData): Pro
   try {
     const data = parseCommission(form);
     await serializable(tx => saveTeacherCommission(tx, user.id, data));
+    await auditRates(user, data).catch(error => console.error("Change history could not be recorded", error));
   } catch (error) { return failure(error); }
   refresh(); await setFlash("Subject commission rules saved"); return { status: "idle" };
 }
@@ -117,6 +127,7 @@ export async function saveTeacherRatesInPlace(_state: ContextMutationState<{ tea
     if (user.role === "TEACHER" || !(await hasPermission(user, "teacher.rules.manage"))) throw new Error("Teacher pay-rule permission is required to update commission rules.");
     const data = parseCommission(form);
     const result = await serializable(tx => saveTeacherCommission(tx, user.id, data));
+    await auditRates(user, data).catch(error => console.error("Change history could not be recorded", error));
     refresh();
     return { status: "success", result };
   } catch (error) {
@@ -154,6 +165,7 @@ export async function assignTeacher(_state: ActionState, form: FormData): Promis
         if (e.teachingAssignments.some(a => a.id !== current[0]?.id && monthsOverlap(data.month, endMonth, a.startMonth, a.endMonth))) throw new Error("A future assignment overlaps. End the proposed assignment before that change.");
         await tx.teachingAssignment.create({ data: { teacherId: teacher.id, enrollmentId: e.id, startMonth: data.month, endMonth } });
       }
+      for (const e of enrollments) await writeAudit(tx, { entity: "TeachingAssignment", entityId: e.id, studentId: e.studentId, action: "ASSIGN", actor: user, summary: `Assigned to ${teacher.name} from ${data.month}` });
     });
   } catch (error) { return failure(error); }
   refresh(); await setFlash("Teaching assignments saved"); return { status: "idle" };
@@ -163,6 +175,7 @@ export async function endTeachingAssignment(_state: ActionState, form: FormData)
   try {
     const data = assignmentEndInput.parse(Object.fromEntries(form));
     await serializable(tx => endTeacherTeachingAssignment(tx, user.id, data));
+    await auditAssignmentEnd(user, data).catch(error => console.error("Change history could not be recorded", error));
   } catch (error) { return failure(error); }
   refresh(); return { status: "idle" };
 }
@@ -173,6 +186,7 @@ export async function endTeachingAssignmentInPlace(_state: ContextMutationState<
     if (user.role === "TEACHER" || !(await hasPermission(user, "teacher.assign"))) throw new Error("Teaching assignment permission is required to change an end month.");
     const data = assignmentEndInput.parse(Object.fromEntries(form));
     const result = await serializable(tx => endTeacherTeachingAssignment(tx, user.id, data));
+    await auditAssignmentEnd(user, data).catch(error => console.error("Change history could not be recorded", error));
     refresh();
     return { status: "success", result };
   } catch (error) {
@@ -194,7 +208,8 @@ export async function approveTeacherStatement(_state: ActionState, form: FormDat
       if (preview.issues.length) throw new Error(preview.issues.join(" "));
       if (preview.fingerprint !== data.fingerprint) throw new Error("Teaching assignments, enrolments or pay rules changed. Review the refreshed statement before approving.");
       const snapshot = calculateTeacher(teacher, data.month);
-      await tx.teacherStatement.create({ data: { teacherId: teacher.id, month: data.month, gross: snapshot.gross, snapshot, approvedById: user.id } });
+      const statement = await tx.teacherStatement.create({ data: { teacherId: teacher.id, month: data.month, gross: snapshot.gross, snapshot, approvedById: user.id } });
+      await writeAudit(tx, { entity: "TeacherStatement", entityId: statement.id, action: "APPROVE", actor: user, summary: `Approved ${teacher.name}'s ${data.month} statement: ${auditMoney(snapshot.gross)}` });
     });
   } catch (error) { return failure(error); }
   refresh(); await setFlash("Statement approved; monthly earnings are now preserved"); return { status: "idle" };
@@ -211,6 +226,7 @@ export async function adjustTeacherStatement(_state: ActionState, form: FormData
       if (statement.settlement) throw new Error("This statement is settled. Record the correction against a later approved statement with a reference to this month.");
       if (statement.gross + statement.adjustments.reduce((s, a) => s + a.amount, 0) + data.amount < 0) throw new Error("An adjustment cannot make earnings negative.");
       await tx.teacherStatementAdjustment.create({ data: { id: `adjustment:${data.requestKey}`, statementId: data.statementId, amount: data.amount, reason: data.reason, createdById: user.id } });
+      await writeAudit(tx, { entity: "TeacherStatement", entityId: data.statementId, action: "ADJUST", actor: user, reason: data.reason, summary: `Adjusted ${statement.month} statement by ${auditMoney(data.amount)}` });
     });
   } catch (error) { return failure(error); }
   refresh(); return { status: "idle" };
@@ -226,6 +242,7 @@ export async function recordTeacherHandover(_state: ActionState, form: FormData)
       if (data.amount > await heldByTeacher(tx, data.teacherId)) throw new Error("Handover exceeds verified funds still held by this teacher.");
       if (data.amount > await retainedAvailableOn(tx, data.teacherId, data.date)) throw new Error("These funds were not available on the selected date, or are already accounted for by a later handover or offset. Check the date and amount.");
       await tx.teacherFundMovement.create({ data: { ...data, date: new Date(`${data.date}T00:00:00+08:00`), kind: "HANDOVER", createdById: user.id } });
+      await writeAudit(tx, { entity: "Teacher", entityId: data.teacherId, action: "HANDOVER", actor: user, reason: data.reference, summary: `Recorded ${auditMoney(data.amount)} handed to the centre on ${data.date}` });
     });
   } catch (error) { return failure(error); }
   refresh(); await setFlash("Handover recorded; student balances are unchanged"); return { status: "idle" };
@@ -245,7 +262,19 @@ export async function settleTeacherStatement(_state: ActionState, form: FormData
       if (amounts.offsetAmount > await retainedAvailableOn(tx, statement.teacherId, data.date)) throw new Error("The collection offset would use funds unavailable on the selected payout date. Check the date and amount.");
       const movement = amounts.offsetAmount > 0 ? await tx.teacherFundMovement.create({ data: { requestKey: `${data.requestKey}:offset`, teacherId: statement.teacherId, kind: "OFFSET", amount: amounts.offsetAmount, date: new Date(`${data.date}T00:00:00+08:00`), reference: data.reference, createdById: user.id } }) : null;
       await tx.teacherSettlement.create({ data: { requestKey: data.requestKey, statementId: statement.id, offsetMovementId: movement?.id, offsetAmount: amounts.offsetAmount, paidAmount: amounts.paidAmount, date: new Date(`${data.date}T00:00:00+08:00`), reference: data.reference, createdById: user.id } });
+      await writeAudit(tx, { entity: "TeacherStatement", entityId: statement.id, action: "SETTLE", actor: user, reason: data.reference, summary: `Paid ${statement.month} statement on ${data.date}: ${auditMoney(amounts.paidAmount)} paid${amounts.offsetAmount ? `, ${auditMoney(amounts.offsetAmount)} offset from collections` : ""}` });
     });
   } catch (error) { return failure(error); }
   refresh(); await setFlash("Payout and collection offset recorded"); return { status: "idle" };
+}
+
+async function auditPay(user: { id: string; name: string }, data: { teacherId: string; effectiveMonth: string; mode: string; salary?: number }) {
+  await auditAfterCommit(prisma, { entity: "Teacher", entityId: data.teacherId, action: "PAY_RULE", actor: user, summary: `Set ${await teacherName(data.teacherId)}'s pay from ${data.effectiveMonth}: ${data.mode === "SALARY" ? `salary ${auditMoney(data.salary ?? 0)}` : "subject commission"}` });
+}
+async function auditRates(user: { id: string; name: string }, data: { teacherId: string; effectiveMonth: string; rates?: unknown[] }) {
+  await auditAfterCommit(prisma, { entity: "Teacher", entityId: data.teacherId, action: "PAY_RULE", actor: user, summary: `Updated ${await teacherName(data.teacherId)}'s subject commission rules from ${data.effectiveMonth}${Array.isArray(data.rates) ? ` (${data.rates.length} rules)` : ""}` });
+}
+async function auditAssignmentEnd(user: { id: string; name: string }, data: { id: string; endMonth: string }) {
+  const a = await prisma.teachingAssignment?.findUnique?.({ where: { id: data.id }, include: { teacher: { select: { name: true } }, enrollment: { select: { studentId: true } } } });
+  await auditAfterCommit(prisma, { entity: "TeachingAssignment", entityId: data.id, studentId: a?.enrollment.studentId, action: "END", actor: user, summary: `Ended teaching with ${a?.teacher.name ?? "teacher"} from ${data.endMonth}` });
 }

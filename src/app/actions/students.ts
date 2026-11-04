@@ -14,9 +14,10 @@ import { writeAudit } from "@/lib/audit";
 import { currentDate, currentMonth, shiftMonth } from "@/lib/teacher-calculation";
 import { validMonth } from "@/lib/tuition-calculation";
 import { assertTeacherEditable } from "@/lib/teacher-service";
+import { nextStudentCodeNumber, formatStudentCode } from "@/lib/student-code";
 import {
   STUDENT_FIELD_LABELS, diffFields, findDuplicateStudents, isCurrentStatus, isMarketingStatus, isStudentStatus,
-  nextStudentCode, phoneKey, resolveBirthYear, statusLabel, transitionLabel, validIsoDate, GENDERS,
+  phoneKey, resolveBirthYear, statusLabel, transitionLabel, validIsoDate, GENDERS,
 } from "@/lib/student-lifecycle";
 
 const optional = z.string().optional().default("").transform((v) => v.trim() || null);
@@ -108,8 +109,7 @@ async function saveNewStudent(formData: FormData): Promise<ContextMutationState<
   for (let attempt = 0; attempt < 3 && !studentId; attempt++) {
     try {
       studentId = await prisma.$transaction(async tx => {
-        const codes = await tx.student.findMany({ where: { studentCode: { startsWith: "S" } }, select: { studentCode: true }, orderBy: { studentCode: "desc" }, take: 50 });
-        const student = await tx.student.create({ data: { ...d, studentCode: nextStudentCode(codes.map(c => c.studentCode)), status: initial, active: isCurrentStatus(initial) } });
+        const student = await tx.student.create({ data: { ...d, studentCode: formatStudentCode(await nextStudentCodeNumber(tx)), status: initial, active: isCurrentStatus(initial) } });
         await tx.studentStatusEvent.create({ data: { studentId: student.id, fromStatus: null, toStatus: initial, effectiveDate: d.registeredOn, reason: "Registered", createdById: actor.id, createdByName: actor.name } });
         await writeAudit(tx, { entity: "Student", entityId: student.id, studentId: student.id, action: "CREATE", summary: `Registered ${student.name} (${student.studentCode})`, actor });
         return student.id;

@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { hasPermission } from "@/lib/auth";
 import { teacherViewer } from "@/lib/teacher-access";
 import { teacherInclude, teacherMonth, heldByTeacher } from "@/lib/teacher-service";
-import { currentDate, currentMonth, roundMoney, shiftMonth } from "@/lib/teacher-calculation";
+import { currentDate, currentMonth, roundMoney, shiftMonth, invoiceBalance } from "@/lib/teacher-calculation";
 import { validMonth, effectiveRate } from "@/lib/tuition-calculation";
 import { formatRM, formatDateShort } from "@/lib/format";
 import { PageHeader } from "@/components/PageHeader";
@@ -62,6 +62,18 @@ export default async function TeacherPage({ params, searchParams }: { params: Pr
     prisma.classSession.count({ where: { status: "HELD", date: monthRange, teacherId: id, NOT: { taughtById: id } } }),
   ]) : [0, 0, 0];
   const classStats = { held: heldCount, covered: coveredCount, coveredByOthers: coveredByOthersCount };
+  const billingItems = pay && calc.lines.length ? await prisma.invoiceItem.findMany({ where: { enrollmentId: { in: calc.lines.map(l => l.enrollmentId) }, invoice: { billingMonth: month, status: { not: "DRAFT" } } }, include: { invoice: { include: { items: { select: { amount: true } }, allocations: { select: { amount: true } } } } } }) : [];
+  const billing = (() => {
+    const rows = calc.lines.map(l => {
+      const items = billingItems.filter(i => i.enrollmentId === l.enrollmentId);
+      if (!items.length) return { enrollmentId: l.enrollmentId, student: l.studentName, subject: `${l.subject} · ${l.level}`, billed: null, collected: null, outstanding: null, commission: l.amount };
+      const billed = roundMoney(items.reduce((sum, i) => sum + i.amount, 0));
+      const collected = roundMoney(items.reduce((sum, i) => { const b = invoiceBalance(i.invoice); return sum + (b.total ? i.amount * b.paid / b.total : 0); }, 0));
+      return { enrollmentId: l.enrollmentId, student: l.studentName, subject: `${l.subject} · ${l.level}`, billed, collected, outstanding: roundMoney(billed - collected), commission: l.amount };
+    });
+    const total = (k: "billed" | "collected" | "outstanding") => roundMoney(rows.reduce((sum, r) => sum + (r[k] ?? 0), 0));
+    return { rows, billed: total("billed"), collected: total("collected"), outstanding: total("outstanding") };
+  })();
   const groups = [...new Set(calc.lines.map(l => l.feePlanId))].map(planId => {
     const lines = calc.lines.filter(l => l.feePlanId === planId), first = lines[0];
     return { id: planId, subject: first.subject, level: first.level, count: lines.length, fee: first.normalFee, rule: first.rule === "SALARY" ? "Monthly salary" : first.rate === null ? "Needs setup" : first.rule === "PERCENT" ? `${first.rate}% of normal fee` : `${formatRM(first.rate)} / student`, earnings: lines.some(l => l.amount === null) ? null : roundMoney(lines.reduce((s, l) => s + (l.amount ?? 0), 0)) };
@@ -101,6 +113,13 @@ export default async function TeacherPage({ params, searchParams }: { params: Pr
           {access.canStatements && !calc.approved.settlement && <details className="border-t border-border pt-4"><summary className="ops-link cursor-pointer text-sm">Add an explicit correction</summary><div className="max-w-xl pt-4"><ActionForm action={adjustTeacherStatement} submit="Record adjustment"><input type="hidden" name="statementId" value={calc.approved.id} /><input type="hidden" name="requestKey" value={crypto.randomUUID()} /><label className="ops-label">Adjustment (RM; negative to reduce)<input name="amount" className="ops-field" type="number" step="0.01" required /></label><label className="ops-label">Reason and related month<input name="reason" className="ops-field" minLength={5} maxLength={1000} required /></label></ActionForm></div></details>}
         </div> : access.canStatements && !calc.issues.length && calc.mode !== "INACTIVE" && month <= currentMonth() && <ActionForm action={approveTeacherStatement} submit="Approve monthly earnings"><input type="hidden" name="teacherId" value={id} /><input type="hidden" name="month" value={month} /><input type="hidden" name="fingerprint" value={calc.fingerprint} /><label className="flex items-start gap-2 text-sm"><input type="checkbox" name="confirm" value="yes" required className="mt-1" />I have reviewed the enrolled students, normal fees and pay rules for this month.</label></ActionForm>}
       </section>}
+      {pay && <section id="teacher-billing" className="ops-card overflow-hidden"><h2 className="ops-card-title">Fees for this teacher&apos;s students · {month}<span className="ops-note">Billed on {month} invoices; collected share follows each invoice&apos;s payments</span></h2>
+        <div className="ops-scroll"><table className="ops-table ops-table-numeric ops-text-2"><thead><tr><th>Student</th><th>Subject · form</th><th>Billed</th><th>Collected</th><th>Outstanding</th><th>Commission</th></tr></thead><tbody>
+          {billing.rows.map(r => <tr key={r.enrollmentId}><td>{r.student}</td><td>{r.subject}</td><td>{r.billed === null ? <span className="text-muted">Not invoiced</span> : formatRM(r.billed)}</td><td>{r.collected === null ? "—" : formatRM(r.collected)}</td>
+            <td className={r.outstanding ? "text-warning" : ""}>{r.outstanding === null ? "—" : formatRM(r.outstanding)}</td><td>{r.commission === null ? "Needs setup" : calc.mode === "SALARY" ? "In salary" : formatRM(r.commission)}</td></tr>)}
+          {!billing.rows.length && <tr><td colSpan={6} className="ops-empty">No students in this month.</td></tr>}
+        </tbody>{billing.rows.length > 0 && <tfoot><tr><th>Total · {billing.rows.length} subject enrolments</th><th></th><th>{formatRM(billing.billed)}</th><th>{formatRM(billing.collected)}</th><th>{formatRM(billing.outstanding)}</th><th>{calc.mode === "SALARY" ? "In salary" : formatRM(calc.gross)}</th></tr></tfoot>}</table></div>
+        <p className="ops-note px-5 py-3 border-t border-border">Commission uses normal subject fees whether or not parents have paid. Collected and outstanding are shown so you can follow up unpaid months.</p></section>}
       {pay && <div id="teacher-collections" className="space-y-5"><div><h2 className="text-lg font-semibold">Collections & handovers</h2><p className="mt-2 text-sm">Verified funds held as of {formatDateShort(`${currentDate()}T00:00:00+08:00`)}: <strong>{formatRM(held)}</strong></p><p className="ops-note mt-1">This is the current balance across all dates, separate from {month} earnings. Payments made directly to the centre are listed for reference and excluded from held funds.</p></div>
         {access.canCollections && <details className="ops-card p-5"><summary className="ops-link text-sm cursor-pointer">Record money handed to centre</summary><div className="max-w-xl pt-4"><ActionForm key={crypto.randomUUID()} action={recordTeacherHandover} submit="Record verified handover"><input type="hidden" name="teacherId" value={id} /><input type="hidden" name="requestKey" value={crypto.randomUUID()} /><div className="ops-form-grid"><label className="ops-label">Amount handed over (RM)<input className="ops-field" name="amount" type="number" min="0.01" max={held} step="0.01" required /></label><label className="ops-label">Date<DatePicker label="Handover date" name="date" defaultValue={currentDate()} required /></label></div><label className="ops-label">Receipt / transfer reference<input className="ops-field" name="reference" required maxLength={250} /></label></ActionForm></div></details>}
         <section className="ops-card overflow-hidden"><h2 className="ops-card-title">Verified student payments</h2><div className="ops-scroll"><table className="ops-table"><thead><tr><th>Date</th><th>Student</th><th>Method</th><th>Amount</th><th>Destination</th><th>Reference</th></tr></thead><tbody>{collections.map(p => <tr key={p.id}><td className="whitespace-nowrap">{formatDateShort(p.receivedAt)}</td><td>{p.student.name}</td><td>{p.method}</td><td>{formatRM(p.amount)}</td><td>{p.holder === "TEACHER" ? "Held by teacher" : "Paid directly to centre"}</td><td>{p.reference}</td></tr>)}{!collections.length && <tr><td colSpan={6} className="ops-empty">No verified collections recorded. Finance staff can record a payment from the student&apos;s account.</td></tr>}</tbody></table></div></section>

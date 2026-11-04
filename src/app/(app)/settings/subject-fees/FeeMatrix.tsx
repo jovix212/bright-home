@@ -20,6 +20,7 @@ export function FeeMatrix({ subjects, initialMonth }: { subjects: Subject[]; ini
   const [history, setHistory] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [reason, setReason] = useState("");
   const [pending, startTransition] = useTransition();
   const defaults = group === "primary" ? Array.from({ length: 6 }, (_, i) => `Standard ${i + 1}`) : Array.from({ length: 5 }, (_, i) => `Form ${i + 1}`);
   const levels = defaults;
@@ -31,9 +32,9 @@ export function FeeMatrix({ subjects, initialMonth }: { subjects: Subject[]; ini
       setError(""); setMessage("");
       const cells = changes.map(([key, value]) => { const [subjectId, level] = JSON.parse(key) as [string, string]; return { subjectId, level, amount: Number(value) }; });
       if (!cells.length) { setError("Enter at least one new price to save."); return; }
-      const result = await saveFeeMatrix({ month, cells });
+      const result = await saveFeeMatrix({ month, cells, reason });
       if (result.error) setError(result.error);
-      else { setDraft({}); setMessage(`${cells.length} prices saved, effective ${month}.`); router.refresh(); }
+      else { setDraft({}); setReason(""); setMessage(`${cells.length} prices saved, effective ${month}.`); router.refresh(); }
     });
   }
   return <div className="space-y-5">
@@ -68,7 +69,7 @@ export function FeeMatrix({ subjects, initialMonth }: { subjects: Subject[]; ini
       {!active.length && <div className="p-10 text-center text-muted"><p>No subjects yet.</p><button onClick={() => setAdding(true)} type="button" className="text-brand-dark underline mt-2">Add your first subject</button></div>}
       <div className="flex flex-wrap items-center justify-end gap-4 px-5 py-4 border-t border-border">
 
-        <div className="flex items-center gap-3"><span className="text-xs text-muted">{changes.length ? `${changes.length} changed cells` : "No unsaved changes"}</span>{Object.keys(draft).length > 0 && <button type="button" disabled={pending} onClick={reset} className="text-xs text-muted underline">Discard changes</button>}<button type="button" disabled={pending || !changes.length} onClick={save} className="rounded-lg px-5 py-2.5 bg-brand text-white text-sm font-medium disabled:opacity-40">{pending ? "Saving…" : "Save prices"}</button></div>
+        <div className="flex flex-wrap items-center gap-3">{changes.length > 0 && <input value={reason} onChange={e => setReason(e.target.value)} maxLength={300} disabled={pending} aria-label="Reason for price change" placeholder="Reason for change (shown in history)" className={`${field} w-64`} />}<span className="text-xs text-muted">{changes.length ? `${changes.length} changed cells` : "No unsaved changes"}</span>{Object.keys(draft).length > 0 && <button type="button" disabled={pending} onClick={reset} className="text-xs text-muted underline">Discard changes</button>}<button type="button" disabled={pending || !changes.length} onClick={save} className="rounded-lg px-5 py-2.5 bg-brand text-white text-sm font-medium disabled:opacity-40">{pending ? "Saving…" : "Save prices"}</button></div>
       </div>
     </section>
     <p className="text-xs text-muted">Saved prices stay in history. Choose a new effective month to change them. Issued invoices keep their original amounts. <Link href="/students" className="text-brand-dark underline">Go to students to assign subjects →</Link></p>

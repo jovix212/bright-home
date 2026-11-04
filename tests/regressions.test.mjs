@@ -392,6 +392,7 @@ test("staff permission replacement uses one transaction", async () => {
   const actions = load("src/app/actions/users.ts", {
     ...actionMocks({
       permission: { findMany: async () => [{ id: "permission", key: "invoice.create" }] },
+      rolePermission: { findMany: async () => [] },
       $transaction: async (fn) => {
         calls.push("begin");
         await fn({ rolePermission: {
@@ -411,7 +412,7 @@ test("organisation settings clear optional fields and refresh app branding", asy
   let saved;
   const revalidated = [];
   const actions = load("src/app/actions/settings.ts", {
-    ...actionMocks({ orgSettings: { update: async ({ data }) => { saved = data; } } }),
+    ...actionMocks({ orgSettings: { findUnique: async () => ({}), update: async ({ data }) => { saved = data; } } }),
     "@/lib/auth": { requireAdmin: async () => ({ id: "owner" }) },
     "next/cache": { revalidatePath: (...args) => revalidated.push(args) },
   });

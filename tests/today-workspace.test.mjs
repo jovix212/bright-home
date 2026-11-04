@@ -12,7 +12,7 @@ function compile(path, imports = {}) {
   runInNewContext(ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText, { module: mod, exports: mod.exports, Date, Intl, URL, URLSearchParams,
-    require: name => { if (name in imports) return imports[name]; throw Error(`Unmocked ${name}`); } });
+    require: name => { if (name in imports) return imports[name]; if (name === '@/lib/audit-log') return { writeAudit: async () => {}, auditAfterCommit: async () => {}, auditMoney: v => String(v), changed: () => [] }; throw Error(`Unmocked ${name}`); } });
   return mod.exports;
 }
 const tuition = compile('../src/lib/tuition-calculation.ts');

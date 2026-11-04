@@ -1,5 +1,6 @@
 "use server";
 
+import { auditAfterCommit, changed } from "@/lib/audit-log";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
@@ -10,7 +11,7 @@ const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 
 export async function updateOrgSettings(formData: FormData) {
   // Bank details printed on invoices/receipts live here — owner only.
-  await requireAdmin();
+  const actor = await requireAdmin();
 
   const logoFile = formData.get("logo") as File | null;
   let logoUrl: string | undefined;
@@ -34,6 +35,7 @@ export async function updateOrgSettings(formData: FormData) {
   const idleLogoutMinutes = Number(formData.get("idleLogoutMinutes") ?? 30);
   if (!Number.isInteger(idleLogoutMinutes) || idleLogoutMinutes < 0 || idleLogoutMinutes > 480) throw new Error("Inactivity sign-out must be 0–480 minutes.");
 
+  const before = await prisma.orgSettings.findUnique({ where: { id: 1 } });
   await prisma.orgSettings.update({
     where: { id: 1 },
     data: {
@@ -55,6 +57,9 @@ export async function updateOrgSettings(formData: FormData) {
     },
   });
 
+  const after = await prisma.orgSettings.findUnique({ where: { id: 1 } });
+  if (after) await auditAfterCommit(prisma, { entity: "Settings", entityId: "org", action: "UPDATE", actor, summary: "Updated organisation settings",
+    changes: changed({ name: "Business name", phone: "Phone", email: "Email", address: "Address", bankName: "Bank", bankAccountName: "Account name", bankAccountNumber: "Account number", appName: "App name", primaryColor: "Brand colour", attentionDays: "Attention window", idleLogoutMinutes: "Inactivity sign-out (min)", parentPortalEnabled: "Parent links open" }, before, after) });
   await setFlash("Organisation settings saved");
   // Branding is read by the app layout, not just the settings page.
   revalidatePath("/", "layout");

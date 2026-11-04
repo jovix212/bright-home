@@ -467,3 +467,11 @@ textarea.ops-field { resize: vertical; line-height: 1.5; }
 .ops-statement-side { border-radius: 12px; background: var(--surface-soft); padding: 16px; min-width: 0; }
 .ops-filter-row .ops-filter-wide { grid-column: 1 / -1; }
 @container (min-width: 640px) { .ops-filter-row .ops-filter-wide { grid-column: auto; } }
+/* Drawers measure their own width, so forms inside them stack instead of using the page's two-column layout. */
+dialog { container-type: inline-size; }
+/* Compact search/filter toolbars beside tabs: controls keep their natural width. */
+.ops-inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.ops-inline-form .ops-field { width: auto; }
+.ops-inline-form select.ops-field { width: 200px; }
+.ops-inline-form input.ops-field:not([type="checkbox"]) { width: 260px; max-width: 100%; }
+@media (max-width: 640px) { .ops-inline-form, .ops-inline-form select.ops-field, .ops-inline-form input.ops-field:not([type="checkbox"]) { width: 100%; } }

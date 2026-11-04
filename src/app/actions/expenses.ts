@@ -1,5 +1,6 @@
 "use server";
 
+import { auditAfterCommit, auditMoney, changed } from "@/lib/audit-log";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -38,6 +39,7 @@ async function saveExpense(formData: FormData, updating: boolean): Promise<Conte
     description: d.description, amount: d.amount, paymentMethod: d.paymentMethod,
     receiptUrl: d.receiptUrl, notes: d.notes, isOneTime, updatedById: user.id };
   let expense: { id: string };
+  const before = updating ? await prisma.expense.findUnique({ where: { id } }) : null;
   try {
     expense = updating
       ? await prisma.expense.update({ where: { id }, data, select: { id: true } })
@@ -46,6 +48,9 @@ async function saveExpense(formData: FormData, updating: boolean): Promise<Conte
     // No automatic retry: a failed response does not prove that a write did not commit.
     return { status: "error", message: "The save could not be confirmed. Check Expenses before trying again." };
   }
+  await auditAfterCommit(prisma, { entity: "Expense", entityId: expense.id, action: updating ? "UPDATE" : "CREATE", actor: user,
+    summary: `${updating ? "Updated" : "Recorded"} expense: ${d.category} ${auditMoney(d.amount)}${d.vendor ? ` · ${d.vendor}` : ""}`,
+    changes: updating ? changed({ date: "Date", category: "Category", vendor: "Vendor", description: "Description", amount: "Amount", paymentMethod: "Payment method", notes: "Notes" }, before, data, { amount: v => auditMoney(Number(v)) }) : [] }).catch(() => undefined);
   revalidatePath("/expenses");
   revalidatePath(`/expenses/${expense.id}`);
   return { status: "success", result: { expenseId: expense.id } };
@@ -74,12 +79,13 @@ export async function updateExpenseInContext(_prev: ContextMutationState<{ expen
 }
 
 export async function deleteExpense(formData: FormData) {
-  await requireExpenseAccess("expense.delete");
+  const actor = await requireExpenseAccess("expense.delete");
 
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Missing expense ID.");
 
-  await prisma.expense.delete({ where: { id } });
+  const removed = await prisma.expense.delete({ where: { id } });
+  await auditAfterCommit(prisma, { entity: "Expense", entityId: id, action: "DELETE", actor, summary: `Deleted expense: ${removed.category} ${auditMoney(removed.amount)} dated ${removed.date.toISOString().slice(0, 10)}` });
   await setFlash("Expense deleted.");
   redirect("/expenses");
 }

@@ -160,6 +160,7 @@ test("matrix saves append future rates and refuse rewriting a saved month", asyn
   const db = { $queryRaw: async () => [{ id: "BM" }], subject: { findUnique: async () => ({ id: "BM", name: "Bahasa Melayu", active: true }) },
     feePlan: { findMany: async () => [{ id: "plan" }] }, feePlanRate: {
       findUnique: async ({ where }) => rates.find(r => r.effectiveMonth === where.feePlanId_effectiveMonth.effectiveMonth),
+      findMany: async () => rates.slice(),
       create: async ({ data }) => rates.push(data),
     },
   };
@@ -186,7 +187,7 @@ test("a batch preserves issued results when billing access is revoked before the
 
 test("subject editing changes future plan labels without touching stored invoice prices", async () => {
   const subjectWrites = []; const labelWrites = [];
-  const db = { subject: { update: async input => subjectWrites.push(input) }, feePlan: {
+  const db = { subject: { findUnique: async () => ({ name: "Bahasa Melayu", code: "BM" }), update: async input => subjectWrites.push(input) }, feePlan: {
     findMany: async () => [{ id: "BM-F1", level: "Form 1" }, { id: "BM-F2", level: "Form 2" }],
     update: async input => labelWrites.push(input),
   } };
