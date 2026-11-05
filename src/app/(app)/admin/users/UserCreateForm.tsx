@@ -28,7 +28,7 @@ export function UserCreateForm() {
         </div>
         <div>
           <label className="block text-xs text-[var(--muted)] mb-1">Email</label>
-          <input name="email" type="email" required placeholder="staff@brighthome.local" className={inputCls} />
+          <input name="email" type="email" required placeholder="name@example.com" className={inputCls} />
           <FieldError error={errors.email} />
         </div>
       </div>

@@ -32,10 +32,12 @@ test('the two menus keep shared centre tools singular', () => {
   assert.equal([...nav.students, ...nav.teachers].some(item => item.href.startsWith('/reports')), false);
   assert.equal(nav.teachers.some(item => item.href === '/teachers/assignments'), true);
 });
-test('staff menus open on "To settle" and list each job once', () => {
+test('staff who take payments open on the Counter, then "To settle", and each job is listed once', () => {
   const staff = { ...owner, canViewOutstanding: true, canRecordPayments: true };
   const nav = workspaceNavigation(staff, features);
-  assert.deepEqual(Array.from(nav.students, item => item.label), ['To settle', 'Students', 'Monthly billing', 'Payments', 'Unpaid fees', 'Invoices & receipts']);
+  assert.deepEqual(Array.from(nav.students, item => item.label), ['Counter', 'To settle', 'Students', 'Monthly billing', 'Payments', 'Unpaid fees', 'Invoices & receipts']);
+  // Without payment access there is no Counter.
+  assert.equal(workspaceNavigation({ ...staff, canRecordPayments: false }, features).students[0].label, 'To settle');
   assert.deepEqual(Array.from(nav.teachers, item => item.label), ['To settle', 'Teachers & pay', 'Attendance', 'Student headcount', 'Teaching assignments']);
   assert.equal(nav.shared.some(item => item.href === '/'), false);
   // Documents keep their own menu entry with or without monthly billing.

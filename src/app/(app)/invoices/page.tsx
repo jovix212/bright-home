@@ -23,7 +23,8 @@ export default async function InvoicesPage({
   const user = await requireUser();
   const canExport = await hasPermission(user, "data.export");
   const canCreate = await hasPermission(user, "invoice.create");
-  const canMonthly = FEATURES.tuitionBilling && await hasPermission(user, "invoice.monthly.create");
+  // Same rule the Unpaid fees page enforces, so this page never points at a door that won't open.
+  const canOutstanding = FEATURES.studentAccounts && user.role !== "TEACHER" && (await hasPermission(user, "student.outstanding.view") || await hasPermission(user, "account.manage") || await hasPermission(user, "report.view"));
   const scope = await studentBillingScope(user);
   const params = await searchParams;
   const statusFilter = ["all", "draft", "sent", "paid"].includes(params.status ?? "")
@@ -92,9 +93,9 @@ export default async function InvoicesPage({
     <>
       <PageHeader
         title="Invoices & receipts"
-        subtitle="Find any invoice or receipt. To see who owes money, open Unpaid fees."
+        subtitle={canOutstanding ? "Find any invoice or receipt. To see who owes money, open Unpaid fees." : "Find any invoice or receipt."}
         actions={
-          canMonthly ? <Link href="/invoices/outstanding" className="ops-button-secondary">Unpaid fees</Link> : canCreate ? (
+          canOutstanding ? <Link href="/invoices/outstanding" className="ops-button-secondary">Unpaid fees</Link> : canCreate ? (
             <Link href="/invoices/new"
               className="px-4 py-2 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white text-sm font-medium transition">
               + New Invoice

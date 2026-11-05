@@ -1,12 +1,22 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { ActionForm } from "./ActionForm";
 import { ContextActionForm } from "./ContextActionForm";
 import { DatePicker } from "@/components/form/DatePicker";
 import { receiveStudentPayment, allocateStudentCredit, receiveStudentPaymentInPlace, allocateStudentCreditInPlace, type StudentPaymentResult } from "@/app/actions/student-accounts";
 import { roundMoney, suggestOldest } from "@/lib/teacher-calculation";
-import { formatBillingMonth, formatRM } from "@/lib/format";
+import { formatBillingMonth, formatDateShort, formatRM } from "@/lib/format";
+
+// Counter methods first; the last one used is remembered on this device.
+const METHODS = ["Cash", "DuitNow", "Bank transfer", "TNG"] as const;
+const MORE_METHODS = ["Online banking", "Other"] as const;
+const METHOD_KEY = "bh.payment-method";
+const noSubscribe = () => () => {};
+function readSavedMethod() {
+  try { const saved = localStorage.getItem(METHOD_KEY); return saved && ([...METHODS, ...MORE_METHODS] as string[]).includes(saved) ? saved : null; }
+  catch { return null; } // storage unavailable: Cash
+}
 
 type Row = { id: string; number: number; month: string | null; issueDate: string; due: number };
 type Props = {
@@ -24,6 +34,12 @@ export function StudentPaymentForm({ studentId, invoices, teachers, credits, req
   const [amount, setAmount] = useState("");
   const [paymentId, setPaymentId] = useState(credits[0]?.id ?? "");
   const [holder, setHolder] = useState("CENTRE");
+  const savedMethod = useSyncExternalStore(noSubscribe, readSavedMethod, () => null);
+  const [chosenMethod, setMethod] = useState<string | null>(null);
+  const method = chosenMethod ?? savedMethod ?? "Cash";
+  const [teacherTook, setTeacherTook] = useState(false);
+  const [otherDate, setOtherDate] = useState(false);
+  function pickMethod(next: string) { setMethod(next); try { localStorage.setItem(METHOD_KEY, next); } catch { /* not remembered */ } }
   const [dirty, setDirty] = useState(false);
   const [requestedMode, setRequestedMode] = useState<"new" | "credit" | null>(null);
   const newModeTrigger = useRef<HTMLButtonElement>(null);
@@ -37,6 +53,8 @@ export function StudentPaymentForm({ studentId, invoices, teachers, credits, req
     setMode(next);
     setAmount("");
     setHolder("CENTRE");
+    setTeacherTook(false);
+    setOtherDate(false);
     setPaymentId(credits[0]?.id ?? "");
     setAllocations(next === "credit" && credits.length
       ? Object.fromEntries(suggestOldest(credits[0].credit, invoices).map(a => [a.invoiceId, String(a.amount)])) : {});
@@ -78,12 +96,21 @@ export function StudentPaymentForm({ studentId, invoices, teachers, credits, req
     <p className="flex flex-wrap justify-between gap-2 text-sm"><span className="text-muted">Owed now</span><strong className="tabular-nums">{formatRM(outstanding)}</strong></p>
     {mode === "new" ? <>
       <label className="ops-label">Amount received (RM)<input className="ops-field" name="amount" type="number" step="0.01" min="0.01" max="100000000" required value={amount} onChange={e => { setAmount(e.target.value); suggest(Number(e.target.value)); }} /></label>
-      <div className="ops-form-grid">
-        <label className="ops-label">Date received<DatePicker label="Payment received date" name="receivedAt" defaultValue={date} required /></label>
-        <label className="ops-label">Payment method<select name="method" className="ops-field" required><option>Bank transfer</option><option>Online banking</option><option>DuitNow</option><option>Cash</option><option>TNG</option><option>Other</option></select></label>
-        <label className="ops-label">Who has the money now?<select name="holder" className="ops-field" value={holder} onChange={e => setHolder(e.target.value)}><option value="CENTRE">The centre</option><option value="TEACHER">A teacher (collected in class)</option></select></label>
-        <label className="ops-label">Collecting teacher{holder === "CENTRE" && " (optional)"}<select name="teacherId" className="ops-field" defaultValue="" required={holder === "TEACHER"}><option value="">{holder === "TEACHER" ? "Which teacher has it?" : "No teacher, paid to the centre"}</option>{teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+      <div className="ops-label"><span id={`${studentId}-method`}>Paid by</span>
+        <input type="hidden" name="method" value={method} />
+        <div className="ops-method" role="radiogroup" aria-labelledby={`${studentId}-method`}>
+          {METHODS.map(m => <button key={m} type="button" role="radio" aria-checked={method === m} onClick={() => pickMethod(m)}>{m}</button>)}
+          <select aria-label="Other payment method" className="ops-field ops-method-more" data-on={(MORE_METHODS as readonly string[]).includes(method) || undefined} value={(MORE_METHODS as readonly string[]).includes(method) ? method : ""} onChange={e => e.target.value && pickMethod(e.target.value)}>
+            <option value="">More…</option>{MORE_METHODS.map(m => <option key={m}>{m}</option>)}</select>
+        </div>
       </div>
+      {otherDate ? <label className="ops-label">Date received<DatePicker label="Payment received date" name="receivedAt" defaultValue={date} required /></label>
+        : <p className="flex flex-wrap items-baseline gap-x-3 text-sm"><input type="hidden" name="receivedAt" value={date} /><span className="text-muted">Received</span><strong>Today, {formatDateShort(date)}</strong><button type="button" className="ops-link text-xs" onClick={() => setOtherDate(true)}>Another day</button></p>}
+      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 h-4 w-4 accent-brand" checked={teacherTook} onChange={e => { setTeacherTook(e.target.checked); if (!e.target.checked) setHolder("CENTRE"); }} />A teacher took this money in class</label>
+      {teacherTook ? <div className="ops-form-grid">
+        <label className="ops-label">Who has the money now?<select name="holder" className="ops-field" value={holder} onChange={e => setHolder(e.target.value)}><option value="CENTRE">The centre (already handed over)</option><option value="TEACHER">The teacher still has it</option></select></label>
+        <label className="ops-label">Which teacher?<select name="teacherId" className="ops-field" defaultValue="" required><option value="">Choose a teacher</option>{teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+      </div> : <><input type="hidden" name="holder" value="CENTRE" /><input type="hidden" name="teacherId" value="" /></>}
     </> : <label className="ops-label">Available payment credit<select name="paymentId" className="ops-field" value={paymentId} onChange={e => { setPaymentId(e.target.value); suggest(credits.find(c => c.id === e.target.value)?.credit ?? 0); }}>{credits.map(c => <option key={c.id} value={c.id}>{c.label} · {formatRM(c.credit)} unused</option>)}</select></label>}
     <section aria-label="Invoice allocations">
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-medium text-sm">Which invoices does it pay?</h3><button type="button" className="ops-link text-xs" onClick={() => suggest(budget)}>Fill oldest months first</button></div>
@@ -94,8 +121,8 @@ export function StudentPaymentForm({ studentId, invoices, teachers, credits, req
     </section>
     {mode === "new" && <details><summary className="ops-note cursor-pointer">Add a reference or note (optional)</summary><label className="ops-label mt-3">Reference / note<input name="reference" className="ops-field" maxLength={250} placeholder="Optional bank or cash reference" /></label></details>}
     {error && <p role="alert" className="ops-error">{error}</p>}
-    <p className="ops-note">Check the amounts before saving. If a teacher is holding the cash, it stays with them until it’s handed over (recorded on the teacher’s page).</p>
-    {onSuccess && <p className="ops-note">If the result is unclear, keep this draft open and check the account before starting another payment. A retry keeps the same submission reference.</p>}
+    {mode === "new" && teacherTook && holder === "TEACHER" && <p className="ops-note">The money stays with the teacher until it’s handed over. Record the handover on the teacher’s page.</p>}
+    {onSuccess && <p className="ops-note">Pressing Save again won’t record this payment twice.</p>}
     {!onSuccess && review}
   </>;
   const submitDisabled = Boolean(error) || budget <= 0 || mode === "credit" && total <= 0;

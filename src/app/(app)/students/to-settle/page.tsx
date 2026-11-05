@@ -35,8 +35,9 @@ export default async function StudentsToSettlePage() {
         <div className="settle-rail">
           {data.can.accounts && <section className="ops-card" aria-labelledby="pay-title"><div className="settle-card-head"><h2 id="pay-title">Record a payment</h2></div>
             <form className="settle-card-body space-y-2" method="get" action="/invoices/monthly"><input type="hidden" name="view" value="payments" />
-              <label className="ops-label"><span className="sr-only">Who paid</span><input className="ops-field" name="find" maxLength={80} placeholder="Student, parent, phone or student ID" /></label>
-              <p className="ops-note">Pick who paid and the payment form opens with their unpaid invoices.</p></form></section>}
+              <label className="ops-label" htmlFor="settle-find">Who paid?</label>
+              <div className="flex gap-2"><input id="settle-find" className="ops-field" type="search" name="find" maxLength={80} required placeholder="Student, parent, phone or ID" /><button className="ops-button-primary shrink-0">Find</button></div>
+              <p className="ops-note">The payment form opens with what they owe.</p></form></section>}
           <NewRemarksCard remarks={data.remarks} />
           {data.can.accounts && <section className="ops-card" aria-labelledby="today-title"><div className="settle-card-head"><h2 id="today-title">Today</h2><small>{activity.length ? `${activity.length} latest` : "Nothing yet"}</small></div>
             <div className="settle-card-body">{activity.length ? <ul className="settle-feed">{activity.map(a => <li key={a.id}><time>{a.time}</time><span>{a.studentName && a.studentId ? <><Link className="font-medium hover:text-brand-dark" href={`/students/${a.studentId}`}>{a.studentName}</Link> · </> : null}<span className="text-muted">{a.summary}</span></span></li>)}</ul>

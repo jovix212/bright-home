@@ -116,3 +116,18 @@ test("import validation keeps unknown details blank and rejects broken rows", ()
   assert.match(rows[3].errors.join(), /Unknown status/);
   eq(imp.validateImport([{ Name: "x" }], 2026).missingColumns, ["Student name", "Parent name", "Parent mobile"]);
 });
+
+test("families behind on fees count their whole balance, siblings together", () => {
+  const lines = [
+    { family: "0111", month: "2026-09", due: 260 }, { family: "0111", month: "2026-10", due: 260 }, // child A
+    { family: "0111", month: "2026-09", due: 140 }, { family: "0111", month: "2026-11", due: 140 }, // child B
+    { family: "0222", month: "2026-10", due: 300 },                                                  // only 1 month behind
+    { family: "0333", month: "2026-08", due: 0 },                                                    // paid off
+  ];
+  const r = o.familiesBehind(lines, "2026-11");
+  assert.equal(r.families, 1);
+  assert.equal(r.total, 800);
+  assert.equal(r.oldest, "2026-09");
+  assert.equal(o.familyKey({ id: "s1", phoneKey: "" }), "s1");
+  assert.equal(o.familyKey({ id: "s1", phoneKey: "0111" }), "0111");
+});

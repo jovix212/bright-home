@@ -91,3 +91,10 @@ test("twelve-month print matrices retain every month and identity in readable si
   assert.deepEqual([...parts[0].rows[0].slice(3),...parts[1].rows[0].slice(3)],Array.from({length:12},(_,i)=>i));
   assert.equal(printableReportSections([{title:"Financial totals",columns:["Month","RM"],rows:[["2026-10",100]]}]).length,1);
 });
+
+test("staff presets only name real, non-admin permissions", () => {
+  const keys = new Set(registry.ALL_PERMISSIONS.filter(p => !p.adminOnly).map(p => p.key));
+  for (const preset of registry.STAFF_PRESETS) for (const key of preset.keys) assert.ok(keys.has(key), `${preset.key}: ${key}`);
+  const frontDesk = registry.STAFF_PRESETS.find(p => p.key === "front-desk");
+  assert.ok(frontDesk.keys.includes("account.manage") && frontDesk.keys.includes("student.outstanding.view"));
+});

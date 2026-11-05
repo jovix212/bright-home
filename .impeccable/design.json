@@ -1,0 +1,418 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-05T02:08:14Z",
+  "title": "Design System: Tuition centre system",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Calendar Paper",
+        "tonalRamp": [
+          "#111111",
+          "#2a2a2a",
+          "#444444",
+          "#555555",
+          "#737373",
+          "#b5b5b2",
+          "#e2e2e0",
+          "#f4f4f2"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Panel Paper"
+      },
+      "surface-soft": {
+        "role": "neutral",
+        "displayName": "Heading Grey"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Print Ink",
+        "tonalRamp": [
+          "#111111",
+          "#2a2a2a",
+          "#444444",
+          "#555555",
+          "#737373",
+          "#b5b5b2",
+          "#e2e2e0",
+          "#f4f4f2"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Printed Rule"
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Secondary Grey"
+      },
+      "muted-soft": {
+        "role": "neutral",
+        "displayName": "Tertiary Grey"
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline"
+      },
+      "border-strong": {
+        "role": "neutral",
+        "displayName": "Field Stroke"
+      },
+      "calendar-red": {
+        "role": "primary",
+        "displayName": "Calendar Red",
+        "tonalRamp": [
+          "#3d0709",
+          "#66090d",
+          "#8f0f14",
+          "#b8141a",
+          "#d71920",
+          "#e8585d",
+          "#f29a9d",
+          "#fbe0e1"
+        ]
+      },
+      "almanac-blue": {
+        "role": "secondary",
+        "displayName": "Almanac Blue",
+        "tonalRamp": [
+          "#0a1c3a",
+          "#102c5a",
+          "#163d7c",
+          "#1d4fa0",
+          "#3f6fbf",
+          "#7298d6",
+          "#a9c0e8",
+          "#eaf0f9"
+        ]
+      },
+      "almanac-blue-deep": {
+        "role": "secondary",
+        "displayName": "Almanac Blue Deep (hover, links)"
+      },
+      "almanac-blue-wash": {
+        "role": "secondary",
+        "displayName": "Almanac Blue Wash (selected fill, focus halo)"
+      },
+      "success": {
+        "role": "status",
+        "displayName": "Settled Green",
+        "tonalRamp": [
+          "#0b2b16",
+          "#134324",
+          "#1f6f3a",
+          "#2f8a4f",
+          "#5fb07a",
+          "#8fcaa3",
+          "#c3e3cd",
+          "#eaf6ee"
+        ]
+      },
+      "warning": {
+        "role": "status",
+        "displayName": "Waiting Amber",
+        "tonalRamp": [
+          "#2e1b00",
+          "#4f2f00",
+          "#8a5300",
+          "#a86a10",
+          "#c98a2e",
+          "#e0b25e",
+          "#f0d6a3",
+          "#faf1e0"
+        ]
+      },
+      "danger": {
+        "role": "status",
+        "displayName": "Danger (shares Calendar Red)"
+      },
+      "info": {
+        "role": "status",
+        "displayName": "Info (shares Almanac Blue)"
+      },
+      "night-paper": {
+        "role": "night",
+        "displayName": "Paper (night)"
+      },
+      "night-surface": {
+        "role": "night",
+        "displayName": "Surface (night)"
+      },
+      "night-surface-soft": {
+        "role": "night",
+        "displayName": "Surface Soft (night)"
+      },
+      "night-ink": {
+        "role": "night",
+        "displayName": "Ink (night)"
+      },
+      "night-rule": {
+        "role": "night",
+        "displayName": "Rule (night)"
+      },
+      "night-muted": {
+        "role": "night",
+        "displayName": "Muted (night)"
+      },
+      "night-muted-soft": {
+        "role": "night",
+        "displayName": "Muted Soft (night)"
+      },
+      "night-hairline": {
+        "role": "night",
+        "displayName": "Hairline (night)"
+      },
+      "night-border-strong": {
+        "role": "night",
+        "displayName": "Border Strong (night)"
+      },
+      "night-calendar-red": {
+        "role": "night",
+        "displayName": "Calendar Red (night)"
+      },
+      "night-almanac-blue": {
+        "role": "night",
+        "displayName": "Almanac Blue (night)"
+      },
+      "night-almanac-blue-deep": {
+        "role": "night",
+        "displayName": "Almanac Blue Deep (night)"
+      },
+      "night-almanac-blue-wash": {
+        "role": "night",
+        "displayName": "Almanac Blue Wash (night)"
+      },
+      "night-success": {
+        "role": "night",
+        "displayName": "Success (night)"
+      },
+      "night-warning": {
+        "role": "night",
+        "displayName": "Warning (night)"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Calendar Numeral",
+        "purpose": "Day numerals in the week strip (56px, 30px on phones). Width 75%."
+      },
+      "money": {
+        "displayName": "Money Figure",
+        "purpose": "Family owes and payment taken (40px, width 80%); the same cut at 20-30px for smaller money and counts."
+      },
+      "headline": {
+        "displayName": "Page Title",
+        "purpose": "Page titles on the 2px ink rule."
+      },
+      "title": {
+        "displayName": "Panel Title",
+        "purpose": "Panel and section headings, 15-22px bold."
+      },
+      "body": {
+        "displayName": "Operator Voice",
+        "purpose": "UI text, rows and notes."
+      },
+      "label": {
+        "displayName": "Weekday Label",
+        "purpose": "Uppercase weekday names on the week strip only."
+      },
+      "mono": {
+        "displayName": "Identifier Mono",
+        "purpose": "Identifiers and time stamps only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "focus-halo",
+        "value": "0 0 0 3px var(--brand-soft)",
+        "purpose": "Focus halo on the 56px counter search and amount field. Marks focus, not elevation."
+      },
+      {
+        "name": "overlay",
+        "value": "0 12px 32px rgb(0 0 0 / .12)",
+        "purpose": "Floating overlays only (inactivity warning). Never on panels, the rail or the week."
+      }
+    ],
+    "motion": [
+      {
+        "name": "rail-expand",
+        "value": "width .24s cubic-bezier(.22,.8,.22,1)",
+        "purpose": "Rail collapse and expand; removed under prefers-reduced-motion."
+      },
+      {
+        "name": "state-fade",
+        "value": ".12s ease",
+        "purpose": "Hover fills and label fades in the rail."
+      },
+      {
+        "name": "summary-chevron",
+        "value": "transform .15s ease",
+        "purpose": "Disclosure chevron rotation."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "767px",
+        "purpose": "At or below: phone week strip, stacked search, 16px gutter."
+      },
+      {
+        "name": "gutter-wide",
+        "value": "768px",
+        "purpose": "Page gutter becomes 40px."
+      },
+      {
+        "name": "counter-two-column",
+        "value": "980px (container)",
+        "purpose": "Counter grid splits into main column plus 420px payment column."
+      },
+      {
+        "name": "rail-auto-collapse",
+        "value": "1099px",
+        "purpose": "Below this, the rail starts collapsed before hydration."
+      }
+    ],
+    "themes": {
+      "mechanism": ":root[data-theme=\"dark\"] attribute set before first paint; no prefers-color-scheme rule.",
+      "nightTokenPrefix": "night-"
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one action colour: almanac blue, square, states the amount on the Counter.",
+      "html": "<button class=\"ds-btn-primary\">Take RM 420</button>",
+      "css": ".ds-btn-primary { font-family: var(--font-sans, Archivo, system-ui, sans-serif); display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 9px 14px; border: 1px solid transparent; border-radius: 0; background: var(--brand, #1d4fa0); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; } .ds-btn-primary:hover { background: var(--brand-dark, #163d7c); } .ds-btn-primary:focus-visible { outline: 2px solid var(--brand, #1d4fa0); outline-offset: 3px; } .ds-btn-primary:disabled { opacity: .5; cursor: not-allowed; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Paper button with a field stroke, for the second choice.",
+      "html": "<button class=\"ds-btn-secondary\">Next family</button>",
+      "css": ".ds-btn-secondary { font-family: var(--font-sans, Archivo, system-ui, sans-serif); display: inline-flex; align-items: center; justify-content: center; padding: 9px 12px; border: 1px solid var(--border-strong, #b5b5b2); border-radius: 0; background: var(--surface, #fff); color: var(--foreground, #111); font-size: 13px; cursor: pointer; } .ds-btn-secondary:hover { background: var(--surface-soft, #f4f4f2); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--brand, #1d4fa0); outline-offset: 3px; }"
+    },
+    {
+      "name": "Counter Search",
+      "kind": "input",
+      "refersTo": "counter-search",
+      "description": "56px search with a 2px ink stroke; focus turns it blue with a wash halo.",
+      "html": "<label class=\"ds-search\"><span>Who’s at the counter?</span><input type=\"search\" placeholder=\"Child, parent, phone or ID\"></label>",
+      "css": ".ds-search { font-family: var(--font-sans, Archivo, system-ui, sans-serif); display: block; } .ds-search span { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 700; color: var(--foreground, #111); } .ds-search input { width: 100%; height: 56px; padding: 0 16px; font: inherit; font-size: 20px; color: var(--foreground, #111); background: var(--surface, #fff); border: 2px solid var(--rule, #111); border-radius: 0; caret-color: var(--brand, #1d4fa0); } .ds-search input::placeholder { color: var(--muted, #555); font-size: 16px; } .ds-search input:focus { outline: none; border-color: var(--brand, #1d4fa0); box-shadow: 0 0 0 3px var(--brand-soft, #eaf0f9); }"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Ordinary square field with a grey stroke and blue focus outline.",
+      "html": "<input class=\"ds-field\" placeholder=\"e.g. DuitNow ref or cash book no.\">",
+      "css": ".ds-field { font-family: var(--font-sans, Archivo, system-ui, sans-serif); width: 100%; padding: 9px 10px; border: 1px solid var(--border-strong, #b5b5b2); border-radius: 0; background: var(--surface, #fff); color: var(--foreground, #111); font-size: 13px; } .ds-field::placeholder { color: var(--muted, #555); } .ds-field:focus { outline: 2px solid var(--brand, #1d4fa0); outline-offset: 1px; }"
+    },
+    {
+      "name": "Payment Method Picker",
+      "kind": "chip",
+      "refersTo": "method-option",
+      "description": "Square segmented options, one tap per counter method; selected takes the blue stroke and wash.",
+      "html": "<div class=\"ds-method\" role=\"radiogroup\"><button role=\"radio\" aria-checked=\"true\">Cash</button><button role=\"radio\" aria-checked=\"false\">DuitNow</button><button role=\"radio\" aria-checked=\"false\">Bank transfer</button><button role=\"radio\" aria-checked=\"false\">TNG</button></div>",
+      "css": ".ds-method { font-family: var(--font-sans, Archivo, system-ui, sans-serif); display: flex; flex-wrap: wrap; gap: 6px; } .ds-method button { min-height: 40px; padding: 8px 12px; border: 1px solid var(--border-strong, #b5b5b2); border-radius: 0; background: var(--surface, #fff); color: var(--foreground, #111); font: inherit; font-size: 13px; cursor: pointer; } .ds-method button:hover { background: var(--surface-soft, #f4f4f2); } .ds-method button[aria-checked=\"true\"] { border-color: var(--brand, #1d4fa0); background: var(--brand-soft, #eaf0f9); color: var(--brand-dark, #163d7c); font-weight: 600; } .ds-method button:focus-visible { outline: 2px solid var(--brand, #1d4fa0); outline-offset: 2px; }"
+    },
+    {
+      "name": "Status Pill",
+      "kind": "chip",
+      "refersTo": "status-pill",
+      "description": "Square status label tinted from its tone.",
+      "html": "<span class=\"ds-pill\">Draft</span> <span class=\"ds-pill\" data-tone=\"success\">Paid</span> <span class=\"ds-pill\" data-tone=\"danger\">Unpaid</span>",
+      "css": ".ds-pill { font-family: var(--font-sans, Archivo, system-ui, sans-serif); display: inline-flex; align-items: center; font-size: 11px; font-weight: 600; line-height: 1; padding: 5px 8px; border-radius: 0; background: var(--surface-soft, #f4f4f2); color: var(--muted, #555); } .ds-pill[data-tone=\"success\"] { background: color-mix(in srgb, var(--success, #1f6f3a) 12%, transparent); color: var(--success, #1f6f3a); } .ds-pill[data-tone=\"danger\"] { background: color-mix(in srgb, var(--danger, #d71920) 12%, transparent); color: var(--danger, #d71920); }"
+    },
+    {
+      "name": "Rail Head",
+      "kind": "nav",
+      "refersTo": "month-tab",
+      "description": "Red month tab, initials mark and a current link with a red waiting count.",
+      "html": "<nav class=\"ds-rail\"><div class=\"ds-month\">NOV 2026</div><div class=\"ds-mark\"><span>IJ</span></div><a href=\"#\" aria-current=\"page\">Counter</a><a href=\"#\">To settle<b>5</b></a><a href=\"#\">Students</a></nav>",
+      "css": ".ds-rail { font-family: var(--font-sans, Archivo, system-ui, sans-serif); width: 256px; background: var(--surface, #fff); border-right: 1px solid var(--rule, #111); } .ds-month { height: 48px; display: flex; align-items: center; padding-left: 16px; background: var(--calendar-red, #d71920); color: #fff; font-size: 24px; font-weight: 800; font-stretch: 75%; letter-spacing: .06em; } .ds-mark { height: 56px; display: flex; align-items: center; padding: 0 16px; border-bottom: 1px solid var(--border, #e2e2e0); } .ds-mark span { width: 32px; height: 32px; display: grid; place-items: center; border: 2px solid var(--rule, #111); font-size: 12px; font-weight: 800; color: var(--foreground, #111); } .ds-rail a { display: flex; align-items: center; height: 38px; margin: 2px 8px; padding: 0 12px; font-size: 13px; font-weight: 500; color: var(--muted, #555); text-decoration: none; } .ds-rail a:hover { background: var(--surface-soft, #f4f4f2); color: var(--foreground, #111); } .ds-rail a[aria-current=\"page\"] { background: var(--surface-soft, #f4f4f2); color: var(--foreground, #111); font-weight: 700; } .ds-rail a b { margin-left: auto; font-weight: 800; font-stretch: 85%; color: var(--calendar-red, #d71920); } .ds-rail a:focus-visible { outline: 2px solid var(--brand, #1d4fa0); outline-offset: 2px; }"
+    },
+    {
+      "name": "Week Strip",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "Signature: seven dated days under a 2px ink rule, today outlined, Sunday red, takings under past days.",
+      "html": "<ol class=\"ds-week\"><li><span>WED</span><strong>4</strong><small><b>RM 1,370</b> taken</small></li><li data-today><span>THU · TODAY</span><strong>5</strong><small><b>RM 940</b> so far</small></li><li><span>FRI</span><strong>6</strong><small></small></li><li data-sunday><span>SUN</span><strong>8</strong><small></small></li></ol>",
+      "css": ".ds-week { font-family: var(--font-sans, Archivo, system-ui, sans-serif); list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 2px solid var(--rule, #111); border-bottom: 1px solid var(--rule, #111); color: var(--foreground, #111); } .ds-week li { display: flex; flex-direction: column; min-height: 118px; padding: 8px 12px 10px; border-left: 1px solid var(--border, #e2e2e0); } .ds-week li:first-child { border-left: 0; } .ds-week li[data-today] { outline: 2px solid var(--rule, #111); outline-offset: -2px; } .ds-week span { font-size: 12px; font-weight: 700; letter-spacing: .08em; } .ds-week strong { font-size: 56px; line-height: 56px; font-weight: 800; font-stretch: 75%; font-variant-numeric: tabular-nums; } .ds-week small { margin-top: auto; font-size: 13px; color: var(--muted, #555); } .ds-week small b { color: var(--foreground, #111); } .ds-week li[data-sunday] :is(span, strong) { color: var(--calendar-red, #d71920); }"
+    },
+    {
+      "name": "Family Slip",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Signature: 1px ink panel, family owes in condensed red, owed months hand-circled in red.",
+      "html": "<section class=\"ds-slip\"><header><div><h2>Faridah binti Yusof</h2><p>011-1100 1007 · 2 children</p></div><div class=\"ds-owes\"><span>Family owes</span><strong>RM 420</strong></div></header><div class=\"ds-child\"><h3>Haziq Firdaus</h3><ul><li data-owed><span class=\"m\">Oct 2026</span><span class=\"s\">RM 260 owed</span></li><li><span class=\"m\">Nov 2026</span><span class=\"s\">RM 270 paid 3 Nov</span></li></ul></div></section>",
+      "css": ".ds-slip { font-family: var(--font-sans, Archivo, system-ui, sans-serif); border: 1px solid var(--rule, #111); background: var(--surface, #fff); color: var(--foreground, #111); } .ds-slip header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; padding: 18px 24px 16px; border-bottom: 1px solid var(--rule, #111); } .ds-slip h2 { margin: 0; font-size: 22px; font-weight: 700; } .ds-slip header p { margin: 4px 0 0; font-size: 13px; color: var(--muted, #555); } .ds-owes { text-align: right; } .ds-owes span { display: block; font-size: 12px; color: var(--muted, #555); } .ds-owes strong { font-size: 40px; line-height: 1; font-weight: 800; font-stretch: 80%; color: var(--calendar-red, #d71920); font-variant-numeric: tabular-nums; } .ds-child { padding: 16px 24px 18px; } .ds-child h3 { margin: 0 0 10px; font-size: 16px; font-weight: 700; } .ds-child ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px 28px; } .ds-child li { display: flex; flex-direction: column; gap: 6px; min-width: 104px; } .ds-child .m { align-self: flex-start; font-size: 14px; font-weight: 700; padding: 4px 10px; margin-left: -10px; border: 2px solid transparent; } .ds-child li[data-owed] .m { border-color: var(--calendar-red, #d71920); border-radius: 52% 48% 55% 45% / 58% 46% 54% 42%; transform: rotate(-3deg); } .ds-child .s { font-size: 13px; color: var(--muted, #555); } .ds-child li[data-owed] .s { color: var(--calendar-red, #d71920); font-weight: 600; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Kedai Wall Calendar",
+    "overview": "The system is the free calendar a shop or bank hands out each year, printed in two colours on white paper. The centre's work runs on months, so the interface reads like that calendar: black ink type and printed rules, a red tab naming the month, red on Sundays and on money still owed, and one blue reserved for the things staff press. Depth comes from ruled lines, not from cards floating on a tinted ground.\n\nDensity is operator-grade. A front-desk staff member reads the week, finds a family and takes a payment from one screen, so figures are large and condensed, labels are plain, and panels are plain ruled boxes. The Counter (staff home) is the first and fullest expression of the world. Other pages have the shell, tokens, type and square corners but still use inherited card and tile layouts until their own surfaces (Month, Records) are built.\n\nThe world is printed, not lit. There are no gradients, glows or soft-shadow cards. Night mode is the same calendar at night (warm dark paper, light ink rules, red and blue lifted to stay readable), set by an explicit theme attribute and never by a media query.",
+    "keyCharacteristics": [
+      "Paper-white ground with ink rules (1px panels, 2px week-strip and page-title rules).",
+      "Two inks with fixed jobs: calendar red for Sundays, money owed and the month tab; almanac blue for actions, focus and links.",
+      "Archivo throughout; condensed weight-800 numerals for days and money.",
+      "Square corners everywhere; the hand circle on an owed month is the one intentional curve.",
+      "Light and night themes from the same token names."
+    ],
+    "rules": [
+      {
+        "name": "The Two Inks Rule",
+        "body": "Red and blue never trade jobs. Red means a Sunday, money owed or the month; blue means something you can press or that has focus. A red button or a blue debt is a misprint.",
+        "section": "colors"
+      },
+      {
+        "name": "The Red Is Owed Rule",
+        "body": "On a money figure, red always means still owed. Paid sums stay ink or muted, so owed, paid and part-paid read differently at a glance.",
+        "section": "colors"
+      },
+      {
+        "name": "The Calendar Numeral Rule",
+        "body": "Day numbers and money figures that must be read across a counter are Archivo 800 at a condensed width (75–85%) with tabular figures. Words are never condensed.",
+        "section": "typography"
+      },
+      {
+        "name": "The Plain Voice Rule",
+        "body": "Everything that is not a numeral is Archivo at normal width, regular for reading and bold for headings. No second display face.",
+        "section": "typography"
+      },
+      {
+        "name": "The Rule Not Shadow Rule",
+        "body": "Structure is drawn with ink rules: 1px around panels, 2px for the week strip's top and the page title. Panels and the rail carry no box-shadow at rest.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Square Print Rule",
+        "body": "Corners are 0. The only curve is the hand circle around money owed, and it should look drawn, not like a rounded chip.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do draw structure with ink rules: 1px around panels, 2px for the week strip's top and under page titles.",
+      "Do keep calendar red for Sundays, money still owed, rail waiting counts and the month tab (and the danger state).",
+      "Do keep almanac blue for primary actions, focus outlines, selected options and links.",
+      "Do set day numerals and money in Archivo 800 at a condensed width (75–85%) with tabular figures.",
+      "Do keep every corner square (radius 0); ring an owed month with the hand-drawn red ellipse, dashed when part-paid.",
+      "Do define night values under the explicit dark theme attribute with the same token names, and give filled blue controls dark ink text in night mode.",
+      "Do take the centre's name, initials and logo from organisation data; show no logo until one is uploaded.",
+      "Do keep owed, paid and part-paid money visually distinct on every surface that shows it."
+    ],
+    "donts": [
+      "Don't use red for buttons, links, decoration or emphasis that is not a Sunday, money owed or an error.",
+      "Don't use blue for money states or as a decorative accent.",
+      "Don't put box-shadows on panels, the rail or the week strip; floating overlays are the only exception.",
+      "Don't round corners or use pill shapes; the hand circle around money owed is the only curve.",
+      "Don't mark a day red for a public holiday, or print lunar dates, until a verified source exists; Sundays are always red.",
+      "Don't switch themes with a prefers-color-scheme media query; the theme is a stored user choice.",
+      "Don't hardcode a client name, initials or logo in a component."
+    ]
+  }
+}

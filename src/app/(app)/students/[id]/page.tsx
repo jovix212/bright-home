@@ -130,7 +130,7 @@ export default async function StudentPage({ params, searchParams }: {
       <section className="stu-glance" aria-label="At a glance">
         {account && <div className="stu-glance-card">
           <p className="stu-glance-label">Balance</p>
-          <p className={`stu-glance-value ${account.outstanding > account.credit ? "text-warning" : ""}`}>{account.outstanding > account.credit ? `Owes ${formatRM(roundMoney(account.outstanding - account.credit))}` : account.credit > account.outstanding ? `${formatRM(roundMoney(account.credit - account.outstanding))} credit` : "Nothing owed"}</p>
+          <p className={`stu-glance-value ${account.outstanding > account.credit ? "text-danger" : ""}`}>{account.outstanding > account.credit ? `Owes ${formatRM(roundMoney(account.outstanding - account.credit))}` : account.credit > account.outstanding ? `${formatRM(roundMoney(account.credit - account.outstanding))} credit` : "Nothing owed"}</p>
           <p className="stu-glance-sub">{account.invoices.filter(i => i.status !== "DRAFT" && i.due > 0).length} unpaid invoice{account.invoices.filter(i => i.status !== "DRAFT" && i.due > 0).length === 1 ? "" : "s"}{account.payments[account.payments.length - 1] ? ` · last paid ${formatDateShort(account.payments[account.payments.length - 1].receivedAt)}` : ""}</p>
           <div className="stu-glance-actions">{canManageAccount && <StudentPaymentContext studentId={id} />}{tab !== "account" && <Link className="ops-link text-sm" href={viewLink("account")}>View account</Link>}</div>
         </div>}

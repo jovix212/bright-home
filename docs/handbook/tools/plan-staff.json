@@ -1,0 +1,428 @@
+[
+ {
+  "name": "00-signin",
+  "prelogin": true,
+  "url": "/login",
+  "clipAround": {
+   "sel": "form"
+  },
+  "pad": 150,
+  "display": 420,
+  "pins": [
+   {
+    "sel": "input[type=email]"
+   },
+   {
+    "sel": "input[type=password]"
+   },
+   {
+    "text": "Sign in",
+    "sel": "button"
+   }
+  ]
+ },
+ {
+  "name": "01-tour",
+  "url": "/counter",
+  "display": 760,
+  "pins": [
+   {
+    "sel": ".bh-month-tab",
+    "side": "inside"
+   },
+   {
+    "text": "Counter",
+    "sel": "a",
+    "side": "inside"
+   },
+   {
+    "sel": ".ctr-week",
+    "side": "top"
+   },
+   {
+    "sel": "#ctr-q"
+   },
+   {
+    "text": "Owe for 2 months",
+    "sel": "h2"
+   },
+   {
+    "text": "Taken today",
+    "sel": "h2"
+   },
+   {
+    "sel": "button[title='Sign out']",
+    "side": "right"
+   }
+  ]
+ },
+ {
+  "name": "02-family",
+  "url": "/counter?q=Faridah",
+  "clip": {
+   "x": 236,
+   "y": 214,
+   "w": 1188,
+   "h": 670
+  },
+  "pins": [
+   {
+    "sel": "#ctr-q",
+    "n": "1"
+   },
+   {
+    "sel": ".ctr-owes strong",
+    "n": "2"
+   },
+   {
+    "sel": ".ctr-months li[data-state=owed] .ctr-month",
+    "n": "2"
+   },
+   {
+    "sel": ".ctr-amount",
+    "n": "3"
+   },
+   {
+    "sel": ".ops-method",
+    "n": "4"
+   },
+   {
+    "sel": ".ctr-take",
+    "n": "5"
+   }
+  ]
+ },
+ {
+  "name": "05-to-settle",
+  "url": "/students/to-settle",
+  "clip": {
+   "x": 236,
+   "y": 0,
+   "w": 1188,
+   "h": 640
+  }
+ },
+ {
+  "name": "06-billing",
+  "url": "/invoices/monthly",
+  "clip": {
+   "x": 236,
+   "y": 0,
+   "w": 1188,
+   "h": 900
+  },
+  "pins": [
+   {
+    "sel": ".ops-page-header select"
+   },
+   {
+    "text": "Needs fixing",
+    "sel": "button,a,div"
+   },
+   {
+    "sel": ".bill-check input:checked:not([aria-label^='Select every'])"
+   },
+   {
+    "text": "Issue ",
+    "sel": "button"
+   }
+  ]
+ },
+ {
+  "name": "07-fixing",
+  "url": "/invoices/monthly?fix=1",
+  "clip": {
+   "x": 236,
+   "y": 0,
+   "w": 1188,
+   "h": 560
+  }
+ },
+ {
+  "name": "08-unpaid",
+  "url": "/invoices/outstanding?age=2plus",
+  "clip": {
+   "x": 236,
+   "y": 0,
+   "w": 1188,
+   "h": 700
+  },
+  "pins": [
+   {
+    "sel": ".ops-status-strip"
+   },
+   {
+    "text": "Faridah binti Yusof",
+    "sel": "span"
+   },
+   {
+    "text": "Record payment",
+    "sel": "a",
+    "side": "right"
+   }
+  ]
+ },
+ {
+  "name": "09-record",
+  "findFrom": "/students?q=Haziq",
+  "find": "[...document.querySelectorAll('a')].map(a=>a.getAttribute('href')).find(h=>/^\\/students\\/c[a-z0-9]{10,}$/.test(h||''))",
+  "clip": {
+   "x": 236,
+   "y": 0,
+   "w": 1188,
+   "h": 600
+  },
+  "pins": [
+   {
+    "text": "Record payment",
+    "sel": "a,button"
+   },
+   {
+    "text": "Change status",
+    "sel": "button,a"
+   },
+   {
+    "text": "Edit profile",
+    "sel": "button,a"
+   },
+   {
+    "text": "Account",
+    "sel": "a,button"
+   }
+  ]
+ },
+ {
+  "name": "10-add",
+  "url": "/students/new",
+  "clip": {
+   "x": 236,
+   "y": 0,
+   "w": 1188,
+   "h": 600
+  },
+  "pins": [
+   {
+    "text": "Details & mobile",
+    "sel": "a,button,span"
+   },
+   {
+    "text": "Full name",
+    "sel": "label"
+   },
+   {
+    "text": "Parent mobile",
+    "sel": "label"
+   }
+  ]
+ },
+ {
+  "name": "12-tpay",
+  "url": "/teachers",
+  "clip": {
+   "x": 236,
+   "y": 0,
+   "w": 1188,
+   "h": 640
+  },
+  "pins": [
+   {
+    "sel": ".ops-status-strip"
+   },
+   {
+    "text": "Review & approve",
+    "sel": "a",
+    "side": "right"
+   }
+  ]
+ },
+ {
+  "name": "13-statement",
+  "findFrom": "/teachers",
+  "find": "[...document.querySelectorAll('a')].find(a=>/Review & approve/.test(a.textContent))?.getAttribute('href')",
+  "clip": {
+   "x": 236,
+   "y": 276,
+   "w": 1188,
+   "h": 560
+  },
+  "pins": [
+   {
+    "sel": "ol.pay-steps",
+    "n": "A"
+   },
+   {
+    "sel": ".pay-total",
+    "n": "B"
+   },
+   {
+    "sel": ".pay-action .ops-banner",
+    "n": "C"
+   },
+   {
+    "sel": "input[name=confirm]",
+    "n": "D"
+   },
+   {
+    "text": "Approve RM",
+    "sel": "button",
+    "n": "E"
+   }
+  ]
+ },
+ {
+  "name": "15-att-class",
+  "findFrom": "/attendance",
+  "find": "[...document.querySelectorAll('a')].map(a=>a.getAttribute('href')).find(h=>/^\\/attendance\\/c[a-z0-9]{10,}/.test(h||''))",
+  "clip": {
+   "x": 236,
+   "y": 110,
+   "w": 1188,
+   "h": 380
+  },
+  "pins": [
+   {
+    "sel": ".ops-segmented"
+   },
+   {
+    "text": "Mark everyone else present",
+    "sel": "button"
+   },
+   {
+    "text": "Save attendance",
+    "sel": "button"
+   },
+   {
+    "text": "Mark class as cancelled",
+    "sel": "button"
+   }
+  ]
+ },
+ {
+  "name": "16-expenses",
+  "url": "/expenses",
+  "clip": {
+   "x": 236,
+   "y": 0,
+   "w": 1188,
+   "h": 600
+  }
+ },
+ {
+  "name": "17-reports",
+  "url": "/reports",
+  "clip": {
+   "x": 236,
+   "y": 0,
+   "w": 1188,
+   "h": 640
+  }
+ },
+ {
+  "name": "18a-adduser",
+  "url": "/admin/users",
+  "scroll": "document.querySelector(\"input[placeholder='Full name']\").closest('section').scrollIntoView({block:'start'}); window.scrollBy(0,-20)",
+  "clip": {
+   "x": 236,
+   "y": 0,
+   "w": 1188,
+   "h": 330
+  },
+  "pins": [
+   {
+    "sel": "input[placeholder='Full name']"
+   },
+   {
+    "sel": "input[placeholder^='10+ characters']"
+   },
+   {
+    "sel": "form:has(input[placeholder='Full name']) select[name=role]"
+   },
+   {
+    "text": "Create user",
+    "sel": "button"
+   }
+  ]
+ },
+ {
+  "name": "18b-presets",
+  "url": "/admin/users",
+  "scroll": "[...document.querySelectorAll('h3')].find(h=>/Start from a preset/.test(h.textContent))?.closest('fieldset')?.scrollIntoView({block:'start'}); window.scrollBy(0,-24)",
+  "clip": {
+   "x": 236,
+   "y": 0,
+   "w": 1188,
+   "h": 300
+  },
+  "pins": [
+   {
+    "text": "Start from a preset",
+    "sel": "h3"
+   },
+   {
+    "text": "Front desk",
+    "sel": "button"
+   }
+  ]
+ },
+ {
+  "name": "21-invoices",
+  "url": "/invoices",
+  "clip": {
+   "x": 236,
+   "y": 0,
+   "w": 1188,
+   "h": 560
+  },
+  "pins": [
+   {
+    "sel": "main input"
+   },
+   {
+    "text": "Paid",
+    "sel": "a",
+    "side": "right"
+   }
+  ]
+ },
+ {
+  "name": "22-paid",
+  "url": "/counter?q=Faridah",
+  "before": "[...document.querySelectorAll('button')].find(b=>/^Take RM/.test(b.textContent))?.click(); true",
+  "wait": 4500,
+  "clip": {
+   "x": 924,
+   "y": 322,
+   "w": 516,
+   "h": 560
+  },
+  "display": 300,
+  "pins": [
+   {
+    "text": "Payment taken",
+    "sel": "h2",
+    "n": "A"
+   },
+   {
+    "text": "Print receipt",
+    "sel": "a",
+    "side": "right",
+    "n": "B"
+   },
+   {
+    "text": "WhatsApp receipt",
+    "sel": "a",
+    "n": "C"
+   },
+   {
+    "text": "Next family",
+    "sel": "a",
+    "n": "D"
+   },
+   {
+    "text": "Taken today",
+    "sel": "h2",
+    "n": "E"
+   }
+  ]
+ }
+]

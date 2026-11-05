@@ -103,17 +103,18 @@ export default async function TeacherPage({ params, searchParams }: { params: Pr
       </div>}
       {pay && (() => {
         const state = teacherPayState(calc, month, currentMonth());
-        const label = { setup: "Pay rules incomplete", approve: "To approve", unpaid: "Approved · not paid", paid: `Paid ${calc.approved?.settlement ? formatDateShort(calc.approved.settlement.date) : ""}`, projected: "Month not started" }[state];
-        const tone = { setup: "danger", approve: "warning", unpaid: "info", paid: "success", projected: undefined }[state];
+        const label = { setup: "Pay rules incomplete", approve: "To approve", unpaid: "Approved · not paid", paid: `Paid ${calc.approved?.settlement ? formatDateShort(calc.approved.settlement.date) : ""}`, running: "Month still running", projected: "Month not started" }[state];
+        const tone = { setup: "danger", approve: "warning", unpaid: "info", paid: "success", running: undefined, projected: undefined }[state];
         const done = (step: number) => state === "paid" ? true : state === "unpaid" ? step < 3 : false;
         const current = state === "unpaid" ? 3 : state === "paid" ? 0 : 1;
+        const approveForm = <ActionForm action={approveTeacherStatement} submit={`Approve ${formatRM(calc.payable)}`}><input type="hidden" name="teacherId" value={id} /><input type="hidden" name="month" value={month} /><input type="hidden" name="fingerprint" value={calc.fingerprint} /><label className="flex items-start gap-2 text-sm"><input type="checkbox" name="confirm" value="yes" required className="mt-1 h-4 w-4 accent-brand" />I’ve checked {teacher.name}’s students, fees and pay rules for {monthName(month)} (listed below).</label></ActionForm>;
         return <section id="teacher-statement" className="ops-card overflow-hidden">
           <div className="pay-head"><div><h2>{monthName(month)} pay</h2><p>{teacher.name} · {org.name}</p></div><span className="ops-pill" data-tone={tone}>{label}</span></div>
           <ol className="pay-steps" aria-label="Pay steps">
             {[["Check students and earnings", 1], ["Approve", 2], ["Record payout", 3]].map(([text, step]) => <li key={step} data-done={done(step as number)} data-current={current === step || (current === 1 && step === 2)}><span>{done(step as number) ? "✓" : step}</span>{text}</li>)}
           </ol>
           <div className="ops-statement-grid p-5"><div className="space-y-3 text-sm">
-            <p className="pay-total">{calc.issues.length ? "—" : formatRM(calc.payable)}<small>{calc.approved ? "approved earnings" : "earned so far"}</small></p>
+            <p className="pay-total">{calc.issues.length ? "—" : formatRM(calc.payable)}<small>{calc.approved ? "approved earnings" : state === "running" ? "earned so far" : `earned in ${monthName(month)}`}</small></p>
             <div className="flex justify-between"><span>{calc.mode === "SALARY" ? "Monthly salary" : "Commission on subject fees"}</span><strong>{calc.issues.length ? "Needs setup" : formatRM(calc.gross)}</strong></div>
             <div className="flex justify-between"><span>Corrections</span><span>{formatRM(calc.adjustment)}</span></div>
             {calc.approved?.adjustments.map(a => <p key={a.id} className="text-xs text-muted">{formatRM(a.amount)} · {a.reason} · {formatDateShort(a.createdAt)}</p>)}
@@ -128,7 +129,11 @@ export default async function TeacherPage({ params, searchParams }: { params: Pr
           <div className="pay-action">
             {state === "setup" && <div className="space-y-2"><p className="text-sm font-medium text-danger">This teacher’s pay can’t be worked out yet.</p><p className="text-sm">{calc.issues.join(" ")}</p>{!access.ownId && <Link className="ops-button-primary" href={profileHref("setup", "rules")}>Set pay rules</Link>}</div>}
             {state === "projected" && <p className="text-sm text-muted">{monthName(month)} hasn’t started yet. Pay can be approved once the month is under way.</p>}
-            {state === "approve" && (access.canStatements && calc.mode !== "INACTIVE" ? <ActionForm action={approveTeacherStatement} submit={`Approve ${formatRM(calc.payable)}`}><input type="hidden" name="teacherId" value={id} /><input type="hidden" name="month" value={month} /><input type="hidden" name="fingerprint" value={calc.fingerprint} /><label className="flex items-start gap-2 text-sm"><input type="checkbox" name="confirm" value="yes" required className="mt-1 h-4 w-4 accent-brand" />I’ve checked {teacher.name}’s students, fees and pay rules for {monthName(month)} (listed below).</label></ActionForm>
+            {state === "running" && <div className="space-y-3"><p className="text-sm">{monthName(month)} is still running, so this is pay earned so far. It’s approved after the month ends, once students who join or leave are counted.</p>
+              {access.canStatements && calc.mode !== "INACTIVE" && <details><summary className="ops-link cursor-pointer text-sm">Approve early anyway</summary><div className="pt-3">{approveForm}</div></details>}</div>}
+            {state === "approve" && (access.canStatements && calc.mode !== "INACTIVE" ? <div className="space-y-3">
+              {classStats.held === 0 && <p className="ops-banner" data-tone="warning">No classes are recorded for {teacher.name} in {monthName(month)}. If they taught, check attendance before approving.</p>}
+              {approveForm}</div>
               : <p className="text-sm text-muted">Waiting for approval by finance staff.</p>)}
             {state === "unpaid" && (access.canStatements ? <div className="space-y-4"><div><h3 className="font-semibold">Record the payout</h3><p className="ops-note mt-1">Use this after you’ve paid the teacher. It records the payment; it doesn’t send money.</p></div>
               <div className="max-w-xl"><SettlementForm key={crypto.randomUUID()} statementId={calc.approved!.id} payable={calc.payable} held={held} date={currentDate()} requestKey={crypto.randomUUID()} /></div>

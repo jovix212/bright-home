@@ -18,6 +18,7 @@ import assert from "node:assert/strict";
 import type { Prisma } from "../src/generated/prisma/client";
 import { calculateTeacher, currentMonth, currentDate, shiftMonth, roundMoney, invoiceBalance } from "../src/lib/teacher-calculation";
 import { eligibleMonth } from "../src/lib/tuition-calculation";
+import { normaliseStaffPermissions, STAFF_PRESETS } from "../src/lib/permission-registry";
 
 const QA_DB = "bright_home_qa_20261015";
 const QA_PASSWORD = "local-qa-only";
@@ -127,6 +128,11 @@ async function main() {
         bankName: "Demo Bank Berhad", bankAccountName: "Pusat Tuisyen Integriti Jaya", bankAccountNumber: "0000 0000 0000", logoUrl: "", parentPortalEnabled: false,
       } });
       const staff = await tx.user.create({ data: { email: "office@qa.test", name: "Nur Liyana", role: "STAFF", password: hash(QA_PASSWORD) } });
+      // Staff permissions are shared by every staff account: start them on the Front desk preset
+      // so the office login can take payments and see who owes.
+      const frontDesk = await tx.permission.findMany({ where: { key: { in: normaliseStaffPermissions([...STAFF_PRESETS[0].keys]) } }, select: { id: true } });
+      await tx.rolePermission.deleteMany({ where: { role: "STAFF" } });
+      await tx.rolePermission.createMany({ data: frontDesk.map(p => ({ role: "STAFF", permissionId: p.id })) });
       const teacherUser = await tx.user.create({ data: { email: "teacher@qa.test", name: "Mr Wong Kah Wai", role: "TEACHER", password: hash(QA_PASSWORD) } });
 
       const subjectId: Record<string, string> = {};

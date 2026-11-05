@@ -57,3 +57,17 @@ export function normaliseStaffPermissions(keys: string[]) {
   if (TEACHER_MANAGEMENT_KEYS.some(k => result.has(k))) result.add("teacher.view");
   return [...result];
 }
+
+/**
+ * Starting points for the shared Staff permissions. Picking one replaces the
+ * ticked boxes; nothing is saved until "Save staff permissions". Keys for
+ * switched-off modules are dropped by normaliseStaffPermissions.
+ */
+const FRONT_DESK = ["student.create", "student.edit", "student.lifecycle", "account.manage", "student.outstanding.view", "attendance.manage", "parent.access.manage"];
+export const STAFF_PRESETS = [
+  { key: "front-desk", label: "Front desk", description: "Register students, take payments, see who owes, mark attendance", keys: FRONT_DESK },
+  { key: "finance", label: "Front desk + finance", description: "Also monthly billing, teacher pay, expenses and reports",
+    keys: [...FRONT_DESK, "invoice.monthly.create", "invoice.misc.add", "invoice.create", "invoice.status", "teacher.view", "teacher.statement.manage", "teacher.collection.manage", "expense.create", "expense.edit", "report.view", "data.export"] },
+  { key: "records", label: "Records only", description: "Student details, subjects and attendance; no money",
+    keys: ["student.create", "student.edit", "student.lifecycle", "student.subject.manage", "student.import", "attendance.manage"] },
+] as const;

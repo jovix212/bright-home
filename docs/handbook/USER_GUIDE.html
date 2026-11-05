@@ -3,187 +3,438 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Staff User Guide</title>
+<title>Staff Guide</title>
 <style>
-  @page { size: A4; margin: 16mm 15mm 18mm; }
-  :root { --ink: #172b3a; --muted: #586b79; --line: #dfe7ec; --brand: #147d72; --brand-soft: #e4f3ef; --warn: #895400; --warn-soft: #fbf1df; }
+  /* Archivo (SIL Open Font License), served from this folder so printing works offline. */
+  @font-face { font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-stretch: 62% 125%; src: url("fonts/archivo-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-stretch: 62% 125%; src: url("fonts/archivo-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  /* Same world as the app: calendar paper, ink rules, calendar red, almanac blue. */
+  @page { size: A4; margin: 14mm 14mm 17mm; @bottom-center { content: "Page " counter(page); font: 600 9pt "Archivo", Arial, sans-serif; color: #555; } }
+  @page :first { @bottom-center { content: none; } }
+  :root { --ink: #111; --muted: #555; --line: #e2e2e0; --soft: #f4f4f2; --red: #d71920; --blue: #1d4fa0; --green: #1f6f3a; }
   * { box-sizing: border-box; }
-  body { font-family: "Geist", -apple-system, "Segoe UI", Inter, Arial, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.55; margin: 0 auto; max-width: 780px; padding: 24px; }
-  h1 { font-size: 26pt; letter-spacing: -.02em; margin: 0 0 6px; line-height: 1.1; }
-  h2 { font-size: 15pt; margin: 30px 0 8px; padding-top: 14px; border-top: 2px solid var(--brand); break-after: avoid; }
-  h3 { font-size: 11.5pt; margin: 18px 0 6px; break-after: avoid; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: "Archivo", -apple-system, "Segoe UI", Arial, sans-serif; color: var(--ink); background: #fff; font-size: 11pt; line-height: 1.55; margin: 0 auto; max-width: 820px; padding: 0 20px 48px; }
+  h1, h2, h3 { line-height: 1.15; break-after: avoid; break-inside: avoid; }
+  h2 { font-size: 20pt; font-weight: 800; margin: 36px 0 6px; padding-top: 10px; border-top: 2px solid var(--ink); }
+  h2 .part { display: block; font-size: 10pt; font-weight: 700; letter-spacing: .08em; color: var(--red); margin-bottom: 4px; }
+  h3, h2.sub { font-size: 13.5pt; font-weight: 700; margin: 24px 0 6px; padding-top: 0; border-top: 0; }
   p { margin: 6px 0; }
-  ol, ul { margin: 6px 0 6px 20px; padding: 0; } li { margin: 3px 0; }
+  .lead { font-size: 12pt; color: var(--muted); }
+  ul, ol { margin: 6px 0 6px 22px; padding: 0; } li { margin: 4px 0; }
+  a { color: var(--blue); }
+  b { font-weight: 700; }
+  .btn { display: inline-block; font-size: 9.5pt; font-weight: 700; padding: 1px 7px; border: 1px solid var(--ink); white-space: nowrap; }
+  .btn.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .owed { color: var(--red); font-weight: 700; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  .cover { margin: 0 -20px 22px; }
+  .cover .tab { background: var(--red); color: #fff; font-weight: 800; font-stretch: 75%; font-size: 30pt; letter-spacing: .05em; padding: 14px 24px 10px; line-height: 1; }
+  .cover .body { padding: 24px 24px 20px; border-bottom: 2px solid var(--ink); }
+  .cover h1 { font-size: 38pt; font-weight: 800; margin: 0 0 8px; letter-spacing: -.01em; }
+  .cover .meta { font-size: 9.5pt; color: var(--muted); margin-top: 12px; }
+
+  ol.steps { list-style: none; margin: 10px 0 12px; padding: 0; counter-reset: s; }
+  ol.steps > li { counter-increment: s; display: grid; grid-template-columns: 44px 1fr; gap: 0 10px; padding: 9px 0; border-top: 1px solid var(--line); break-inside: avoid; }
+  ol.steps > li::before { content: counter(s); font-weight: 800; font-stretch: 75%; font-size: 26pt; line-height: .9; color: var(--blue); }
+  ol.steps > li:first-child { border-top: 0; }
+
   figure { margin: 10px 0 14px; break-inside: avoid; }
-  figure img { width: 100%; border: 1px solid var(--line); border-radius: 8px; display: block; }
-  figcaption { font-size: 9pt; color: var(--muted); margin-top: 4px; }
-  .cover { padding: 40px 0 20px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
-  .cover p { color: var(--muted); font-size: 11.5pt; }
-  .tip { background: var(--brand-soft); border-radius: 8px; padding: 8px 12px; margin: 10px 0; break-inside: avoid; }
-  .warn { background: var(--warn-soft); border-radius: 8px; padding: 8px 12px; margin: 10px 0; break-inside: avoid; }
-  .tip b, .warn b { display: block; margin-bottom: 2px; }
-  table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 9.5pt; break-inside: avoid; }
+  .shot { position: relative; border: 1px solid var(--ink); line-height: 0; }
+  .shot img { width: 100%; display: block; }
+  .pin { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: var(--blue); color: #fff; font: 800 12pt/26px "Archivo", Arial, sans-serif; text-align: center; box-shadow: 0 0 0 3px #fff; }
+  figcaption { font-size: 10pt; color: var(--ink); margin-top: 6px; line-height: 1.5; }
+  .k { display: inline-block; min-width: 18px; height: 18px; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 800; font-size: 8.5pt; line-height: 18px; text-align: center; margin-right: 4px; }
+  .narrow { max-width: 420px; }
+  .phones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .phones .pin { width: 22px; height: 22px; margin: -11px 0 0 -11px; font-size: 10pt; line-height: 22px; }
+  .side { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
+
+  .note { border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line); padding: 8px 0 10px; margin: 12px 0; break-inside: avoid; }
+  .note > b:first-child { display: block; margin-bottom: 2px; }
+  .note.safe > b:first-child { color: var(--green); }
+  .note.careful { border-top-color: var(--red); }
+  .note.careful > b:first-child { color: var(--red); }
+  .address { font-size: 15pt; font-weight: 800; letter-spacing: .01em; }
+
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 10pt; break-inside: avoid; }
   th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { background: #f4f7f9; font-weight: 600; }
-  .toc { columns: 2; column-gap: 28px; font-size: 10pt; }
-  .toc a { color: var(--ink); text-decoration: none; } .toc li { break-inside: avoid; }
-  .pill { display: inline-block; font-size: 8.5pt; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: #eef3f6; }
+  th { border-bottom: 2px solid var(--ink); font-weight: 700; }
+  td:first-child { font-weight: 700; }
+  td.pg, th.pg { text-align: right; white-space: nowrap; width: 3.5em; font-variant-numeric: tabular-nums; }
+  .contents td { font-weight: 400; } .contents td:first-child { font-weight: 700; width: 3em; }
+  .check { margin: 8px 0; padding-left: 0; list-style: none; }
+  .check li { padding-left: 24px; position: relative; }
+  .check li::before { content: ""; position: absolute; left: 2px; top: 5px; width: 11px; height: 11px; border: 1.5px solid var(--ink); }
   .pagebreak { break-before: page; }
-  @media print { body { padding: 0; max-width: none; } a { color: inherit; text-decoration: none; } }
+  @media screen { p, li, figcaption, .note { max-width: 70ch; } }
+  @media print { body { padding: 0; max-width: none; } a { color: inherit; text-decoration: none; } .cover { margin: 0 0 22px; } }
+  @media (max-width: 600px) { body { font-size: 10.5pt; padding: 0 14px 32px; } .cover { margin: 0 -14px 20px; } .phones, .side { grid-template-columns: 1fr; } .pin { width: 20px; height: 20px; margin: -10px 0 0 -10px; font-size: 9pt; line-height: 20px; } }
 </style>
 </head>
 <body>
 
 <section class="cover">
-  <p style="margin:0;font-weight:600;color:var(--brand)">Pusat Tuisyen Integriti Jaya · Tuition centre system</p>
-  <h1>Staff user guide</h1>
-  <p>How to do the everyday work: billing, payments, students, teacher pay, attendance and expenses.</p>
-  <p style="font-size:9.5pt">Version 1 · 4 November 2026. Screenshots use made-up demo data, not real families.</p>
+  <div class="tab">STAFF GUIDE</div>
+  <div class="body">
+    <h1>How to use the centre system</h1>
+    <p class="lead">Written for your first day. You don't need computer experience: every job is shown step by step, with pictures.</p>
+    <p class="meta">Pusat Tuisyen Integriti Jaya · Tuition centre system · Version 3, 5 November 2026<br>All names and amounts in the pictures are made-up demo data, not real families.</p>
+  </div>
 </section>
 
-<h3>Contents</h3>
-<ol class="toc">
-  <li><a href="#start">Finding your way around</a></li>
-  <li><a href="#settle">Start of the day: "To settle"</a></li>
-  <li><a href="#billing">Issuing the monthly invoices</a></li>
-  <li><a href="#payment">Recording a payment</a></li>
-  <li><a href="#unpaid">Following up unpaid fees</a></li>
-  <li><a href="#students">Students: adding and updating</a></li>
-  <li><a href="#teachers">Teacher pay at month end</a></li>
-  <li><a href="#attendance">Attendance</a></li>
-  <li><a href="#expenses">Expenses and reports</a></li>
-  <li><a href="#settings">Settings (Super Admin)</a></li>
-  <li><a href="#know">Good to know</a></li>
-</ol>
-
-<h2 id="start">1. Finding your way around</h2>
-<p>Sign in with your email and password. The menu on the left has two workspaces:</p>
-<ul>
-  <li><b>Students</b>: everything about students and parents. Billing, payments, unpaid fees and student records.</li>
-  <li><b>Teachers</b>: everything about teachers. Pay, attendance, headcount and which teacher teaches whom.</li>
-</ul>
-<p>Switch with the two buttons at the top of the menu. Each button shows how many things are waiting, e.g. <span class="pill">5 to settle</span>. <b>Reports</b>, <b>Expenses</b> and <b>Settings</b> are under "Centre" and appear in both.</p>
-<div class="tip"><b>Tip</b>On a smaller screen the menu shrinks to icons. Hover over it, or tap the logo, to open it. The pin button at the top keeps it open or closed.</div>
-
-<h2 id="settle">2. Start of the day: "To settle"</h2>
-<p>When you sign in you land on <b>Students → To settle</b>. It lists what needs doing today, most urgent first. Each line has one button that takes you straight to the fix.</p>
-<figure><img src="images/01-students-to-settle.jpg" alt="Students To settle page"><figcaption>The bar at the top shows how far the month has got: how many students are invoiced, and how much of the month's fees has been collected.</figcaption></figure>
+<h2 class="sub" style="margin-top:0">Which parts do I read?</h2>
 <table>
-  <tr><th>Line</th><th>What it means</th><th>Button</th></tr>
-  <tr><td>Can't be billed</td><td>Something stops a student's invoice, usually a subject with no fee set.</td><td>Fix now</td></tr>
-  <tr><td>Invoices ready to issue</td><td>Students whose fees are worked out but not yet invoiced this month.</td><td>Review and issue</td></tr>
-  <tr><td>Families owe 2 months or more</td><td>Parents to remind.</td><td>See who owes</td></tr>
-  <tr><td>Active students with no subjects</td><td>They won't be billed until subjects are added.</td><td>Add subjects</td></tr>
-  <tr><td>New students this week</td><td>Check their details and parent contact.</td><td>Check</td></tr>
-  <tr><td>New remarks</td><td>Teachers or colleagues left a note you haven't read. The newest also appear in the <b>New remarks</b> box on the right.</td><td>Read</td></tr>
+  <tr><th>You are…</th><th>Read</th></tr>
+  <tr><td>Office staff (front desk)</td><td>Part 1, Part 2, Part 3 and Part 7. Part 4 when the owner asks you to do monthly work.</td></tr>
+  <tr><td>A teacher</td><td>Part 2 "Before you start", then Part 5 only.</td></tr>
+  <tr><td>The centre owner (Super Admin)</td><td>Everything. Part 6 is only for you.</td></tr>
 </table>
-<p>The <b>Teachers</b> workspace has its own "To settle" page for teacher pay (see section 7).</p>
 
-<h2 id="billing" class="pagebreak">3. Issuing the monthly invoices</h2>
-<p>Go to <b>Students → Monthly billing</b>. Everyone's fees for the month are worked out as soon as the page opens, from each student's subjects and the subject fees.</p>
-<figure><img src="images/02-monthly-billing.jpg" alt="Monthly billing page"><figcaption>Children who share a parent's mobile number are grouped as one family. "Balance after invoice" shows what the family will owe once this month is added.</figcaption></figure>
-<ol>
-  <li>Check the month at the top right (use ‹ › to move between months).</li>
-  <li>All students who are ready are ticked. Untick anyone you want to hold back. Open a family to tick or untick a single child.</li>
-  <li>To add something extra (e.g. a workbook), click <b>Details / add charge</b> on that student and add the charge.</li>
-  <li>Click <b>Issue … invoices</b> at the bottom. Choose the issue date, an optional due date (quick buttons: 7 days, 14 days, end of month) and an optional note printed on every invoice.</li>
-  <li>Click <b>Issue</b>. Keep the window open until it says the invoices are issued.</li>
-</ol>
-<div class="tip"><b>Credit is used automatically</b>If a family paid extra before, that credit is applied to their oldest unpaid invoice when you issue. You don't need to do anything.</div>
-<h3>Fixing a student who can't be billed</h3>
-<p>Click the <b>Needs fixing</b> box (or "Fix now" on To settle). Each student shows what's wrong in plain words and a button to fix it: <b>Set the fee</b> opens Subject fees; <b>Fix subjects</b> opens the student's subjects without leaving the page. Once fixed, the student moves to Ready.</p>
-<figure><img src="images/03-needs-fixing.jpg" alt="Needs fixing view"><figcaption>Example: the new Art &amp; Colouring class has no fee set yet, so this student can't be billed until the fee is added.</figcaption></figure>
-<div class="warn"><b>Issuing twice is safe</b>A student can only have one invoice per month. If the page or the internet stops part-way, just issue again: nobody is billed twice.</div>
+<h2 class="sub">I want to…</h2>
+<table class="want">
+  <tr><th>I want to…</th><th>Where in the system</th><th class="pg">Page</th></tr>
+  <tr><td>Sign in for the first time</td><td>The centre's web address</td><td class="pg" data-pg="start">4</td></tr>
+  <tr><td>Take money from a parent</td><td>Counter (always)</td><td class="pg" data-pg="pay">7</td></tr>
+  <tr><td>See who hasn't paid</td><td>Counter, or Students → Unpaid fees</td><td class="pg" data-pg="owe">9</td></tr>
+  <tr><td>Register a new student</td><td>Students page → + Add student</td><td class="pg" data-pg="add">9</td></tr>
+  <tr><td>Change a student's details</td><td>Click the student's name → Edit profile</td><td class="pg" data-pg="record">11</td></tr>
+  <tr><td>Print an old receipt again</td><td>Students → Invoices &amp; receipts</td><td class="pg" data-pg="receipts">12</td></tr>
+  <tr><td>Leave a note about a student</td><td>Student's record → Remarks</td><td class="pg" data-pg="remarks">12</td></tr>
+  <tr><td>Make this month's invoices</td><td>Students → Monthly billing</td><td class="pg" data-pg="billing">13</td></tr>
+  <tr><td>Pay the teachers</td><td>Teachers → Teachers &amp; pay</td><td class="pg" data-pg="teachers">15</td></tr>
+  <tr><td>Record rent, bills or supplies</td><td>Expenses</td><td class="pg" data-pg="expenses">16</td></tr>
+  <tr><td>Mark who came to class (teachers)</td><td>Today → Mark attendance for a class</td><td class="pg" data-pg="forteachers">18</td></tr>
+  <tr><td>Give a new staff member a sign-in</td><td>Settings → Users &amp; Permissions</td><td class="pg" data-pg="admin">20</td></tr>
+  <tr><td>Fix a mistake</td><td>See the help table</td><td class="pg" data-pg="help">22</td></tr>
+</table>
 
-<h2 id="payment" class="pagebreak">4. Recording a payment</h2>
-<p>When a parent pays, go to <b>Students → Payments</b>. Type the student's name, the parent's name, the mobile number or the student ID, and click <b>Find</b>. Each match shows what they owe.</p>
-<figure><img src="images/04-payments-find.jpg" alt="Find who paid"><figcaption>Click "Record payment" next to the right student.</figcaption></figure>
-<p>The payment form opens. You can also open it from the student's record (the <b>Record payment</b> button on the Balance card) or from <b>Unpaid fees</b>.</p>
-<figure><img src="images/05-payment-form.jpg" alt="Payment form"><figcaption>Fill in the amount, date and method; "Fill oldest months first" spreads the money over the unpaid invoices for you.</figcaption></figure>
-<ol>
-  <li><b>Amount received</b>, <b>date</b> and <b>payment method</b> (Bank transfer, Online banking, DuitNow, Cash, TNG or Other).</li>
-  <li><b>Who has the money now?</b> Choose "The centre", or "A teacher" if a teacher collected cash in class (then pick the teacher).</li>
-  <li>Under <b>Which invoices does it pay?</b>, click <b>Fill oldest months first</b>, or type amounts yourself. Part-payments are fine.</li>
-  <li>Check "Still owed after this", then <b>Save payment</b>. A receipt is created; open it to print or save as PDF.</li>
-</ol>
-<div class="tip"><b>Paid too much?</b>Anything not used on an invoice is kept as credit and used automatically on the next invoice.</div>
+<h2 class="sub">Contents</h2>
+<table class="contents">
+  <tr><td>1</td><td>Nine words to know, and why you can't break it</td><td class="pg" data-pg="words">3</td></tr>
+  <tr><td>2</td><td>Before you start: signing in and out · Your screen explained</td><td class="pg" data-pg="start">4</td></tr>
+  <tr><td>3</td><td>Every day: payments, who owes, students, receipts, remarks</td><td class="pg" data-pg="pay">7</td></tr>
+  <tr><td>4</td><td>Once a month: invoices, teacher pay, expenses and reports</td><td class="pg" data-pg="billing">13</td></tr>
+  <tr><td>5</td><td>For teachers, on your phone</td><td class="pg" data-pg="forteachers">18</td></tr>
+  <tr><td>6</td><td>For the owner: sign-ins, permissions, setting up</td><td class="pg" data-pg="admin">20</td></tr>
+  <tr><td>7</td><td>Help! Something went wrong · First-week checklist</td><td class="pg" data-pg="help">22</td></tr>
+</table>
 
-<h2 id="unpaid">5. Following up unpaid fees</h2>
-<p><b>Students → Unpaid fees</b> lists everyone who owes, oldest first, with each unpaid month and amount. The boxes at the top filter by how overdue it is.</p>
-<figure><img src="images/06-unpaid-fees.jpg" alt="Unpaid fees"><figcaption>Colours show how overdue each month is. "Record payment" on a row opens the payment form for that student.</figcaption></figure>
-<p>To find a specific invoice or receipt, use <b>Find an invoice or receipt</b> at the top right (or <b>Invoices &amp; receipts</b> in the menu). Invoices show as <span class="pill">Unpaid</span>, <span class="pill">Paid</span> or <span class="pill">Draft</span>.</p>
+<!-- ───────────── PART 1 ───────────── -->
+<h2 id="words" class="pagebreak"><span class="part">PART 1</span>Nine words you'll see every day</h2>
+<p>The system uses a few words in a fixed way. Learn these and everything else is easier.</p>
+<table class="words">
+  <tr><th>Word</th><th>What it means here</th></tr>
+  <tr><td>Counter</td><td>The front-desk page. You find a family there and take their payment.</td></tr>
+  <tr><td>Invoice</td><td>The bill for one child for one month. Each child gets one invoice per month, listing their subjects and fees.</td></tr>
+  <tr><td>Issue</td><td>To make the month's invoices official. Issuing does not send them to parents.</td></tr>
+  <tr><td>Unpaid</td><td>An invoice the parent hasn't fully paid yet. Money still owed is always shown in <span class="owed">red</span>.</td></tr>
+  <tr><td>Receipt</td><td>Proof of a payment. One is made automatically every time you take money.</td></tr>
+  <tr><td>Family</td><td>Brothers and sisters who share the same parent mobile number. A parent can pay for all their children at once.</td></tr>
+  <tr><td>Credit</td><td>Money a parent paid in advance. It's used automatically on their next invoice.</td></tr>
+  <tr><td>To settle</td><td>Your to-do list. It shows what needs doing today, most urgent first.</td></tr>
+  <tr><td>Super Admin</td><td>The centre owner. The owner gives out sign-ins and can see and change everything.</td></tr>
+</table>
 
-<h2 id="students" class="pagebreak">6. Students: adding and updating</h2>
-<h3>Adding a student</h3>
-<p><b>Students → Students → + Add student</b>. Fill in the student's details (birth year is required; exact date of birth is optional), the parent's name and mobile, then their subjects. If the system thinks the student may already exist, it warns you before saving. Have a lot to add? Use <b>Import from Excel</b> with the template provided.</p>
-<h3>A student's record</h3>
-<p>Click any student's name to open their record. The four cards at the top answer the usual questions at a glance.</p>
-<figure><img src="images/07-student-record.jpg" alt="Student record"><figcaption>Balance (with Record payment), this month's fees, subjects and attendance. The tabs below hold the details.</figcaption></figure>
+<h2 class="sub">You can't break it</h2>
+<div class="note safe"><b>Three things that make the system safe to learn</b>
+<ul>
+  <li><b>Students, payments and receipts are never deleted.</b> Students who stop, old invoices and every change are kept, with who did it and when. Only the owner can remove an invoice that was made by mistake.</li>
+  <li><b>Pressing a button twice is safe.</b> If the internet is slow and you press <span class="btn">Take</span> or <span class="btn">Issue</span> again, nothing is recorded twice.</li>
+  <li><b>The system never sends messages or moves money by itself.</b> Issuing an invoice or taking a payment only records it. You decide what to print or send.</li>
+</ul></div>
+
+<!-- ───────────── PART 2 ───────────── -->
+<h2 id="start" class="pagebreak"><span class="part">PART 2</span>Before you start</h2>
+<div class="side">
+  <div>
+    <h3 style="margin-top:4px">Your centre's web address</h3>
+    <p class="address">bright-home-seven.vercel.app</p>
+    <p>Type it into Google Chrome on the office computer or on your phone, then save it as a bookmark. The name in the address comes from the system's setup; it is the right site. If it ever changes, the owner will tell you.</p>
+    <h3>Signing in</h3>
+    <ol class="steps">
+      <li><div>Type your <b>email</b>.</div></li>
+      <li><div>Type your <b>password</b>.</div></li>
+      <li><div>Press <span class="btn primary">Sign in</span>.</div></li>
+    </ol>
+  </div>
+  <figure class="narrow"><div class="shot"><img src="images/00-signin.jpg" alt="The sign-in page with email, password and Sign in button"><span class="pin" aria-hidden="true" style="left:21.4%;top:40.2%">1</span><span class="pin" aria-hidden="true" style="left:21.4%;top:53.8%">2</span><span class="pin" aria-hidden="true" style="left:21.4%;top:63.6%">3</span></div>
+    <figcaption>The numbers match the steps.</figcaption></figure>
+</div>
 <table>
-  <tr><th>Tab</th><th>Use it to</th></tr>
-  <tr><td>Subjects</td><td>Add or end a subject, change its start month, move the student up a year.</td></tr>
+  <tr><th>Question</th><th>Answer</th></tr>
+  <tr><td>Where do I get my email and password?</td><td>From the centre owner, who makes your sign-in.</td></tr>
+  <tr><td>I forgot my password</td><td>Ask the owner to set a new one. You can't reset it yourself.</td></tr>
+  <tr><td>It says my email is locked</td><td>After 5 wrong passwords, your email is locked for 15 minutes. Wait, then type carefully.</td></tr>
+  <tr><td>Why was I signed out?</td><td>For safety, you're signed out after a period of no activity. A message warns you one minute before. Just sign in again.</td></tr>
+</table>
+<div class="note careful"><b>Sign out when you leave the desk</b>Other people use the same computer. Press the sign-out button at the bottom left, next to your name (number 7 in the picture on the next page). On a phone, tap the <b>IJ</b> box first to open the menu.</div>
+
+<h2 id="screen" class="pagebreak"><span class="part">PART 2</span>Your screen, explained</h2>
+<p>After signing in, you arrive at the <b>Counter</b>: the front desk of the system.</p>
+<figure>
+  <div class="shot"><img src="images/01-tour.jpg" alt="The Counter page with the menu on the left"><span class="pin" aria-hidden="true" style="left:15.5%;top:2.7%">1</span><span class="pin" aria-hidden="true" style="left:14.9%;top:25.4%">2</span><span class="pin" aria-hidden="true" style="left:58.9%;top:6.3%">3</span><span class="pin" aria-hidden="true" style="left:18.3%;top:31.2%">4</span><span class="pin" aria-hidden="true" style="left:18.3%;top:52%">5</span><span class="pin" aria-hidden="true" style="left:65.8%;top:38.3%">6</span><span class="pin" aria-hidden="true" style="left:18.8%;top:96.5%">7</span></div>
+  <figcaption>
+    <span class="k">1</span> The red tab is <b>this month</b>, like the top of a wall calendar.
+    <span class="k">2</span> The <b>menu</b>. The page you're on is in bold.
+    <span class="k">3</span> <b>This week</b>: today has a box around it, and under each day is the money taken that day. Sundays are red.
+    <span class="k">4</span> <b>Search</b>: type who's at the counter.
+    <span class="k">5</span> Families who <b>owe for 2 months or more</b>.
+    <span class="k">6</span> Money <b>taken today</b>.
+    <span class="k">7</span> <b>Sign out</b>.
+  </figcaption>
+</figure>
+<h3>The menu</h3>
+<p>The two buttons at the top of the menu, <b>Students</b> and <b>Teachers</b>, switch between two lists of pages. A <span class="owed">red number</span> next to a page tells you how many things are waiting there. You only see the pages your sign-in is allowed to use.</p>
+<p><b>On a small screen</b> the menu shows small pictures only. Tap the <b>IJ</b> box at the top to open it with names.</p>
+
+<h3>To settle: your to-do list</h3>
+<p>Open <b>Students → To settle</b> (the page heading says <b>Students</b>). Each line says what needs doing and has one button that takes you to the fix. Not sure what to do next? Open this page.</p>
+<figure><div class="shot"><img src="images/05-to-settle.jpg" alt="To settle page"></div>
+  <figcaption>Each line shows how many, what it means, and one button. The bars at the top show how much of this month has been billed and collected.</figcaption></figure>
+
+<!-- ───────────── PART 3 ───────────── -->
+<h2 id="pay" class="pagebreak"><span class="part">PART 3 · EVERY DAY</span>3.1 Take a payment at the counter</h2>
+<p class="lead">A parent comes to the desk to pay. This is the job you'll do most. <b>For normal payments at the desk, use the Counter.</b> The special cases below say when to use a child's record instead.</p>
+<ol class="steps">
+  <li><div><b>Find the family.</b> In the box under "Who's at the counter?", type a child's name, the parent's name, the mobile number or the student ID (for example S0011). Press <span class="btn primary">Find</span>. If more than one family appears, click the right one.</div></li>
+  <li><div><b>Check what they owe.</b> Months that are not paid are <span class="owed">circled in red</span>, like a date circled on a calendar. The big red number is what the whole family owes.</div></li>
+  <li><div><b>Check the amount.</b> The full amount owed is already filled in. If the parent pays less, type the amount they gave you. The line underneath says which months it pays (oldest first).</div></li>
+  <li><div><b>Choose how they paid</b>: Cash, DuitNow, Bank transfer or TNG. Online banking and Other are under "More…". The system remembers your last choice.</div></li>
+  <li><div><b>Press <span class="btn primary">Take RM …</span></b>. The money is recorded and a receipt is made for each child.</div></li>
+</ol>
+<figure>
+  <div class="shot"><img src="images/02-family.jpg" alt="Family slip with owed months circled, and the Take payment panel"><span class="pin" aria-hidden="true" style="left:2.6%;top:10%">1</span><span class="pin" aria-hidden="true" style="left:45.5%;top:26.3%">2</span><span class="pin" aria-hidden="true" style="left:3.8%;top:41.7%">2</span><span class="pin" aria-hidden="true" style="left:62%;top:35.1%">3</span><span class="pin" aria-hidden="true" style="left:62%;top:55.7%">4</span><span class="pin" aria-hidden="true" style="left:62%;top:83.3%">5</span></div>
+  <figcaption>The numbers match the steps above (2 is shown twice: the family total and a circled month). Faridah binti Yusof has two children; both owe for September and October, so the family owes <span class="owed">RM 840</span>.</figcaption>
+</figure>
+
+<h3>After you press Take</h3>
+<p>The letters in the picture match this list.</p>
+<div class="side">
+  <div>
+    <p><span class="k">A</span> Check the amount and the payment method.</p>
+    <p><span class="k">B</span> One receipt per child. Click <b>Print receipt</b> to print it or save it as a PDF.</p>
+    <p><span class="k">C</span> <b>WhatsApp receipt to parent</b> opens WhatsApp with a ready message. Check it, then press send yourself.</p>
+    <p><span class="k">D</span> <b>Next family</b> clears the screen for the next parent.</p>
+    <p><span class="k">E</span> The payment now shows under <b>Taken today</b>.</p>
+  </div>
+  <figure><div class="shot"><img src="images/22-paid.jpg" alt="Payment taken with a receipt for each child"><span class="pin" aria-hidden="true" style="left:9.3%;top:7.8%">A</span><span class="pin" aria-hidden="true" style="left:93.8%;top:28.8%">B</span><span class="pin" aria-hidden="true" style="left:9.3%;top:46.6%">C</span><span class="pin" aria-hidden="true" style="left:9.3%;top:55.1%">D</span><span class="pin" aria-hidden="true" style="left:5.2%;top:68.7%">E</span></div></figure>
+</div>
+
+<h3>Special cases</h3>
+<table>
+  <tr><th>If…</th><th>Do this</th></tr>
+  <tr><td>They paid on another day (for example a bank transfer last night)</td><td>Click <b>Another day</b> next to "Received" and choose the date.</td></tr>
+  <tr><td>A teacher collected the cash in class</td><td>Tick <b>A teacher took this money in class</b>. Choose the teacher, and say whether the teacher still has the money or gave it to the office.</td></tr>
+  <tr><td>There's a bank or DuitNow reference</td><td>Open <b>Add a reference or note</b> and type it in.</td></tr>
+  <tr><td>A new student pays before their first invoice</td><td>The Counter shows nothing owed yet. Open the child's record and press <b>Record payment</b> on the Balance box. The money is kept as credit and used automatically when the month's invoice is issued.</td></tr>
+  <tr><td>The parent pays for only one of their children</td><td>The Counter shares family money across all the children, oldest month first. To pay for one child only, open that child's record and press <b>Record payment</b>.</td></tr>
+  <tr><td>The parent pays more than they owe</td><td>The Counter takes up to what the family owes. For the extra, open one child's record and press <b>Record payment</b> on the Balance box; the extra is kept as credit.</td></tr>
+  <tr><td>The parent asks for a discount or a refund</td><td>The system doesn't do discounts or refunds by itself. Take only what they pay and tell the owner.</td></tr>
+  <tr><td>You pressed Take and nothing happened</td><td>Wait a few seconds. If you press it again, the payment is still recorded only once.</td></tr>
+</table>
+
+<h2 id="owe" class="pagebreak"><span class="part">EVERY DAY</span>3.2 See who hasn't paid</h2>
+<p>The Counter always shows families who owe for <b>2 months or more</b>. For everyone who owes, open <b>Students → Unpaid fees</b>.</p>
+<figure><div class="shot"><img src="images/08-unpaid.jpg" alt="Unpaid fees, families two months or more behind"><span class="pin" aria-hidden="true" style="left:2.6%;top:24.1%">1</span><span class="pin" aria-hidden="true" style="left:4.1%;top:66.5%">2</span><span class="pin" aria-hidden="true" style="left:97.8%;top:75%">3</span></div>
+  <figcaption><span class="k">1</span> Six boxes: <b>All unpaid</b>, then how old the debt is (current month, 1, 2, 3, over 3 months). Click one to show only those months.
+  <span class="k">2</span> Brothers and sisters are listed together under their parent, with the family total.
+  <span class="k">3</span> <b>Record payment</b> for one child.</figcaption></figure>
+<p>Remind parents by phone or WhatsApp: the mobile number is on every row. When they come to pay, use the <b>Counter</b>.</p>
+
+<h2 id="add"><span class="part">EVERY DAY</span>3.3 Register a new student</h2>
+<ol class="steps">
+  <li><div>In the menu, click <b>Students</b> (under Student operations), then <span class="btn primary">+ Add student</span>. The form has three tabs: <b>Details &amp; mobile</b>, <b>Subjects &amp; teaching</b>, <b>Review</b>.</div></li>
+  <li><div><b>Details &amp; mobile</b>: fill in <b>Full name</b>, <b>Birth year</b> and <b>Standard / form</b>. Anything marked "(optional)" can be left empty.</div></li>
+  <li><div>Fill in <b>Parent name</b> and <b>Parent mobile</b>. Type the mobile carefully: children with the same number become one family.</div></li>
+  <li><div>Under <b>Registration</b>, leave the starting status as <b>New</b>. Set <b>Marketing permission</b> to what the parent agreed to (if you don't know, leave "not allowed").</div></li>
+  <li><div>Click <b>Continue to subjects</b>. If the student may already exist, the system warns you. Check before saving a second record.</div></li>
+  <li><div><b>Subjects &amp; teaching</b>: choose the subjects and the month they start, then save. You never type prices. On <b>Review</b>, check everything.</div></li>
+</ol>
+<figure><div class="shot"><img src="images/10-add.jpg" alt="Add student form"><span class="pin" aria-hidden="true" style="left:2.6%;top:25.5%">1</span><span class="pin" aria-hidden="true" style="left:28.3%;top:38.4%">2</span><span class="pin" aria-hidden="true" style="left:50.5%;top:83.7%">3</span></div>
+  <figcaption><span class="k">1</span> The three tabs. <span class="k">2</span> The student's details. <span class="k">3</span> The parent's mobile. No time to finish? Click <b>Save and finish later</b>; it keeps what you typed.</figcaption></figure>
+<div class="note"><b>Many students to add?</b>Use <b>Import from Excel</b> on the Students page. Download the template, fill it in and upload it. The system shows any problems before anything is saved.</div>
+
+<h2 id="record" class="pagebreak"><span class="part">EVERY DAY</span>3.4 Look up a student and change their details</h2>
+<p>Click any student's name (on Students, the Counter or Unpaid fees) to open their record.</p>
+<figure><div class="shot"><img src="images/09-record.jpg" alt="Student record"><span class="pin" aria-hidden="true" style="left:4.2%;top:43.3%">1</span><span class="pin" aria-hidden="true" style="left:86.3%;top:12.2%">2</span><span class="pin" aria-hidden="true" style="left:86.4%;top:59%">3</span><span class="pin" aria-hidden="true" style="left:9.7%;top:90.8%">4</span></div>
+  <figcaption><span class="k">1</span> What they owe, with <b>Record payment</b>.
+  <span class="k">2</span> <b>Change status</b>: when a student stops or comes back.
+  <span class="k">3</span> <b>Edit profile</b>: change name, school, parent mobile and so on.
+  <span class="k">4</span> The tabs with the details.</figcaption></figure>
+<ol class="steps">
+  <li><div><b>To change details</b>: click <b>Edit profile</b>, change what's wrong, then save. The old value is kept in History.</div></li>
+  <li><div><b>When a student stops or comes back</b>: click <b>Change status</b>, choose (for example) <i>Temporary stop</i> or <i>Withdrawn</i>, and give a date and reason. Nothing is deleted. If they come back, use the same record.</div></li>
+</ol>
+<table>
+  <tr><th>Tab</th><th>Use it to…</th></tr>
+  <tr><td>Subjects</td><td>Add or end a subject, or move the student up to the next form.</td></tr>
   <tr><td>Account</td><td>See every invoice, receipt and payment.</td></tr>
-  <tr><td>Family</td><td>See brothers and sisters (same parent mobile) and create a parent link, if turned on.</td></tr>
-  <tr><td>Attendance</td><td>See every class the student was marked for.</td></tr>
-  <tr><td>Remarks</td><td>Leave a note for the teachers, or for staff only. Notes you haven't read are marked <b>New</b>; opening the tab marks them read.</td></tr>
-  <tr><td>History</td><td>See every change made to the record: who, when, old and new value.</td></tr>
+  <tr><td>Family</td><td>See brothers and sisters, and (if the owner has switched it on) make a private link for the parent.</td></tr>
+  <tr><td>Attendance</td><td>See every class they were marked for.</td></tr>
+  <tr><td>Remarks</td><td>Read or leave notes (see 3.6).</td></tr>
+  <tr><td>History</td><td>See every change, who made it and when.</td></tr>
 </table>
-<h3>When a student stops or comes back</h3>
-<p>Use <b>Change status</b> (top right of the record): Temporary stop, Withdrawn, Graduated and so on. Give a date and reason. You can end their subjects from a chosen month. <b>Nothing is deleted</b>: the record, invoices and history stay, and the same record is reused if they come back.</p>
-<h3>Finding students</h3>
-<p>The Students list has a search box and filters for form, subject and teacher; they apply as soon as you choose. <b>More filters</b> has birth year, status and marketing permission. <b>Parents &amp; families</b> groups children under each parent. <b>Export Excel</b> exports exactly what's on screen.</p>
 
-<h2 id="teachers" class="pagebreak">7. Teacher pay at month end</h2>
-<p>Teachers are paid after the month ends. Open the <b>Teachers</b> workspace: its "To settle" page shows last month's pay by default.</p>
-<figure><img src="images/08-teachers-to-settle.jpg" alt="Teachers To settle"><figcaption>The bar shows how many statements are approved and how much has been paid out. On the right: students taught this month and the classes recorded this week.</figcaption></figure>
-<p>Pay has three steps for each teacher: <b>check → approve → record payout</b>.</p>
-<h3>Step 1 and 2: check and approve</h3>
-<p>Go to <b>Teachers &amp; pay</b>. Each teacher shows a pay status: <span class="pill">To approve</span>, <span class="pill">Approved · not paid</span> or <span class="pill">Paid</span>. Click a teacher's name to see their full statement: students, fees and earnings.</p>
-<figure><img src="images/09-teachers-pay-list.jpg" alt="Teachers pay list"><figcaption>To approve several at once: tick the teachers you've checked, tick the confirmation and click "Approve ticked statements".</figcaption></figure>
-<p>Once approved, a month's earnings are saved and won't change, even if subjects or fees change later. To change an approved amount, add a <b>correction</b> with a reason.</p>
-<h3>Step 3: record the payout</h3>
-<p>After you've paid the teacher (bank transfer or cash), open their <b>Pay &amp; settlement</b> tab and fill in <b>Record the payout</b>.</p>
-<figure><img src="images/10-teacher-payout.jpg" alt="Record the payout"><figcaption>If the teacher is holding parents' cash, you can keep it back from their pay: here RM 430 is kept, so the centre pays RM 800.</figcaption></figure>
-<div class="warn"><b>Recording a payout doesn't send money</b>It only records a payment you have already made. Pay the teacher first, then record it.</div>
-<h3>Cash a teacher collects from parents</h3>
-<p>Record the payment as usual and choose "A teacher" under <b>Who has the money now?</b>. The teacher's page shows how much parent money they still hold. When they hand it to the office, use <b>Record money the teacher handed to the centre</b>, or keep it back from their next payout.</p>
-<h3>Setting up a teacher</h3>
-<p><b>Teachers &amp; pay → Add teacher</b>, then on the teacher's <b>Setup</b> tab: their subjects, pay (monthly salary or commission % by subject and form) and, if needed, a sign-in so they can see their own students and pay. Assign students to teachers with <b>Teaching assignments</b>.</p>
+<h2 id="receipts"><span class="part">EVERY DAY</span>3.5 Find or print an old receipt</h2>
+<ol class="steps">
+  <li><div>Go to <b>Students → Invoices &amp; receipts</b>.</div></li>
+  <li><div>Type the child's name or the invoice number in the search box. Click <b>Paid</b> to see only receipts.</div></li>
+  <li><div>Open the receipt and use <b>Print</b> (or save as PDF).</div></li>
+</ol>
+<figure><div class="shot"><img src="images/21-invoices.jpg" alt="Invoices and receipts list"><span class="pin" aria-hidden="true" style="left:56.5%;top:27.3%">1</span><span class="pin" aria-hidden="true" style="left:38.2%;top:27.3%">2</span></div>
+  <figcaption><span class="k">1</span> Search. <span class="k">2</span> Show only paid invoices (receipts). Each payment's receipt is also on the child's record → <b>Account</b>.</figcaption></figure>
 
-<h2 id="attendance" class="pagebreak">8. Attendance</h2>
-<p><b>Teachers → Attendance</b> lists the classes recorded this month and how many students came.</p>
-<figure><img src="images/11-attendance.jpg" alt="Attendance list"><figcaption>To record a class, use "Record a class" on the right: teacher, class, date and type. Tick "Taught by a replacement teacher" if someone else covered it.</figcaption></figure>
-<p>The class roster opens. Tap <b>Present</b>, <b>Late</b>, <b>Absent</b> or <b>Excused</b> for each student, or use <b>Mark everyone else present</b>, then <b>Save attendance</b>.</p>
-<figure><img src="images/12-attendance-sheet.jpg" alt="Marking attendance"><figcaption>Teachers with a sign-in can mark their own classes. A class can also be marked as cancelled with a reason.</figcaption></figure>
-<div class="tip"><b>Attendance doesn't change fees or pay</b>Replacement classes are listed on teacher statements so you can add a correction if the replacement teacher should be paid extra.</div>
+<h2 id="remarks"><span class="part">EVERY DAY</span>3.6 Leave a note about a student</h2>
+<ol class="steps">
+  <li><div>Open the student's record and click the <b>Remarks</b> tab.</div></li>
+  <li><div>Type your note. Choose who can see it: <b>staff and the student's teachers</b>, or <b>staff only</b>.</div></li>
+  <li><div>Click <b>Add remark</b>. Teachers see new notes on their Today page.</div></li>
+</ol>
 
-<h2 id="expenses">9. Expenses and reports</h2>
-<p><b>Expenses</b> (under Centre): click <b>+ Record expense</b> for rent, bills, supplies and so on. Use <b>This month</b> / <b>Last month</b> to see a period, and <b>Export Excel</b> for your accountant. Teacher pay is recorded under Teachers, so don't enter it again here.</p>
-<figure><img src="images/13-expenses.jpg" alt="Expenses"><figcaption>Expenses for the selected dates, newest first.</figcaption></figure>
-<p><b>Reports</b> has one tab per question: overview, enrolment and subjects, teachers, billing and collections, profit &amp; loss (fees less teacher pay less expenses, a management view rather than formal accounts) and teacher earnings. Change the month and the report updates. Profit &amp; loss has three views: <b>Daily</b> (money received and paid out on each day of the month), <b>Monthly</b> and <b>Yearly</b> (each month of the year with a total). Use <b>Export</b> to download <b>Excel</b>, <b>CSV</b> or <b>PDF</b>, or <b>Print</b> for a paper copy.</p>
-<p><b>What teachers see.</b> A teacher signs in to their own <b>Today</b> page: marking attendance, their students and subjects, and their monthly pay. They don't see other teachers, fees or the centre's money. Student records and invoices appear only if you give that teacher billing access.</p>
-<p><b>Teachers and remarks.</b> A teacher sees new notes from the office on their <b>Today</b> page and can reply there. They see only notes marked for teachers, never "Staff only" ones, and only for students they teach.</p>
+<!-- ───────────── PART 4 ───────────── -->
+<h2 id="billing" class="pagebreak"><span class="part">PART 4 · ONCE A MONTH</span>4.1 Issue the monthly invoices</h2>
+<p class="lead">Usually done in the first days of the month. The system works out every child's fees.</p>
+<ol class="steps">
+  <li><div>Open <b>Students → Monthly billing</b>. Check the <b>month</b> at the top right.</div></li>
+  <li><div>Look at the <b>Needs fixing</b> box. If it isn't 0, click it and fix each student first (see below).</div></li>
+  <li><div>Everyone ready is ticked. <b>Untick</b> any child you don't want to invoice this month.</div></li>
+  <li><div>Click <span class="btn primary">Issue … invoices</span> at the bottom. Choose the issue date and, if you want, a due date and a note. Click <b>Issue</b> and wait for the message that the invoices are issued.</div></li>
+</ol>
+<figure>
+  <div class="shot"><img src="images/06-billing.jpg" alt="Monthly billing"><span class="pin" aria-hidden="true" style="left:76.4%;top:8.1%">1</span><span class="pin" aria-hidden="true" style="left:49.5%;top:20.5%">2</span><span class="pin" aria-hidden="true" style="left:4.4%;top:58.6%">3</span><span class="pin" aria-hidden="true" style="left:78.6%;top:96%">4</span></div>
+  <figcaption>The numbers match the steps above. Click the arrow next to a parent's name to see each child. "Balance after invoice" is what the family will owe after this month.</figcaption>
+</figure>
+<h3>Fixing a student who "needs fixing"</h3>
+<p>Each student in the list says what's wrong, with a button to fix it. Usually it's a new subject with no fee yet: the button <b>Set the fee</b> opens Subject fees. After the fix, the student moves to "Ready".</p>
+<figure><div class="shot"><img src="images/07-fixing.jpg" alt="Needs fixing list"></div></figure>
+<div class="note safe"><b>Good to know</b>Each child gets only one invoice per month, so issuing again is safe. Credit from earlier payments is used automatically.</div>
+<div class="note"><b>Invoice wrong after issuing?</b>Don't take a payment to "fix" it. Tell the owner: a wrong invoice is corrected with an extra charge, or removed by the owner.</div>
 
-<h2 id="settings">10. Settings (Super Admin)</h2>
+<h2 id="teachers" class="pagebreak"><span class="part">ONCE A MONTH</span>4.2 Pay the teachers</h2>
+<p class="lead">Teachers are paid after the month ends. Two new words:</p>
+<table class="words">
+  <tr><td>Statement</td><td>A teacher's pay for one month: their students, fees and earnings.</td></tr>
+  <tr><td>Payout</td><td>A note that you have paid a teacher. Recording it does not send money.</td></tr>
+</table>
+<figure><div class="shot"><img src="images/12-tpay.jpg" alt="Teachers and pay list"><span class="pin" aria-hidden="true" style="left:2.6%;top:40.7%">1</span><span class="pin" aria-hidden="true" style="left:53.7%;top:71.7%">2</span></div>
+  <figcaption><span class="k">1</span> Filter by pay status: To approve, Approved · not paid, Paid. <span class="k">2</span> Open a teacher's statement. This month can't be approved until it ends, so the list opens on last month.</figcaption></figure>
+<ol class="steps">
+  <li><div>Switch the menu to <b>Teachers</b> and open <b>Teachers &amp; pay</b> (the page heading says <b>Teachers</b>). It opens on <b>last month</b>, the month that's ready to pay.</div></li>
+  <li><div>Click <b>Review &amp; approve</b> next to a teacher to open their statement.</div></li>
+  <li><div><b>Check</b> it. If you see a yellow warning (for example "No classes are recorded"), find out why first.</div></li>
+  <li><div>Tick <b>I've checked…</b> and click <span class="btn primary">Approve RM …</span>. The amount is now fixed. To change it later, the owner adds a correction with a reason.</div></li>
+  <li><div>Pay the teacher (bank transfer or cash) <b>outside the system</b>. Then come back and fill in <b>Record payout</b> on the same page.</div></li>
+</ol>
+<figure><div class="shot"><img src="images/13-statement.jpg" alt="A teacher's pay statement"><span class="pin" aria-hidden="true" style="left:2.7%;top:17.1%">A</span><span class="pin" aria-hidden="true" style="left:4.4%;top:29.2%">B</span><span class="pin" aria-hidden="true" style="left:4.4%;top:73.5%">C</span><span class="pin" aria-hidden="true" style="left:4.4%;top:82%">D</span><span class="pin" aria-hidden="true" style="left:4.4%;top:89.5%">E</span></div>
+  <figcaption>The letters are labels, not steps. <span class="k">A</span> The app's three pay steps. <span class="k">B</span> What the teacher earned. <span class="k">C</span> A warning to check. <span class="k">D</span> Tick to confirm. <span class="k">E</span> Approve.</figcaption></figure>
+<div class="note careful"><b>Pay first, then record</b>Recording a payout only notes a payment you have already made.</div>
+<p><b>A teacher hands over cash from parents:</b> open the teacher's <b>Pay &amp; settlement</b> tab and use <b>Record money the teacher handed to the centre</b>. Or take it off their next payout.</p>
+
+<h2 id="expenses"><span class="part">ONCE A MONTH</span>4.3 Expenses and reports</h2>
+<p><b>Expenses</b> (under Centre): click <b>+ Record expense</b> for rent, electricity, supplies and so on. Don't enter teacher pay here; it's already counted under Teachers.</p>
+<figure><div class="shot"><img src="images/16-expenses.jpg" alt="Expenses"></div>
+  <figcaption>Use <b>This month</b> / <b>Last month</b> to choose a period, and <b>Export Excel</b> for your accountant.</figcaption></figure>
+<p><b>Reports</b> (under Centre) answers questions like "how many students do we have?" and "did we make money this month?". Choose a tab and a month. <b>Profit &amp; loss</b> is fees minus teacher pay minus expenses: a guide for running the centre, not official accounts.</p>
+<figure><div class="shot"><img src="images/17-reports.jpg" alt="Reports overview"></div>
+  <figcaption>Reports → Overview for the chosen month. Use <b>Export</b> for Excel, CSV or PDF.</figcaption></figure>
+<div class="note"><b>Chinese names in PDF downloads</b>When you download a report as PDF, Chinese characters print as "?". Use the Excel download if you need them.</div>
+
+<!-- ───────────── PART 5 ───────────── -->
+<h2 id="forteachers" class="pagebreak"><span class="part">PART 5</span>For teachers, on your phone</h2>
+<p>Sign in with the email and password the owner gave you (see <b>Before you start</b>). You only see your own students, classes and pay.</p>
+<p><b>Your menu</b> shows small pictures on a phone. Tap the <b>IJ</b> box at the top to see their names. Your pay is under <b>My monthly pay</b> (also on Today as <b>My earnings at a glance</b>).</p>
+<h3>Mark attendance for a class</h3>
+<ol class="steps">
+  <li><div>On your <b>Today</b> page, tap <b>Mark attendance for a class</b>.</div></li>
+  <li><div>Choose the <b>class</b> and the <b>date</b>, then tap <b>Create class and mark attendance</b>. Forgot last week? Just choose last week's date.</div></li>
+  <li><div>Tap <b>Late</b>, <b>Absent</b> or <b>Excused</b> for any student who was not there on time. Then tap <b>Mark everyone else present</b>.</div></li>
+  <li><div>Tap <span class="btn primary">Save attendance</span>.</div></li>
+</ol>
+<div class="phones">
+  <figure><div class="shot"><img src="images/t01-today.jpg" alt="Today page on a phone"><span class="pin" aria-hidden="true" style="left:20.2%;top:19.2%">1</span><span class="pin" aria-hidden="true" style="left:14.8%;top:45%">2</span><span class="pin" aria-hidden="true" style="left:14.8%;top:66.1%">3</span></div>
+    <figcaption><span class="k">1</span> New notes from the office; reply here. <span class="k">2</span> Mark attendance. <span class="k">3</span> Your pay.</figcaption></figure>
+  <figure><div class="shot"><img src="images/t02-record.jpg" alt="Choosing a class and date on a phone"><span class="pin" aria-hidden="true" style="left:20.2%;top:41.3%">1</span><span class="pin" aria-hidden="true" style="left:20.2%;top:50.7%">2</span><span class="pin" aria-hidden="true" style="left:20.2%;top:89.5%">3</span></div>
+    <figcaption><span class="k">1</span> Class. <span class="k">2</span> Date. <span class="k">3</span> Create the class.</figcaption></figure>
+  <figure><div class="shot"><img src="images/t03-class.jpg" alt="Marking attendance on a phone"><span class="pin" aria-hidden="true" style="left:24.1%;top:49.5%">1</span><span class="pin" aria-hidden="true" style="left:20.2%;top:35.6%">2</span><span class="pin" aria-hidden="true" style="left:20.2%;top:96.2%">3</span></div>
+    <figcaption><span class="k">1</span> One status per student. <span class="k">2</span> Everyone else present. <span class="k">3</span> Save.</figcaption></figure>
+</div>
+<p><b>See your pay:</b> tap <b>My earnings at a glance</b> on Today. Each month shows what you earned, whether it's approved, and when it was paid.</p>
+<p><b>Taught a class for another teacher?</b> Tell the office. Office staff record replacement classes, and they show on both teachers' statements.</p>
+<p><b>Sign out:</b> tap the <b>IJ</b> box to open the menu, then tap the sign-out button at the bottom, next to your name.</p>
+<figure><div class="shot"><img src="images/15-att-class.jpg" alt="Marking attendance on a computer"><span class="pin" aria-hidden="true" style="left:20.2%;top:34.8%">1</span><span class="pin" aria-hidden="true" style="left:44.7%;top:16.8%">2</span><span class="pin" aria-hidden="true" style="left:49.5%;top:73.2%">3</span><span class="pin" aria-hidden="true" style="left:65.3%;top:85.1%">4</span></div>
+  <figcaption>The same page on a computer. Office staff can mark any class, and record a replacement teacher when they create it. <span class="k">1</span> One status per student. <span class="k">2</span> Everyone else present. <span class="k">3</span> Save. <span class="k">4</span> If the class didn't happen, give a reason and mark it cancelled.</figcaption></figure>
+
+<!-- ───────────── PART 6 ───────────── -->
+<h2 id="admin" class="pagebreak"><span class="part">PART 6 · FOR THE OWNER</span>6.1 Create a sign-in for new office staff</h2>
+<ol class="steps">
+  <li><div>Go to <b>Settings → Users &amp; Permissions</b>, section <b>Add owner or staff</b>.</div></li>
+  <li><div>Type their <b>name</b>, <b>email</b> and a first <b>password</b> (10 or more characters, with letters and numbers).</div></li>
+  <li><div>Choose role <b>Staff</b> and click <b>Create user</b>. Give them the web address, their email and the password.</div></li>
+</ol>
+<figure><div class="shot"><img src="images/18a-adduser.jpg" alt="Add owner or staff form"><span class="pin" aria-hidden="true" style="left:4.3%;top:36.2%">1</span><span class="pin" aria-hidden="true" style="left:4.3%;top:55.6%">2</span><span class="pin" aria-hidden="true" style="left:49.6%;top:55.2%">3</span><span class="pin" aria-hidden="true" style="left:4.3%;top:69.5%">4</span></div>
+  <figcaption><span class="k">1</span> Name. <span class="k">2</span> Password. <span class="k">3</span> Role. <span class="k">4</span> Create user. To set a new password later, edit the person in the list above this form.</figcaption></figure>
+
+<h2 class="sub">6.2 Choose what ALL staff can do</h2>
+<div class="note careful"><b>This applies to every staff account at once</b>Staff permissions are shared. If you give one person money access, every staff member gets it. Choose for the whole office.</div>
+<ol class="steps">
+  <li><div>Scroll down to <b>Start from a preset</b> and choose one (see the table).</div></li>
+  <li><div>Change any single box if you need to, then click <b>Save staff permissions</b>.</div></li>
+</ol>
+<figure><div class="shot"><img src="images/18b-presets.jpg" alt="Staff permission presets"><span class="pin" aria-hidden="true" style="left:4.4%;top:10.2%">1</span><span class="pin" aria-hidden="true" style="left:4.4%;top:31.9%">2</span></div></figure>
 <table>
-  <tr><th>Tab</th><th>What it's for</th></tr>
-  <tr><td>Organisation</td><td>Centre name, logo, address and bank details printed on invoices; auto sign-out time; parent links on/off. Without a logo, invoices show the centre name only.</td></tr>
-  <tr><td>Subject fees</td><td>Monthly fee per subject and form. Choose the month a new fee starts; past invoices keep their old price. Every change is kept in Price history.</td></tr>
-  <tr><td>Extra charges</td><td>Ready-made extras for invoices, e.g. registration fee or workbook.</td></tr>
-  <tr><td>Expense categories</td><td>The list used when recording expenses.</td></tr>
-  <tr><td>Document preview</td><td>How invoices and receipts look when printed.</td></tr>
-  <tr><td>Access</td><td>Staff sign-ins and what office staff are allowed to do.</td></tr>
-  <tr><td>Activity log</td><td>Every important change and every sign-in, with who did it and when.</td></tr>
+  <tr><th>Preset</th><th>Staff can</th><th>Staff can't</th></tr>
+  <tr><td>Front desk</td><td>Register students, take payments, see who owes, mark attendance, make parent links.</td><td>Issue monthly invoices, pay teachers, see reports or expenses.</td></tr>
+  <tr><td>Front desk + finance</td><td>Everything in Front desk, plus monthly invoices, teacher pay, expenses and reports.</td><td>Change subject fees, settings or sign-ins.</td></tr>
+  <tr><td>Records only</td><td>Student details, subjects, imports and attendance.</td><td>Anything with money.</td></tr>
 </table>
 
-<h2 id="know">11. Good to know</h2>
-<ul>
-  <li><b>Who sees what.</b> Super Admins see everything. Office staff see what their access allows. Teachers see only their own students, classes and pay.</li>
-  <li><b>Sign-in safety.</b> Five wrong passwords lock that email for 15 minutes. You're signed out after a period of no activity (with a one-minute warning). Passwords need at least 10 characters with letters and numbers.</li>
-  <li><b>Nothing disappears.</b> Students who stop stay in the system with their history. Every change is recorded in History and the Activity log.</li>
-  <li><b>Families.</b> Children are grouped by the parent's mobile number, so type mobile numbers carefully: a typo puts a child in the wrong family.</li>
-  <li><b>Invoices.</b> Each child gets their own invoice each month. Once issued, an invoice keeps its prices; fix mistakes with an extra charge or a correction, not by editing an old price.</li>
+<h2 class="sub">6.3 Teacher sign-ins</h2>
+<p>Teachers are set up under <b>Teachers → Teachers &amp; pay → Add teacher</b>. On the teacher's <b>Setup</b> tab you can give them a sign-in (email and password), their subjects and their pay.</p>
+
+<h2 class="sub">6.4 Setting up a new centre, in this order</h2>
+<ol class="steps">
+  <li><div><b>Settings → Organisation</b>: centre name, logo, address and bank details (printed on invoices).</div></li>
+  <li><div><b>Settings → Subject fees</b>: the monthly fee per subject and form.</div></li>
+  <li><div><b>Teachers</b>: add each teacher, their subjects and pay.</div></li>
+  <li><div><b>Teaching assignments</b>: which teacher teaches which students.</div></li>
+  <li><div><b>Settings → Users &amp; Permissions</b>: office sign-ins and the staff preset.</div></li>
+  <li><div><b>Students</b>: add them, or use <b>Import from Excel</b>.</div></li>
+</ol>
+<table>
+  <tr><th>Setting</th><th>What it's for</th></tr>
+  <tr><td>Extra charges</td><td>Ready-made extras for invoices, for example a registration fee or workbook.</td></tr>
+  <tr><td>Expense categories</td><td>The list used when recording expenses.</td></tr>
+  <tr><td>Activity log</td><td>Every important change and every sign-in: who, what and when.</td></tr>
+</table>
+
+<!-- ───────────── PART 7 ───────────── -->
+<h2 id="help" class="pagebreak"><span class="part">PART 7</span>Help! Something went wrong</h2>
+<table>
+  <tr><th>What happened</th><th>What to do</th></tr>
+  <tr><td>I forgot my password</td><td>Ask the owner to set a new one.</td></tr>
+  <tr><td>I took the wrong amount</td><td>Don't take another payment to "fix" it, and don't promise the parent a new receipt. Tell the owner straight away; the owner can see the payment in the child's <b>Account</b> tab and decides what to do.</td></tr>
+  <tr><td>I can't find a child</td><td>Try the parent's name or the mobile number. Check the spelling. If they're really new, register them (3.3).</td></tr>
+  <tr><td>Two brothers or sisters aren't shown together</td><td>Their parent mobile numbers are typed differently. Fix the number with <b>Edit profile</b> on one child (3.4).</td></tr>
+  <tr><td>I registered a student by mistake</td><td>Open their record → <b>Change status</b> → <i>Registered, never attended</i>, with a reason. Records are not deleted.</td></tr>
+  <tr><td>A student can't be invoiced</td><td>Open <b>Monthly billing</b> → <b>Needs fixing</b>. It says why and has a button to fix it.</td></tr>
+  <tr><td>An invoice is wrong after issuing</td><td>Tell the owner (see 4.1).</td></tr>
+  <tr><td>The printer doesn't work</td><td>On the receipt, choose <b>Save as PDF</b> instead, or use <b>WhatsApp receipt to parent</b>.</td></tr>
+  <tr><td>WhatsApp doesn't open</td><td>The computer needs WhatsApp (or WhatsApp Web signed in) for the centre's phone number. Ask the owner.</td></tr>
+  <tr><td>"This page isn't available"</td><td>Your sign-in isn't allowed to use that page. Ask the owner.</td></tr>
+  <tr><td>I was signed out, or my email is locked</td><td>See <b>Before you start</b>.</td></tr>
+  <tr><td>The internet stopped while saving</td><td>Reload the page and look at <b>Taken today</b>. If the payment isn't there, do it again. Pressing the same button again never records it twice.</td></tr>
+</table>
+
+<h2 class="sub">Your first week</h2>
+<ul class="check">
+  <li>Sign in, find the Counter, To settle and the menu, and sign out.</li>
+  <li>Look up one family on the Counter without taking money.</li>
+  <li>Take one real payment with a colleague watching, and print the receipt.</li>
+  <li>Open a student's record and look at each tab.</li>
+  <li>Open Unpaid fees and find the families who owe for 2 months or more.</li>
 </ul>
-<p style="margin-top:24px;color:var(--muted);font-size:9pt">Questions or something not working as described? Contact 3R Strategy Lab.</p>
+<p style="margin-top:12px;color:var(--muted);font-size:9.5pt">Problems with the system? Tell the owner, who contacts 3R Strategy Lab.</p>
 </body>
 </html>

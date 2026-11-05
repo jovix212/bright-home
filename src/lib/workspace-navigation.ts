@@ -29,14 +29,15 @@ const validMonth = (month: string | null | undefined): month is string => Boolea
 
 export function workspaceForLocation(pathname: string): Workspace | null {
   if (within(pathname, "/teachers") || within(pathname, "/attendance")) return "teachers";
-  if (["/students", "/invoices", "/payments"].some(root => within(pathname, root))) return "students";
+  if (["/counter", "/students", "/invoices", "/payments"].some(root => within(pathname, root))) return "students";
   return null;
 }
 
 export function workspaceNavigation(access: NavigationAccess, features: NavigationFeatures) {
   const students: NavigationItem[] = [], teachers: NavigationItem[] = [];
   const teacher = access.userRole === "TEACHER";
-  // Staff land on each workspace's "To settle" page; teachers keep their own views.
+  // Front-desk staff land on the Counter; each workspace also has its "To settle" page.
+  if (access.canRecordPayments && !teacher) students.push({ href: "/counter", label: "Counter", icon: "expense" });
   if (features.students && !teacher) students.push({ href: "/students/to-settle", label: "To settle", icon: "home" });
   // Teachers open student records only through billing access; without it the list would be empty.
   const teacherBilling = !teacher || (features.tuitionBilling && access.canIssueMonthlyInvoices);

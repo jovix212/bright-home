@@ -99,3 +99,49 @@ export async function studentAccount(studentId: string) {
   const credits = payments.map(p => ({ ...p, credit: roundMoney(p.amount - p.allocations.reduce((s, a) => s + a.amount, 0)) }));
   return { invoices: rows, payments: credits, outstanding: roundMoney(rows.filter(i => i.status !== "DRAFT").reduce((s, i) => s + i.due, 0)), credit: roundMoney(credits.reduce((s, p) => s + p.credit, 0)) };
 }
+
+/**
+ * One amount handed over at the counter for a whole family (siblings share the
+ * parent mobile key). The money is split oldest service month first across
+ * every child, and recorded as one StudentPayment per child, each allocated to
+ * that child's own invoices, so per-student accounts, receipts and credit rules
+ * are unchanged. All of it commits together or not at all.
+ *
+ * The amount may not exceed what the family owes: extra money as credit belongs
+ * on one named child's account, not split by guesswork.
+ */
+export async function recordFamilyPayment(input: { requestKey: string; familyKey: string; amount: number; receivedAt: string; method: string; reference: string; holder: string; teacherId: string | null; actorId: string }) {
+  money(input.amount);
+  if (!input.requestKey || input.requestKey.length > 100 || !input.familyKey || input.amount <= 0 || !isValidDateInput(input.receivedAt) || input.receivedAt > new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()) || !input.method.trim() || !["CENTRE", "TEACHER"].includes(input.holder)) throw new Error("Check the payment amount, date and method.");
+  if (input.holder === "TEACHER" && !input.teacherId) throw new Error("Choose the teacher who still has this money.");
+  return serializable(async tx => {
+    await assertFinanceAccess(tx, input.actorId, "account.manage");
+    const previous = await tx.studentPayment.findMany({ where: { requestKey: { startsWith: `${input.requestKey}:` } } });
+    if (previous.length) {
+      const total = roundMoney(previous.reduce((s, p) => s + p.amount, 0));
+      if (total !== roundMoney(input.amount) || previous.some(p => p.method !== input.method.trim() || p.holder !== input.holder)) throw new Error("This payment was already saved with different details. Reload before taking another payment.");
+      return previous.map(p => ({ id: p.id, studentId: p.studentId, amount: p.amount }));
+    }
+    if (input.teacherId && !(await tx.teacher.findUnique({ where: { id: input.teacherId } }))) throw new Error("Teacher no longer exists.");
+    const students = await tx.student.findMany({ where: { OR: [{ phoneKey: input.familyKey }, { id: input.familyKey }] }, select: { id: true } });
+    if (!students.length) throw new Error("This family was not found. Search again.");
+    const invoices = await tx.invoice.findMany({ where: { studentId: { in: students.map(s => s.id) }, status: { notIn: ["DRAFT", "PAID"] } }, include: { items: true, allocations: true } });
+    const open = invoices.map(i => ({ id: i.id, studentId: i.studentId, month: i.billingMonth, issueDate: i.issueDate.toISOString(), due: invoiceBalance(i).due })).filter(i => i.due > 0);
+    const owed = roundMoney(open.reduce((s, i) => s + i.due, 0));
+    if (roundMoney(input.amount) > owed) throw new Error(`That is more than the family owes (${auditMoney(owed)}). To keep extra money as credit, record it on one child’s account.`);
+    const plan = suggestOldest(input.amount, open).filter(e => e.amount > 0);
+    const byStudent = new Map<string, AllocationInput[]>();
+    for (const entry of plan) { const sid = open.find(i => i.id === entry.invoiceId)!.studentId; byStudent.set(sid, [...(byStudent.get(sid) ?? []), entry]); }
+    const created: { id: string; studentId: string; amount: number }[] = [];
+    for (const [studentId, entries] of byStudent) {
+      const amount = roundMoney(entries.reduce((s, e) => s + e.amount, 0));
+      const payment = await tx.studentPayment.create({ data: { requestKey: `${input.requestKey}:${studentId}`, studentId, amount, receivedAt: new Date(`${input.receivedAt}T00:00:00+08:00`), method: input.method.trim(), reference: input.reference.trim() || null, holder: input.holder, teacherId: input.teacherId, createdById: input.actorId } });
+      const applied = await allocate(tx, payment.id, studentId, entries, input.actorId);
+      await writeAudit(tx, { entity: "Payment", entityId: payment.id, studentId, action: "CREATE", actor: { id: input.actorId },
+        summary: `Recorded ${payment.method} payment of ${auditMoney(amount)} received ${input.receivedAt} at the counter (family payment of ${auditMoney(input.amount)})${payment.holder === "TEACHER" ? " (held by teacher)" : ""}; applied ${applied.join(", ")}`,
+        reason: payment.reference });
+      created.push({ id: payment.id, studentId, amount });
+    }
+    return created;
+  });
+}

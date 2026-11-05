@@ -14,15 +14,25 @@ import { studentsForBillingMonth, eligibleMonth } from "./tuition-calculation";
 import { invoiceBalance, roundMoney, shiftMonth, currentDate } from "./teacher-calculation";
 import { teacherInclude, teacherMonth } from "./teacher-service";
 import { unreadRemarks } from "./remarks";
+import { BEHIND_FILTER, familiesBehind, familyKey } from "./outstanding";
+
+/** Service month of a manual invoice: its issue month in Malaysian time. */
+export function serviceMonthOf(d: Date) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit" }).format(d).slice(0, 7);
+}
 
 export type SettleTone = "danger" | "warning" | "brand" | "info";
 export type SettleItem = { key: string; group: string; tone: SettleTone; count: number; title: string; detail: string; action: string; href: string; primary?: boolean };
 export type SettleClear = { key: string; text: string };
 
-export type PayState = "setup" | "approve" | "unpaid" | "paid" | "projected";
-/** One pay state per teacher month, in the order month-end work happens. */
+export type PayState = "setup" | "approve" | "unpaid" | "paid" | "running" | "projected";
+/**
+ * One pay state per teacher month, in the order month-end work happens. The
+ * month still under way is "running": its earnings are only so far, so it is
+ * not offered for approval in lists (the statement keeps an explicit early path).
+ */
 export function teacherPayState(now: { issues: unknown[]; approved: { settlement: unknown } | null }, month: string, thisMonth: string): PayState {
-  return now.issues.length ? "setup" : now.approved?.settlement ? "paid" : now.approved ? "unpaid" : month > thisMonth ? "projected" : "approve";
+  return now.issues.length ? "setup" : now.approved?.settlement ? "paid" : now.approved ? "unpaid" : month > thisMonth ? "projected" : month === thisMonth ? "running" : "approve";
 }
 
 const days = (n: number) => new Date(Date.now() - n * 864e5);
@@ -56,16 +66,15 @@ export async function studentsToSettle(user: SessionUser, month: string) {
   const since = weekAgo.toISOString().slice(0, 10);
   const newcomers = students.filter(s => s.status === "NEW" && ((s.registeredOn ?? "") >= since || s.createdAt >= days(7))).length;
 
-  // Money owed: service months two or more months back that are still unpaid.
-  const overdueCutoff = shiftMonth(month, -2);
+  // Money owed: families with an unpaid service month two or more months back.
+  // The amount is each such family's whole unpaid balance, the same figure
+  // Unpaid fees shows for them, not only the overdue months.
   const [openInvoices, monthInvoices] = can.outstanding ? await Promise.all([
-    prisma.invoice.findMany({ where: { status: "SENT", billingMonth: { not: null, lte: overdueCutoff } }, select: { billingMonth: true, status: true, student: { select: { id: true, phoneKey: true } }, items: { select: { amount: true } }, allocations: { select: { amount: true } } } }),
+    prisma.invoice.findMany({ where: { status: { notIn: ["DRAFT", "PAID"] } }, select: { billingMonth: true, issueDate: true, status: true, student: { select: { id: true, phoneKey: true } }, items: { select: { amount: true } }, allocations: { select: { amount: true } } } }),
     prisma.invoice.findMany({ where: { billingMonth: month, status: { not: "DRAFT" } }, select: { status: true, items: { select: { amount: true } }, allocations: { select: { amount: true } } } }),
   ]) : [[], []];
-  const owing = openInvoices.map(i => ({ ...i, due: invoiceBalance(i).due })).filter(i => i.due > 0);
-  const families = new Set(owing.map(i => i.student.phoneKey || i.student.id)).size;
-  const owedTotal = roundMoney(owing.reduce((s, i) => s + i.due, 0));
-  const oldest = owing.map(i => i.billingMonth!).sort()[0];
+  const behind = familiesBehind(openInvoices.map(i => ({ family: familyKey(i.student), month: i.billingMonth ?? serviceMonthOf(i.issueDate), due: invoiceBalance(i).due })), month);
+  const families = behind.families, owedTotal = roundMoney(behind.total), oldest = behind.oldest;
   const billed = roundMoney(monthInvoices.reduce((s, i) => s + invoiceBalance(i).total, 0));
   const collected = roundMoney(monthInvoices.reduce((s, i) => s + invoiceBalance(i).paid, 0));
 
@@ -75,8 +84,8 @@ export async function studentsToSettle(user: SessionUser, month: string) {
     action: "Fix now", href: `/invoices/monthly?month=${month}&fix=1` });
   if (can.monthly && ready.length) items.push({ key: "ready", group: "Ready to go", tone: "brand", count: ready.length, title: `${ready.length === 1 ? "Invoice" : "Invoices"} ready to issue · ${rm(readyTotal)}`,
     detail: invoiced.length ? `${plural(invoiced.length, "student")} already invoiced for ${monthName(month)}` : `Nobody is invoiced for ${monthName(month)} yet`, action: "Review and issue", href: `/invoices/monthly?month=${month}` });
-  if (can.outstanding && families) items.push({ key: "owed", group: "Money owed", tone: "warning", count: families, title: `${families === 1 ? "Family owes" : "Families owe"} for 2 months or more · ${rm(owedTotal)}`,
-    detail: `Oldest unpaid month: ${monthName(oldest)}`, action: "See who owes", href: "/invoices/outstanding" });
+  if (can.outstanding && families) items.push({ key: "owed", group: "Money owed", tone: "danger", count: families, title: `${families === 1 ? "Family owes" : "Families owe"} for 2 months or more · ${rm(owedTotal)}`,
+    detail: `Full balance across their children · oldest unpaid month ${monthName(oldest)}`, action: "See who owes", href: `/invoices/outstanding?age=${BEHIND_FILTER}` });
   if (noSubjects) items.push({ key: "subjects", group: "To check", tone: "warning", count: noSubjects, title: `Active ${noSubjects === 1 ? "student" : "students"} with no subjects`, detail: "They won’t be billed until subjects are added", action: "Add subjects", href: "/students?status=current&subjectId=none" });
   if (newcomers) items.push({ key: "new", group: "To check", tone: "info", count: newcomers, title: `New ${newcomers === 1 ? "student" : "students"} this week`, detail: "Confirm their details and parent contact", action: "Check", href: "/students?status=NEW" });
   if (remarks.total) items.push({ key: "remarks", group: "To read", tone: "info", count: remarks.total, title: `New ${remarks.total === 1 ? "remark" : "remarks"} on ${plural(remarks.students, "student")}`,

@@ -31,7 +31,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       </div></>;
   }
 
-  // Staff start on a workspace's "To settle" page, which replaces this overview.
+  // Front-desk staff start at the Counter; others on a workspace's "To settle" page.
+  if (FEATURES.studentAccounts && (user.role === "OWNER" || keys.includes("account.manage"))) redirect("/counter");
   if (FEATURES.students) redirect("/students/to-settle");
   if (FEATURES.teachers && (user.role === "OWNER" || keys.includes("teacher.view"))) redirect("/teachers/to-settle");
 

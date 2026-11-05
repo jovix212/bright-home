@@ -158,6 +158,9 @@ export function Sidebar({
       {path.endsWith("/to-settle") && settle && settle[path.startsWith("/teachers") ? "teachers" : "students"] > 0 && <span className="bh-sidebar-count bh-sidebar-label">{settle[path.startsWith("/teachers") ? "teachers" : "students"]}</span>}
     </Link>;
   }
+  // The calendar's month tab: the centre's current month in Malaysian time.
+  const monthParts = new Intl.DateTimeFormat("en-MY", { timeZone: "Asia/Kuala_Lumpur", month: "short", year: "numeric" }).formatToParts(new Date());
+  const monthTab = { month: (monthParts.find(p => p.type === "month")?.value ?? "").toUpperCase(), year: monthParts.find(p => p.type === "year")?.value ?? "" };
   const section = (text: string) => <div className="bh-sidebar-section"><span>{text}</span></div>;
 
   return <div className="bh-sidebar-slot bh-no-print" data-pinned={desktopPinned} data-ready={ready || undefined}>
@@ -169,6 +172,7 @@ export function Sidebar({
         const keyboardFocus = event.target instanceof HTMLElement && event.target.matches(":focus-visible");
         if (!isMobile && !desktopPinned && !event.currentTarget.contains(event.relatedTarget) && (keyboardFocus || !event.currentTarget.matches(":hover"))) setCollapsed(true);
       }}>
+      <div className="bh-month-tab" aria-hidden="true"><span>{monthTab.month}</span><span className="bh-sidebar-label">&nbsp;{monthTab.year}</span></div>
       <div className="bh-sidebar-brand">
         <button type="button" className="bh-sidebar-brand-button" aria-label={toggleLabel} title={toggleLabel} aria-controls="bright-home-navigation" aria-expanded={navigationOpen} onClick={event => {
           if (isMobile) setMobileOpen(open => !open);

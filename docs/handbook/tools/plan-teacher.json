@@ -1,0 +1,66 @@
+[
+ {
+  "name": "t01-today",
+  "url": "/",
+  "w": 390,
+  "h": 844,
+  "display": 300,
+  "pins": [
+   {
+    "text": "New remarks",
+    "sel": "h2,h3"
+   },
+   {
+    "text": "Mark attendance for a class",
+    "sel": "a,span,strong,p,div"
+   },
+   {
+    "text": "My earnings at a glance",
+    "sel": "a,span,strong,p,div"
+   }
+  ]
+ },
+ {
+  "name": "t02-record",
+  "url": "/attendance",
+  "w": 390,
+  "h": 844,
+  "display": 300,
+  "scroll": "[...document.querySelectorAll('h2,h3')].find(h=>/Record a class/.test(h.textContent))?.scrollIntoView({block:'start'}); window.scrollBy(0,-16)",
+  "pins": [
+   {
+    "text": "Class",
+    "sel": "label"
+   },
+   {
+    "text": "Date",
+    "sel": "span.ops-field-label"
+   },
+   {
+    "text": "Create class",
+    "sel": "button"
+   }
+  ]
+ },
+ {
+  "name": "t03-class",
+  "findFrom": "/attendance",
+  "find": "[...document.querySelectorAll('a')].map(a=>a.getAttribute('href')).find(h=>/^\\/attendance\\/c[a-z0-9]{10,}/.test(h||''))",
+  "w": 390,
+  "h": 844,
+  "display": 300,
+  "pins": [
+   {
+    "sel": ".ops-segmented"
+   },
+   {
+    "text": "Mark everyone else present",
+    "sel": "button"
+   },
+   {
+    "text": "Save attendance",
+    "sel": "button"
+   }
+  ]
+ }
+]
