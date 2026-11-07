@@ -8,7 +8,6 @@ export const ALL_PERMISSIONS = [
   { key: "student.progress", label: "Advance students by one year", description: "Preview and advance subjects to the next form with dated teacher carry-forward", category: "students", sortOrder: 5, feature: "tuitionBilling" },
   { key: "student.lifecycle", label: "Change student status", description: "Record joins, stops, resumptions, withdrawals and graduations with an effective date and reason", category: "students", sortOrder: 6, feature: "students" },
   { key: "student.import", label: "Import students", description: "Preview and import student records from the Excel template", category: "students", sortOrder: 7, feature: "students" },
-  { key: "parent.access.manage", label: "Create parent document links", description: "Create or revoke private links that let a family view their invoices and receipts", category: "students", sortOrder: 8, feature: "invoicing" },
   { key: "attendance.manage", label: "Manage attendance", description: "Create class sessions, mark attendance and record replacement teachers for any class", category: "attendance", sortOrder: 1, feature: "teachers" },
   { key: "audit.view", label: "View change history & sign-ins", description: "See who changed what, old and new values, and sign-in activity", category: "admin", sortOrder: 2 },
   { key: "student.outstanding.view", label: "See unpaid months", description: "See which months are unpaid for assigned students (teachers) or all students (staff)", category: "invoicing", sortOrder: 7, feature: "studentAccounts" },
@@ -63,7 +62,7 @@ export function normaliseStaffPermissions(keys: string[]) {
  * ticked boxes; nothing is saved until "Save staff permissions". Keys for
  * switched-off modules are dropped by normaliseStaffPermissions.
  */
-const FRONT_DESK = ["student.create", "student.edit", "student.lifecycle", "account.manage", "student.outstanding.view", "attendance.manage", "parent.access.manage"];
+const FRONT_DESK = ["student.create", "student.edit", "student.lifecycle", "account.manage", "student.outstanding.view", "attendance.manage"];
 export const STAFF_PRESETS = [
   { key: "front-desk", label: "Front desk", description: "Register students, take payments, see who owes, mark attendance", keys: FRONT_DESK },
   { key: "finance", label: "Front desk + finance", description: "Also monthly billing, teacher pay, expenses and reports",

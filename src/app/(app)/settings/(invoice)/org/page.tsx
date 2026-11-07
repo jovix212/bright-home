@@ -133,7 +133,7 @@ export default async function OrgSettingsPage() {
           </div>
           <label className="flex items-start gap-3 rounded-lg border border-border p-3 text-sm">
             <input type="checkbox" name="parentPortalEnabled" value="on" defaultChecked={org.parentPortalEnabled} className="mt-1" />
-            <span><span className="font-medium">Parent document links are open</span><span className="block text-xs text-[var(--muted)] mt-1">When off, every parent link shows “not available” without deleting the links.</span></span>
+            <span><span className="font-medium">Parents can view invoices and receipts online</span><span className="block text-xs text-[var(--muted)] mt-1">At /parents, with their mobile number and a student ID. When off, the page says it is not available.</span></span>
           </label>
         </div>
       </Section>

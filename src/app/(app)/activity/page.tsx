@@ -12,7 +12,7 @@ const PER_PAGE = 40;
 const ENTITY_LABELS: Record<string, string> = {
   Student: "Student", Enrollment: "Subjects", TeachingAssignment: "Teaching", Payment: "Payment", Invoice: "Invoice",
   FeePlan: "Fee", Subject: "Subject", Teacher: "Teacher", TeacherStatement: "Teacher pay", ClassSession: "Class",
-  Expense: "Expense", User: "User", Permissions: "Permissions", Settings: "Settings", StudentImport: "Import", ParentAccess: "Parent link",
+  Expense: "Expense", User: "User", Permissions: "Permissions", Settings: "Settings", StudentImport: "Import", ParentAccess: "Parent access",
 };
 const AREAS: Record<string, string[]> = {
   students: ["Student", "Enrollment", "TeachingAssignment", "StudentImport", "ParentAccess"],

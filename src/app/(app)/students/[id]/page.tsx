@@ -18,8 +18,6 @@ import { StudentAccountAnchor } from "../StudentDetailTabs";
 import { ChangeStatusButton, StatusPill } from "@/components/students/StudentLifecycle";
 import { RemarksThread } from "@/components/students/RemarksThread";
 import { isNewRemark, lastRemarkRead, NEW_WINDOW_DAYS } from "@/lib/remarks";
-import { ParentLinkCreator } from "@/components/students/ParentLinkCreator";
-import { createParentLink, revokeParentLink } from "@/app/actions/parent-access";
 import { transitionLabel, statusLabel } from "@/lib/student-lifecycle";
 import { auditChanges, daysAgo } from "@/lib/audit";
 import { attendanceSummary, ATTENDANCE_LABELS } from "@/lib/attendance";
@@ -168,7 +166,7 @@ export default async function StudentPage({ params, searchParams }: {
         {tab === "account" && (financeAccount ? <StudentAccountPanel studentId={id} canManage={canManageAccount} summary={false} invoiceHistory={invoiceHistory} activity={activity}
           navigation={<nav className="ops-tabs ops-subtabs" aria-label="Account activity"><Link className="ops-tab" aria-current={activity === "invoices" ? "page" : undefined} href={viewLink("account", "invoices")}>Invoices & receipts</Link><Link className="ops-tab" aria-current={activity === "payments" ? "page" : undefined} href={viewLink("account", "payments")}>Payments</Link></nav>} />
           : <div className="ops-card p-5">{invoiceHistory}</div>)}
-        {tab === "family" && staff && <FamilyTab studentId={id} phoneKey={student.phoneKey} canLink={await hasPermission(user, "parent.access.manage")} />}
+        {tab === "family" && staff && <FamilyTab studentId={id} phoneKey={student.phoneKey} />}
         {tab === "attendance" && <AttendanceTab studentId={id} />}
         {tab === "remarks" && <RemarksThread studentId={id} staff={staff} viewerId={user.id} readAt={remarkReadAt} />}
         {tab === "history" && showHistory && <HistoryTab studentId={id} hiddenEntities={hiddenEntities} />}
@@ -177,15 +175,12 @@ export default async function StudentPage({ params, searchParams }: {
   </>;
 }
 
-async function FamilyTab({ studentId, phoneKey, canLink }: { studentId: string; phoneKey: string; canLink: boolean }) {
-  const [children, links, org] = await Promise.all([
+async function FamilyTab({ studentId, phoneKey }: { studentId: string; phoneKey: string }) {
+  const [children, org] = await Promise.all([
     phoneKey ? prisma.student.findMany({ where: { phoneKey }, orderBy: { birthYear: "asc" }, select: { id: true, name: true, studentCode: true, birthYear: true, schoolLevel: true, status: true } }) : Promise.resolve([]),
-    phoneKey ? prisma.parentAccess.findMany({ where: { phoneKey, createdById: { not: null } }, orderBy: { createdAt: "desc" }, take: 5 }) : Promise.resolve([]),
     prisma.orgSettings.findUnique({ where: { id: 1 }, select: { parentPortalEnabled: true } }),
   ]);
-  const active = links.find(l => !l.revokedAt && l.expiresAt > new Date());
-  const date = (d: Date) => d.toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric" });
-  return <div className="ops-split">
+  return <>
     <section className="ops-card overflow-hidden">
       <h2 className="ops-card-title">Children in this family · {children.length}<span className="ops-note">Linked by the same parent mobile</span></h2>
       <ul className="divide-y divide-border">{children.map(c => <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
@@ -193,17 +188,10 @@ async function FamilyTab({ studentId, phoneKey, canLink }: { studentId: string; 
           <p className="ops-note">{[c.studentCode, c.birthYear ? `Born ${c.birthYear}` : "Birth year not recorded", c.schoolLevel].filter(Boolean).join(" · ")}</p></div>
         <StatusPill status={c.status} /></li>)}</ul>
     </section>
-    <section className="ops-card p-5 space-y-4">
-      <div><h2 className="text-base font-semibold">Parent document link</h2><p className="ops-note">A private link where the parent can view and save invoices and receipts for all children above, for the last 12 months. No password needed. Parents can also look them up themselves at <strong>/parents</strong> with their mobile number and a student ID.</p></div>
-      {!org?.parentPortalEnabled && <div className="ops-banner" data-tone="warning"><span className="text-sm">Parent links are switched off in Settings → Organisation. Links can be prepared but will not open.</span></div>}
-      {active ? <dl className="ops-facts"><div><dt>Active link</dt><dd>Created {date(active.createdAt)}</dd></div><div><dt>Expires</dt><dd>{date(active.expiresAt)}</dd></div><div><dt>Last opened</dt><dd>{active.lastUsedAt ? date(active.lastUsedAt) : "Not yet"}</dd></div></dl>
-        : <p className="text-sm text-muted">No active link for this family.</p>}
-      {canLink ? <div className="space-y-3 border-t border-border pt-4">
-        <ParentLinkCreator studentId={studentId} hasActive={Boolean(active)} action={createParentLink} />
-        {active && <form action={revokeParentLink}><input type="hidden" name="id" value={active.id} /><input type="hidden" name="studentId" value={studentId} /><button className="ops-button-secondary w-full">Revoke active link</button></form>}
-      </div> : <p className="ops-note">Ask an administrator for the “Create parent document links” permission.</p>}
-    </section>
-  </div>;
+    <p className="ops-note mt-3">{org?.parentPortalEnabled
+      ? <>Parents see these children&apos;s invoices and receipts at <strong>/parents</strong> by entering this mobile number and any one student ID above.</>
+      : <>Online invoices and receipts for parents are switched off in Settings → Organisation.</>}</p>
+  </>;
 }
 
 async function AttendanceTab({ studentId }: { studentId: string }) {

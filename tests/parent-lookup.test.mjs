@@ -60,3 +60,14 @@ test('nothing opens when parent documents are switched off',async()=>{
  assert.match((await s.action.startParentLookup({},s.form('01111001007','S0011'))).error,/not available/);
  assert.equal(s.events.length,0);
 });
+
+test('only a parent lookup session opens the family page; links staff sent before do not',async()=>{
+ const crypto=require('node:crypto');
+ const hash=t=>crypto.createHash('sha256').update(t).digest('hex');
+ const tokenA='a'.repeat(43),tokenB='b'.repeat(43),future=new Date(Date.now()+3600e3);
+ const rows=[{id:'1',tokenHash:hash(tokenA),phoneKey:'01111001007',createdById:null,revokedAt:null,expiresAt:future,lastUsedAt:new Date()},{id:'2',tokenHash:hash(tokenB),phoneKey:'01111001007',createdById:'staff',revokedAt:null,expiresAt:future,lastUsedAt:new Date()}];
+ const prisma={orgSettings:{findUnique:async()=>({parentPortalEnabled:true})},parentAccess:{findUnique:async({where})=>rows.find(r=>r.tokenHash===where.tokenHash)??null,update:async()=>{}}};
+ const lib=load('src/lib/parent-access.ts',{'./db':{prisma}});
+ assert.equal((await lib.resolveParentToken(tokenA))?.access.phoneKey,'01111001007');
+ assert.equal(await lib.resolveParentToken(tokenB),null);
+});

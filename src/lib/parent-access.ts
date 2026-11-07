@@ -2,8 +2,6 @@ import crypto from "node:crypto";
 import { prisma } from "./db";
 import { phoneKey } from "./student-lifecycle";
 
-/** Links last a year; staff can revoke or replace them at any time. */
-export const PARENT_LINK_DAYS = 365;
 export const PARENT_DOCUMENT_MONTHS = 12;
 
 export function newParentToken() {
@@ -15,8 +13,8 @@ export function hashParentToken(token: string) {
 }
 
 /**
- * Resolve a link to its family key, or null when the link is unknown, revoked,
- * expired, or parent links are switched off. Never reveals which case applied.
+ * Resolve a lookup session to its family key, or null when it is unknown, revoked,
+ * expired, made by staff, or parent access is switched off. Never reveals which case applied.
  */
 export async function resolveParentToken(token: string) {
   if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return null;
@@ -24,7 +22,8 @@ export async function resolveParentToken(token: string) {
     prisma.orgSettings.findUnique({ where: { id: 1 } }),
     prisma.parentAccess.findUnique({ where: { tokenHash: hashParentToken(token) } }),
   ]);
-  if (!org?.parentPortalEnabled || !access || access.revokedAt || access.expiresAt < new Date()) return null;
+  // Only a parent's own lookup opens the page; links staff once sent by hand (createdById set) no longer do.
+  if (!org?.parentPortalEnabled || !access || access.createdById !== null || access.revokedAt || access.expiresAt < new Date()) return null;
   // Throttled usage stamp: at most one write per ten minutes per link.
   if (!access.lastUsedAt || Date.now() - access.lastUsedAt.getTime() > 10 * 60_000) {
     await prisma.parentAccess.update({ where: { id: access.id }, data: { lastUsedAt: new Date(), useCount: { increment: 1 } } }).catch(() => undefined);
@@ -36,7 +35,7 @@ export function documentWindowStart(now = new Date()) {
   const d = new Date(now); d.setUTCMonth(d.getUTCMonth() - PARENT_DOCUMENT_MONTHS); return d;
 }
 
-/** A parent's own lookup opens a short session; staff-made links last a year. */
+/** A parent's own lookup opens a short session. */
 export const PARENT_LOOKUP_MINUTES = 60;
 /** Failed lookups allowed in the window, per device address and per mobile number. */
 export const PARENT_LOOKUP_WINDOW_MS = 15 * 60_000;
