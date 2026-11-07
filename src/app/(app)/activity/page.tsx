@@ -11,13 +11,13 @@ import { auditChanges, daysAgo } from "@/lib/audit";
 const PER_PAGE = 40;
 const ENTITY_LABELS: Record<string, string> = {
   Student: "Student", Enrollment: "Subjects", TeachingAssignment: "Teaching", Payment: "Payment", Invoice: "Invoice",
-  FeePlan: "Fee", Subject: "Subject", Teacher: "Teacher", TeacherStatement: "Teacher pay", ClassSession: "Class",
+  FeePlan: "Fee", Subject: "Subject", Teacher: "Teacher", TeacherStatement: "Teacher pay", ClassSession: "Class", Attendance: "Attendance",
   Expense: "Expense", User: "User", Permissions: "Permissions", Settings: "Settings", StudentImport: "Import", ParentAccess: "Parent access",
 };
 const AREAS: Record<string, string[]> = {
   students: ["Student", "Enrollment", "TeachingAssignment", "StudentImport", "ParentAccess"],
   money: ["Payment", "Invoice", "FeePlan", "Subject", "Expense"],
-  teachers: ["Teacher", "TeacherStatement", "ClassSession"],
+  teachers: ["Teacher", "TeacherStatement", "ClassSession", "Attendance"],
   access: ["User", "Permissions", "Settings"],
 };
 
@@ -67,7 +67,10 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
     </>;
   }
   const area = sp.area && sp.area in AREAS ? sp.area : "";
-  const where = { ...(area ? { entity: { in: AREAS[area] } } : {}), ...(q ? { OR: [{ summary: { contains: q, mode: "insensitive" as const } }, { actorName: { contains: q, mode: "insensitive" as const } }, { reason: { contains: q, mode: "insensitive" as const } }] } : {}) };
+  // Searching a student's name or ID also finds every change filed under that student,
+  // even when the summary itself doesn't repeat the name ("Updated school").
+  const studentIds = q ? (await prisma.student.findMany({ where: { OR: [{ name: { contains: q, mode: "insensitive" } }, { studentCode: { equals: q, mode: "insensitive" } }] }, select: { id: true }, take: 200 })).map(s => s.id) : [];
+  const where = { ...(area ? { entity: { in: AREAS[area] } } : {}), ...(q ? { OR: [{ summary: { contains: q, mode: "insensitive" as const } }, { actorName: { contains: q, mode: "insensitive" as const } }, { reason: { contains: q, mode: "insensitive" as const } }, ...(studentIds.length ? [{ studentId: { in: studentIds } }] : [])] } : {}) };
   const [entries, total] = await Promise.all([prisma.auditLog.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * PER_PAGE, take: PER_PAGE }), prisma.auditLog.count({ where })]);
   const students = await prisma.student.findMany({ where: { id: { in: entries.map(e => e.studentId).filter((x): x is string => Boolean(x)) } }, select: { id: true, name: true } });
   const recent = daysAgo(1).getTime();

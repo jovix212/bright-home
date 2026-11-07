@@ -9,7 +9,7 @@ import { studentBillingScope } from "@/lib/billing-access";
 import { currentMonth, invoiceBalance, roundMoney } from "@/lib/teacher-calculation";
 import { formatRM } from "@/lib/format";
 import { AutoSubmitForm } from "@/components/operations/AutoSubmitForm";
-import { parseStudentFilters, studentWhere, studentFilterQuery, hasStudentFilters, FILTER_KEYS } from "@/lib/student-filters";
+import { parseStudentFilters, studentWhere, studentFilterQuery, hasStudentFilters, FILTER_KEYS, FORMER_STATUSES } from "@/lib/student-filters";
 import { STUDENT_STATUSES, STATUS_LABELS, MARKETING_LABELS, MARKETING_STATUSES } from "@/lib/student-lifecycle";
 import { StatusPill } from "@/components/students/StudentLifecycle";
 import { PhoneFilters } from "@/components/PhoneFilters";
@@ -36,7 +36,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   ]);
   const countOf = (s: string) => statusCounts.find(c => c.status === s)?._count._all ?? 0;
   // Only statuses in use get a tile; former statuses share one, with the detail under "More filters".
-  const former = ["INACTIVE", "WITHDRAWN", "GRADUATED", "TRANSFERRED"].reduce((n, s) => n + countOf(s), 0);
+  const former = FORMER_STATUSES.reduce((n, s) => n + countOf(s), 0);
   const statusTiles = [
     { key: "", label: "All", count: statusCounts.reduce((s, c) => s + c._count._all, 0) },
     { key: "current", label: "Current", count: countOf("NEW") + countOf("ACTIVE") },

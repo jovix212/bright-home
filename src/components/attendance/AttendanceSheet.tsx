@@ -36,6 +36,10 @@ export function AttendanceSheet({ sessionId, rows, action, disabled }: { session
         </li>)}
         {!rows.length && <li className="ops-empty">No students on this class roster for this month.</li>}
       </ul>
+      {/* Once a class is saved, changing a mark is logged; a short reason helps whoever reads it later. */}
+      {rows.some(r => r.status) && rows.some(r => r.status && marks[r.studentId] !== r.status) && <label className="ops-label">Why are you changing a saved mark? (optional)
+        <input name="changeReason" maxLength={300} placeholder="e.g. Student arrived after the register was taken" className="ops-field" disabled={disabled} />
+      </label>}
     </>}
   </ContextActionForm>;
 }

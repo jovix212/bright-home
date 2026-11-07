@@ -12,6 +12,7 @@ import { AGE_BUCKETS, AGE_LABELS, AGE_TONES, BEHIND_FILTER, ageBucket, familiesB
 import { StatusPill } from "@/components/students/StudentLifecycle";
 import { AutoSubmitForm } from "@/components/operations/AutoSubmitForm";
 import { PhoneFilters } from "@/components/PhoneFilters";
+import { phoneKey } from "@/lib/student-lifecycle";
 
 function dateMonth(d: Date) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit" }).format(d).slice(0, 7);
@@ -35,10 +36,12 @@ export default async function OutstandingPage({ searchParams }: { searchParams: 
   const teacherId = ownTeacherId ?? (sp.teacherId || "");
   const subjectId = sp.subjectId || "";
   const q = (sp.q ?? "").trim().slice(0, 80);
+  // A mobile typed any way ("0111001002", "+60 11-1100 1002") matches the stored family key.
+  const qDigits = /^[\d\s+()-]+$/.test(q) ? phoneKey(q) : "";
 
   const [invoices, teachers, subjects] = await Promise.all([
     prisma.invoice.findMany({
-      where: { status: { notIn: ["DRAFT", "PAID"] }, ...(q ? { student: { OR: [{ name: { contains: q, mode: "insensitive" } }, { parentName: { contains: q, mode: "insensitive" } }, { parentPhone: { contains: q } }] } } : {}) },
+      where: { status: { notIn: ["DRAFT", "PAID"] }, ...(q ? { student: { OR: [{ name: { contains: q, mode: "insensitive" } }, { parentName: { contains: q, mode: "insensitive" } }, { parentPhone: { contains: q } }, ...(qDigits.length >= 3 ? [{ phoneKey: { contains: qDigits } }] : []), { studentCode: { equals: q, mode: "insensitive" } }] } } : {}) },
       include: { items: { select: { amount: true, enrollment: { select: { subjectId: true } } } }, allocations: { select: { amount: true } },
         student: { select: { id: true, name: true, studentCode: true, phoneKey: true, parentName: true, parentPhone: true, status: true,
           enrollments: { select: { subjectId: true, startMonth: true, endMonth: true, subject: { select: { name: true } }, teachingAssignments: { select: { teacherId: true, startMonth: true, endMonth: true, teacher: { select: { name: true } } } } } } } } },

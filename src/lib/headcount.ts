@@ -4,6 +4,7 @@
  * any past month can be rebuilt with its own student lists.
  */
 import { eligibleMonth } from "./tuition-calculation";
+import { readableDates } from "./format";
 
 export type HeadcountAssignment = {
   teacherId: string; teacherName: string; startMonth: string; endMonth: string | null;
@@ -60,13 +61,13 @@ export function movementStudents(all: HeadcountAssignment[], events: StatusEvent
       const enrolIds = new Set(lines.map(a => a.enrollment.id));
       const fromOther = all.find(o => enrolIds.has(o.enrollment.id) && o.teacherId !== scope.teacherId && o.endMonth === month);
       returning = all.some(o => inScope(o, scope) && o.enrollment.studentId === id && o.startMonth < prev && (o.endMonth ?? "9999-12") <= prev);
-      note = fromOther ? `Moved from ${fromOther.teacherName}` : returning ? "Returned after a break" : s.registeredOn?.slice(0, 7) === month ? `New student, registered ${s.registeredOn}` : `Started ${subjects.join(", ")}`;
+      note = fromOther ? `Moved from ${fromOther.teacherName}` : returning ? "Returned after a break" : s.registeredOn?.slice(0, 7) === month ? `New student, registered ${readableDates(s.registeredOn)}` : `Started ${subjects.join(", ")}`;
     } else if (kind === "left") {
       const enrolIds = new Set(lines.map(a => a.enrollment.id));
       const toOther = all.find(o => enrolIds.has(o.enrollment.id) && o.teacherId !== scope.teacherId && o.startMonth === month);
       const event = events.filter(e => e.studentId === id && e.effectiveDate >= `${prev}-01` && e.effectiveDate < `${monthEnd}-01` && !["NEW", "ACTIVE"].includes(e.toStatus)).sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate))[0];
       const ended = lines.every(a => a.enrollment.endMonth !== null && a.enrollment.endMonth <= month);
-      note = toOther ? `Moved to ${toOther.teacherName}` : event ? `${statusWord(event.toStatus)} from ${event.effectiveDate}${event.reason ? ` — ${event.reason}` : ""}` : ended ? "Subject ended" : "Teaching assignment ended";
+      note = toOther ? `Moved to ${toOther.teacherName}` : event ? `${statusWord(event.toStatus)} from ${readableDates(event.effectiveDate)}${event.reason ? ` — ${event.reason}` : ""}` : ended ? "Subject ended" : "Teaching assignment ended";
     } else {
       note = s.registeredOn ? `Registered ${s.registeredOn}` : "";
     }

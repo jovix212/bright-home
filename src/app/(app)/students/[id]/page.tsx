@@ -205,7 +205,7 @@ async function AttendanceTab({ studentId }: { studentId: string }) {
         <div className="ops-metric" key={label}><p className="ops-metric-label">{label}</p><p className="ops-metric-value">{value}</p></div>)}
     </div>
     <section className="ops-card overflow-hidden">
-      <h2 className="ops-card-title">Class attendance<span className="ops-note">{summary.late} late · {summary.excused} excused · last attended {summary.lastAttended ?? "—"}</span></h2>
+      <h2 className="ops-card-title">Class attendance<span className="ops-note">{summary.late} late · {summary.excused} excused · last attended {summary.lastAttended ? readableDates(summary.lastAttended) : "—"}</span></h2>
       <div className="ops-scroll"><table className="ops-table ops-table-stack ops-table-rows"><thead><tr><th>Date</th><th>Class</th><th>Teacher</th><th>Status</th></tr></thead><tbody>
         {records.map(r => <tr key={r.id}><td className="tabular-nums">{formatDateShort(r.session.date)}</td><td>{r.session.feePlan.subject.name} · {r.session.feePlan.level}</td>
           <td>{r.session.taughtBy.name}{r.session.taughtById !== r.session.teacherId && <span className="block ops-note">Replacing {r.session.teacher.name}</span>}</td>
@@ -227,7 +227,7 @@ async function HistoryTab({ studentId, hiddenEntities }: { studentId: string; hi
     <section className="ops-card overflow-hidden">
       <h2 className="ops-card-title">Status timeline<span className="ops-note">Join, stop, resume, leave</span></h2>
       {events.length ? <ol className="divide-y divide-border">{events.map(e => <li key={e.id} className="flex gap-4 px-5 py-4">
-        <span className="w-24 shrink-0 text-sm tabular-nums text-muted">{e.effectiveDate}</span>
+        <span className="w-24 shrink-0 text-sm tabular-nums text-muted">{readableDates(e.effectiveDate)}</span>
         <div className="min-w-0"><p className="text-sm font-medium">{transitionLabel(e.fromStatus, e.toStatus)}</p>
           <p className="ops-note">{e.fromStatus ? `${statusLabel(e.fromStatus)} → ` : ""}{statusLabel(e.toStatus)}{e.createdByName ? ` · by ${e.createdByName}` : ""}</p>
           {e.reason && <p className="mt-1 text-sm">“{e.reason}”</p>}</div></li>)}</ol>

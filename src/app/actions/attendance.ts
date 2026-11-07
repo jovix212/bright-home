@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { attendanceActor, sessionRoster } from "@/lib/attendance-server";
 import type { ContextMutationState } from "@/lib/context-forms";
-import { isAttendanceStatus, isSessionKind, validTime } from "@/lib/attendance";
+import { ATTENDANCE_LABELS, isAttendanceStatus, isSessionKind, validTime } from "@/lib/attendance";
 import { validIsoDate } from "@/lib/student-lifecycle";
 import { writeAudit } from "@/lib/audit";
 import { setFlash } from "@/lib/flash";
@@ -77,11 +77,21 @@ export async function saveAttendance(_prev: State, form: FormData): Promise<Stat
     marks.push({ studentId, status, note: String(form.get(`note:${studentId}`) ?? "").trim().slice(0, 300) || null });
   }
   if (!marks.length) return { status: "error", message: "Mark at least one student." };
-  await prisma.$transaction(marks.map(m => prisma.attendanceRecord.upsert({
-    where: { sessionId_studentId: { sessionId, studentId: m.studentId } },
-    create: { sessionId, studentId: m.studentId, enrollmentId: allowed.get(m.studentId) ?? null, status: m.status, note: m.note, markedById: actor.user.id },
-    update: { status: m.status, note: m.note, markedById: actor.user.id, markedAt: new Date() },
-  })));
+  // A mark changed after it was first saved goes into the activity log with its old and new value.
+  const before = new Map(existing.map(r => [r.studentId, r.status]));
+  const changed = marks.filter(m => before.has(m.studentId) && before.get(m.studentId) !== m.status);
+  const reason = String(form.get("changeReason") ?? "").trim().slice(0, 300) || null;
+  const label = (v: string | undefined) => (v && isAttendanceStatus(v) ? ATTENDANCE_LABELS[v] : v ?? "");
+  await prisma.$transaction(async tx => {
+    for (const m of marks) await tx.attendanceRecord.upsert({
+      where: { sessionId_studentId: { sessionId, studentId: m.studentId } },
+      create: { sessionId, studentId: m.studentId, enrollmentId: allowed.get(m.studentId) ?? null, status: m.status, note: m.note, markedById: actor.user.id },
+      update: { status: m.status, note: m.note, markedById: actor.user.id, markedAt: new Date() },
+    });
+    for (const m of changed) await writeAudit(tx, { entity: "Attendance", entityId: sessionId, studentId: m.studentId, action: "UPDATE",
+      summary: `Changed attendance for ${session.date}`,
+      changes: [{ field: "status", label: "Attendance", from: label(before.get(m.studentId)), to: label(m.status) }], reason, actor: actor.user });
+  });
   revalidatePath(`/attendance/${sessionId}`);
   revalidatePath("/attendance");
   return { status: "success", result: { sessionId } };

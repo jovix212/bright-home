@@ -5,6 +5,7 @@ import { updatePreset, deletePreset } from "@/app/actions/presets";
 import { idleState } from "@/lib/forms";
 import { FieldError } from "@/components/form/FieldError";
 import { formatRM } from "@/lib/format";
+import { ConfirmSubmit } from "@/components/ConfirmDialog";
 
 export function PresetRow({
   id,
@@ -76,9 +77,9 @@ export function PresetRow({
           </button>
           <form action={deletePreset} className="inline">
             <input type="hidden" name="id" value={id} />
-            <button className="ops-button-secondary text-[var(--danger)]">
+            <ConfirmSubmit message={`Delete the "${description}" charge? Invoices that already use it keep their lines.`} confirmLabel="Delete" className="ops-button-secondary ops-button-danger">
               Delete
-            </button>
+            </ConfirmSubmit>
           </form>
         </div>
       </td>

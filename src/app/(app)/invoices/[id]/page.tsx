@@ -9,7 +9,6 @@ import { formatRM, formatDateShort, statusLabel } from "@/lib/format";
 import { FEATURES } from "@/config/features";
 import { prisma } from "@/lib/db";
 import { invoiceBalance } from "@/lib/teacher-calculation";
-import { StudentPaymentContext } from "@/components/operations/StudentPaymentContext";
 import {
   markInvoiceSent,
   markInvoicePaid,
@@ -30,6 +29,7 @@ export default async function InvoiceDetailPage({
   if (!data) notFound();
   const accountInvoice = await prisma.invoice.findUniqueOrThrow({ where: { id }, include: { items: true, allocations: true } });
   const balance = invoiceBalance(accountInvoice);
+  const payFamily = (await prisma.student.findUnique({ where: { id: accountInvoice.studentId }, select: { phoneKey: true } }))?.phoneKey || accountInvoice.studentId;
   const canPayment = FEATURES.studentAccounts && user.role !== "TEACHER" && await hasPermission(user, "account.manage");
 
   const Template = getTemplate(data.templateKey).Component;
@@ -149,7 +149,11 @@ export default async function InvoiceDetailPage({
               </div>
             )}
 
-            {canPayment && !isDraft && !isPaid && <div key="student-payment" className="ops-card p-5"><StudentPaymentContext studentId={accountInvoice.studentId} highlightInvoiceId={id} /></div>}
+            {/* Money is taken only at the Counter, so the family pays once and gets one receipt. */}
+            {canPayment && !isDraft && !isPaid && <div key="student-payment" className="ops-card p-5 space-y-3">
+              <p className="text-sm">{formatRM(balance.due)} still to pay on this invoice.</p>
+              <Link className="ops-button-primary" href={`/counter?family=${encodeURIComponent(payFamily)}`}>Take payment at the Counter</Link>
+            </div>}
 
             {/* Danger zone */}
             {canDelete && !data.invoice.billingMonth && !accountInvoice.allocations.length && <div className="rounded-2xl border border-border bg-[var(--surface)] p-5">

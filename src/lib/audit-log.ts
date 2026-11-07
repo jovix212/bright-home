@@ -30,7 +30,7 @@ export const auditMoney = RM;
 
 /** Labelled before/after values for the fields that changed. */
 export function changed(labels: Record<string, string>, before: Record<string, unknown> | null, after: Record<string, unknown>, format: Record<string, (v: unknown) => string | null> = {}): AuditChange[] {
-  const text = (k: string, v: unknown) => v === null || v === undefined || v === "" ? null : format[k] ? format[k](v) : v instanceof Date ? v.toISOString().slice(0, 10) : String(v);
+  const text = (k: string, v: unknown) => v === null || v === undefined || v === "" ? null : format[k] ? format[k](v) : typeof v === "boolean" ? (v ? "On" : "Off") : v instanceof Date ? v.toISOString().slice(0, 10) : String(v);
   return Object.keys(labels).flatMap(field => {
     const from = before ? text(field, before[field]) : null, to = text(field, after[field]);
     return from === to ? [] : [{ field, label: labels[field], from, to }];

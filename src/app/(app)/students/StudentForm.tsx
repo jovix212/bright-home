@@ -65,6 +65,11 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 
 function StudentFields({ initial, errors, isNew, compact = false }: { initial?: StudentInitial; errors: Record<string, string>; isNew: boolean; compact?: boolean }) {
   const notesId = useId();
+  // A full date of birth sets the birth year, as the hint promises, so staff never type it twice.
+  const fillBirthYear = (dob: string) => {
+    const input = document.querySelector<HTMLInputElement>(`[data-student-fields="${notesId}"] input[name="birthYear"]`);
+    if (input && /^\d{4}-\d{2}-\d{2}$/.test(dob)) input.value = dob.slice(0, 4);
+  };
   const sections = <>
     <Section title="Student" hint="Birth year is required for new students. Add the exact date only if the parent gave it — the year is filled from it.">
       <Field label="Full name" name="name" required defaultValue={initial?.name} error={errors.name} />
@@ -72,7 +77,7 @@ function StudentFields({ initial, errors, isNew, compact = false }: { initial?: 
       <Field label={isNew || initial?.birthYear ? "Birth year" : "Birth year (not recorded yet)"} name="birthYear" inputMode="numeric" placeholder="e.g. 2013" required={isNew || Boolean(initial?.birthYear)} defaultValue={initial?.birthYear ? String(initial.birthYear) : ""} error={errors.birthYear} />
       <div className="min-w-0">
         <span className="ops-field-label">Date of birth (optional)</span>
-        <DatePicker label="Date of birth" name="dateOfBirth" defaultValue={initial?.dateOfBirth ?? ""} past />
+        <DatePicker label="Date of birth" name="dateOfBirth" defaultValue={initial?.dateOfBirth ?? ""} past onChange={fillBirthYear} />
         <FieldError error={errors.dateOfBirth} />
       </div>
       <Select label="Gender (optional)" name="gender" defaultValue={initial?.gender ?? ""} options={[["", "Not recorded"], ...Object.entries(GENDER_LABELS)]} error={errors.gender} />
@@ -105,7 +110,7 @@ function StudentFields({ initial, errors, isNew, compact = false }: { initial?: 
       <span><span className="font-medium">This is a different student.</span><span className="block ops-note">Tick only after checking the possible matches listed below.</span></span>
     </label>}
   </>;
-  return <div className="space-y-6">{sections}</div>;
+  return <div className="space-y-6" data-student-fields={notesId}>{sections}</div>;
 }
 
 /** Profile summary with an in-place editor; saving stays on the student record. */

@@ -1,8 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { useSavedAction } from "@/components/form/useSavedAction";
 import { updateUser } from "@/app/actions/users";
-import { idleState } from "@/lib/forms";
 import { SubmitButton } from "@/components/form/SubmitButton";
 import { FieldError } from "@/components/form/FieldError";
 import { FormError } from "@/components/form/FormError";
@@ -16,11 +15,11 @@ export function UserEditForm({
 }: {
   user: { id: string; name: string; role: string; active: boolean };
 }) {
-  const [state, formAction] = useActionState(updateUser, idleState);
+  const [state, formAction] = useSavedAction(updateUser);
   const errors = state.status === "error" ? state.fieldErrors ?? {} : {};
 
   return (
-    <form action={formAction} className="space-y-3">
+    <form key={state.saves} action={formAction} className="space-y-3">
       <input type="hidden" name="id" value={user.id} />
       <FormError message={state.status === "error" ? state.message : undefined} />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState, useSyncExternalStore } from "react";
+import { useActionState, useState } from "react";
 import { takeFamilyPayment, type CounterPaymentResult } from "@/app/actions/counter";
 import type { ContextMutationState } from "@/lib/context-forms";
 import { DatePicker } from "@/components/form/DatePicker";
@@ -9,15 +9,10 @@ import { formatRM, formatDateShort } from "@/lib/format";
 import { roundMoney, suggestOldest } from "@/lib/teacher-calculation";
 import { receiptNo } from "@/lib/receipt-number";
 
-// Same remembered choice as the student payment form: one device, one counter.
+// Every family starts on Cash, the most common method: a choice remembered from the
+// last family could record a cash payment as TNG without anyone noticing.
 const METHODS = ["Cash", "DuitNow", "Bank transfer", "TNG"] as const;
 const MORE_METHODS = ["Online banking", "Other"] as const;
-const METHOD_KEY = "bh.payment-method";
-const noSubscribe = () => () => {};
-function readSavedMethod() {
-  try { const saved = localStorage.getItem(METHOD_KEY); return saved && ([...METHODS, ...MORE_METHODS] as string[]).includes(saved) ? saved : null; }
-  catch { return null; }
-}
 const monthWord = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-MY", { month: "long", timeZone: "UTC" });
 
 type Open = { id: string; studentId: string; studentName: string; month: string; issueDate: string; due: number };
@@ -31,13 +26,11 @@ type Props = {
 export function CounterPayment({ familyKey, owes, open, teachers, today, centreName, parentPhone, requestKey, names }: Props) {
   const [state, action, pending] = useActionState<ContextMutationState<CounterPaymentResult>, FormData>(takeFamilyPayment, { status: "idle" });
   const [amount, setAmount] = useState(String(owes));
-  const saved = useSyncExternalStore(noSubscribe, readSavedMethod, () => null);
-  const [chosen, setChosen] = useState<string | null>(null);
-  const method = chosen ?? saved ?? "Cash";
+  const [method, setMethod] = useState<string>("Cash");
   const [otherDate, setOtherDate] = useState(false);
   const [teacherTook, setTeacherTook] = useState(false);
   const [holder, setHolder] = useState("CENTRE");
-  function pick(next: string) { setChosen(next); try { localStorage.setItem(METHOD_KEY, next); } catch { /* not remembered */ } }
+  const pick = (next: string) => setMethod(next);
 
   const value = Number(amount);
   const valid = Number.isFinite(value) && value > 0 && value <= owes && Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;

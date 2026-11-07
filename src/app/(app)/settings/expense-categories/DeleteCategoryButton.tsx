@@ -17,7 +17,7 @@ export function DeleteCategoryButton({
       <ConfirmSubmit
         message={`Delete "${name}"? This cannot be undone.`}
         confirmLabel="Delete"
-        className="ops-button-secondary text-[var(--danger)]"
+        className="ops-button-secondary ops-button-danger"
       >
         Delete
       </ConfirmSubmit>

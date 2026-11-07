@@ -25,7 +25,9 @@ function PeriodPicker({ label, name, value, defaultValue = "", onChange, require
   const year = selected.slice(0, 4) || draftYear;
   const month = selected.slice(5, 7) || (date ? draftMonth : "");
   const day = date ? selected.slice(8, 10) : "";
-  const years = [...new Set([...Array.from({ length: Number(today.slice(0, 4)) + (past ? 1 : 31) - 1900 }, (_, i) => 1900 + i), Number(year)])].sort((a, b) => b - a);
+  // Birth dates go back to 1900; working dates (pay months, classes, expenses) from 2000 to five years ahead.
+  const first = past ? 1900 : 2000, last = Number(today.slice(0, 4)) + (past ? 0 : 5);
+  const years = [...new Set([...Array.from({ length: last - first + 1 }, (_, i) => first + i), Number(year)])].sort((a, b) => b - a);
   const days = month ? new Date(Number(year), Number(month), 0).getDate() : 31;
 
   function update(y: string, m: string, d: string) {

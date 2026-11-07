@@ -70,7 +70,7 @@ export default async function HeadcountPage({ searchParams }: { searchParams: Pr
 }
 
 function Num({ value, href, tone }: { value: number; href: string; tone?: "up" | "down" }) {
-  const label = tone === "up" ? `+${value}` : tone === "down" ? `−${value}` : String(value);
+  const label = value === 0 ? "0" : tone === "up" ? `+${value}` : tone === "down" ? `−${value}` : String(value);
   return value === 0 && tone ? <span className="text-muted tabular-nums">{label}</span>
     : <Link className={`ops-count-link ${tone === "up" ? "is-up" : tone === "down" ? "is-down" : ""}`} href={href}>{label}</Link>;
 }

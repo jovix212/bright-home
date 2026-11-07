@@ -7,7 +7,9 @@ export type StudentFilters = {
 };
 export const FILTER_KEYS = ["q", "status", "birthYear", "level", "subjectId", "teacherId", "marketing"] as const;
 
-/** "current" = New + Active; "former" = everyone who left; "" = all. */
+/** "current" = New + Active; "former" = left for good (same four statuses as the Former tile); "" = all.
+ * Temporary stop and Never attended have their own tiles. */
+export const FORMER_STATUSES = ["INACTIVE", "WITHDRAWN", "GRADUATED", "TRANSFERRED"] as const;
 export function parseStudentFilters(sp: Record<string, string | undefined> | URLSearchParams): StudentFilters {
   const get = (k: string) => ((sp instanceof URLSearchParams ? sp.get(k) : sp[k]) ?? "").trim().slice(0, 120);
   const status = get("status");
@@ -49,7 +51,7 @@ export function studentWhere(f: StudentFilters, month = currentMonth()): Prisma.
     ] });
   }
   if (f.status === "current") and.push({ status: { in: ["NEW", "ACTIVE"] } });
-  else if (f.status === "former") and.push({ status: { notIn: ["NEW", "ACTIVE"] } });
+  else if (f.status === "former") and.push({ status: { in: [...FORMER_STATUSES] } });
   else if (f.status) and.push({ status: f.status });
   if (f.birthYear) and.push({ birthYear: Number(f.birthYear) });
   if (f.marketing) and.push({ marketingStatus: f.marketing });

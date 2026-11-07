@@ -75,7 +75,7 @@ test("headcount: start + new − left = end, from dated assignments", () => {
   eq({ ...m }, { month: "2026-03", opening: 3, joined: 1, left: 2, closing: 2 });
   assert.equal(m.opening + m.joined - m.left, m.closing);
   const left = h.movementStudents(all, [{ studentId: "bala", toStatus: "WITHDRAWN", effectiveDate: "2026-02-20", reason: "Moved away" }], { teacherId: "t1" }, "2026-03", "left");
-  eq(left.map(s => [s.studentId, s.note]), [["bala", "Withdrew from 2026-02-20 — Moved away"], ["dina", "Moved to T2"]]);
+  eq(left.map(s => [s.studentId, s.note]), [["bala", "Withdrew from 20 Feb 2026 — Moved away"], ["dina", "Moved to T2"]]);
   const joined = h.movementStudents(all, [], { teacherId: "t2" }, "2026-03", "joined");
   assert.equal(joined[0].note, "Moved from T1");
   // History is rebuilt, not overwritten: February still shows four students.
