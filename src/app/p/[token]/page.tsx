@@ -21,7 +21,7 @@ export default async function ParentDocuments({ params }: { params: Promise<{ to
     invoices: { where: { status: { not: "DRAFT" }, issueDate: { gte: documentWindowStart() } }, orderBy: { issueDate: "desc" }, include: { items: { select: { amount: true } }, allocations: { select: { amount: true } } } },
   } });
   const parentName = (await prisma.student.findFirst({ where: { phoneKey: access.phoneKey }, select: { parentName: true } }))?.parentName ?? "";
-  const { appName } = appIdentity(org);
+  const { appName, appInitials } = appIdentity(org);
   const outstanding = children.flatMap(c => c.invoices).reduce((s, i) => s + invoiceBalance(i).due, 0);
   // Payment receipts: a family payment at the counter is one receipt, though it is saved per child.
   const paymentRows = await prisma.studentPayment.findMany({ where: { student: { is: { phoneKey: access.phoneKey } }, receivedAt: { gte: documentWindowStart() } },
@@ -35,7 +35,7 @@ export default async function ParentDocuments({ params }: { params: Promise<{ to
   return <main className="parent-shell">
     <header className="parent-header">
       {/* eslint-disable-next-line @next/next/no-img-element -- logos are stored as data URLs */}
-      {org.logoUrl ? <img src={org.logoUrl} alt="" className="parent-logo" /> : <span className="parent-initials">{appName.slice(0, 2).toUpperCase()}</span>}
+      {org.logoUrl ? <img src={org.logoUrl} alt="" className="parent-logo" /> : <span className="parent-initials">{appInitials}</span>}
       <div><p className="parent-org">{org.name || appName}</p><h1>Documents for {parentName || "your family"}</h1></div>
     </header>
     <div className="parent-summary">
@@ -59,6 +59,6 @@ export default async function ParentDocuments({ params }: { params: Promise<{ to
           <span className="parent-amount"><strong>{formatRM(Math.round(p.amount * 100) / 100)}</strong><span className="is-paid">Received</span></span>
         </Link></li>)}</ul>
     </section>}
-    <p className="parent-foot">Open a document and use “Save as PDF” or Print. This private link was shared by the centre; please do not forward it.</p>
+    <p className="parent-foot">Open a document and use “Save as PDF” or Print. This page is private to your family; please do not share its address.</p>
   </main>;
 }

@@ -1070,3 +1070,10 @@ select.ops-field { appearance: none; -webkit-appearance: none; padding-right: 32
 .ctr-week { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
 .ctr-week li[data-today] { outline-color: var(--brand); background: var(--brand-soft); }
 .ctr-week li[data-sunday] :is(.ctr-dayname, .ctr-daynum) { color: var(--muted-soft); }
+
+/* Parent lookup (/parents): one narrow card, works one-handed on a phone. */
+.parent-lookup { max-width: 480px; align-content: start; padding-top: 40px; }
+.parent-lookup-card { padding: 20px; display: grid; gap: 16px; }
+.parent-lookup-intro { font-size: 14px; line-height: 1.55; color: var(--muted); }
+.parent-lookup-form { display: grid; gap: 14px; }
+.parent-lookup-form .ops-note { display: block; margin-top: 4px; font-weight: 400; }

@@ -180,7 +180,7 @@ export default async function StudentPage({ params, searchParams }: {
 async function FamilyTab({ studentId, phoneKey, canLink }: { studentId: string; phoneKey: string; canLink: boolean }) {
   const [children, links, org] = await Promise.all([
     phoneKey ? prisma.student.findMany({ where: { phoneKey }, orderBy: { birthYear: "asc" }, select: { id: true, name: true, studentCode: true, birthYear: true, schoolLevel: true, status: true } }) : Promise.resolve([]),
-    phoneKey ? prisma.parentAccess.findMany({ where: { phoneKey }, orderBy: { createdAt: "desc" }, take: 5 }) : Promise.resolve([]),
+    phoneKey ? prisma.parentAccess.findMany({ where: { phoneKey, createdById: { not: null } }, orderBy: { createdAt: "desc" }, take: 5 }) : Promise.resolve([]),
     prisma.orgSettings.findUnique({ where: { id: 1 }, select: { parentPortalEnabled: true } }),
   ]);
   const active = links.find(l => !l.revokedAt && l.expiresAt > new Date());
@@ -194,7 +194,7 @@ async function FamilyTab({ studentId, phoneKey, canLink }: { studentId: string; 
         <StatusPill status={c.status} /></li>)}</ul>
     </section>
     <section className="ops-card p-5 space-y-4">
-      <div><h2 className="text-base font-semibold">Parent document link</h2><p className="ops-note">A private link where the parent can view and save invoices and receipts for all children above, for the last 12 months. No password needed.</p></div>
+      <div><h2 className="text-base font-semibold">Parent document link</h2><p className="ops-note">A private link where the parent can view and save invoices and receipts for all children above, for the last 12 months. No password needed. Parents can also look them up themselves at <strong>/parents</strong> with their mobile number and a student ID.</p></div>
       {!org?.parentPortalEnabled && <div className="ops-banner" data-tone="warning"><span className="text-sm">Parent links are switched off in Settings → Organisation. Links can be prepared but will not open.</span></div>}
       {active ? <dl className="ops-facts"><div><dt>Active link</dt><dd>Created {date(active.createdAt)}</dd></div><div><dt>Expires</dt><dd>{date(active.expiresAt)}</dd></div><div><dt>Last opened</dt><dd>{active.lastUsedAt ? date(active.lastUsedAt) : "Not yet"}</dd></div></dl>
         : <p className="text-sm text-muted">No active link for this family.</p>}

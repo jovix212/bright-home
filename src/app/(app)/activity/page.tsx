@@ -45,7 +45,8 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
     <Link className="ops-tab" aria-current={view === "signins" ? "page" : undefined} href="/activity?view=signins">Sign-in activity</Link>
   </nav>;
   if (view === "signins") {
-    const where = { ...(q ? { email: { contains: q.toLowerCase() } } : {}), ...(sp.failed === "1" ? { success: false } : {}) };
+    // Parent lookups (/parents) are counted in the same table for throttling; this view is staff sign-ins only.
+    const where = { NOT: { email: { startsWith: "parent:" } }, ...(q ? { email: { contains: q.toLowerCase() } } : {}), ...(sp.failed === "1" ? { success: false } : {}) };
     const [events, total] = await Promise.all([prisma.loginEvent.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * PER_PAGE, take: PER_PAGE }), prisma.loginEvent.count({ where })]);
     return <>
       <PageHeader wide title="Activity" subtitle="Who signed in, when, and from which device. Repeated failures lock an email for 15 minutes." />
