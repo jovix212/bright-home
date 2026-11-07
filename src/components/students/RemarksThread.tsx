@@ -16,7 +16,7 @@ export async function RemarksThread({ studentId, staff, viewerId, readAt }: { st
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted">{fresh.has(r.id) && <span className="ops-pill" data-tone="info">New</span>}<span className="font-medium text-foreground">{r.authorName}</span>
           <span className="ops-pill" data-tone={r.authorRole === "TEACHER" ? "brand" : undefined}>{r.authorRole === "TEACHER" ? "Teacher" : "Staff"}</span>
           {r.audience === "STAFF" && <span className="ops-pill" data-tone="warning">Staff only</span>}
-          <span>{r.createdAt.toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</span></div>
+          <span className="whitespace-nowrap">{r.createdAt.toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).replace("Sept", "Sep")}</span></div>
         <p className="mt-2 whitespace-pre-wrap text-sm">{r.body}</p></li>)}</ol>
         : <p className="ops-empty">No remarks yet. Teachers and staff can leave notes for each other here.</p>}
     </section>

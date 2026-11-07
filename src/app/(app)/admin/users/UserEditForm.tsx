@@ -9,7 +9,7 @@ import { FormError } from "@/components/form/FormError";
 import { FEATURES } from "@/config/features";
 
 const inputCls =
-  "w-full px-3 py-1.5 text-sm rounded-lg ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]";
+  "ops-field";
 
 export function UserEditForm({
   user,
@@ -59,7 +59,7 @@ export function UserEditForm({
       <div className="flex items-center gap-2">
         <SubmitButton
           pendingLabel="Saving…"
-          className="px-3 py-1.5 text-xs font-medium rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white transition disabled:opacity-60 disabled:cursor-not-allowed"
+          className="ops-button-primary"
         >
           Save changes
         </SubmitButton>

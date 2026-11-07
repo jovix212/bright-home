@@ -106,10 +106,30 @@ export async function studentsToSettle(user: SessionUser, month: string) {
 export async function studentActivityToday(limit = 6) {
   const today = currentDate();
   const start = new Date(`${today}T00:00:00+08:00`);
-  const rows = await prisma.auditLog.findMany({ where: { createdAt: { gte: start }, OR: [{ entity: "Payment", action: "CREATE" }, { entity: "Invoice", action: "CREATE" }, { entity: "Student", action: "CREATE" }] }, orderBy: { createdAt: "desc" }, take: limit, select: { id: true, entity: true, summary: true, createdAt: true, studentId: true } });
-  const names = new Map((await prisma.student.findMany({ where: { id: { in: rows.flatMap(r => r.studentId ? [r.studentId] : []) } }, select: { id: true, name: true } })).map(s => [s.id, s.name]));
-  return rows.map(r => ({ ...r, studentName: r.studentId ? names.get(r.studentId) ?? null : null,
-    time: r.createdAt.toLocaleTimeString("en-GB", { timeZone: "Asia/Kuala_Lumpur", hour: "2-digit", minute: "2-digit" }) }));
+  const rows = await prisma.auditLog.findMany({ where: { createdAt: { gte: start }, OR: [{ entity: "Payment", action: "CREATE" }, { entity: "Invoice", action: "CREATE" }, { entity: "Student", action: "CREATE" }] }, orderBy: { createdAt: "desc" }, take: limit, select: { id: true, entity: true, entityId: true, summary: true, createdAt: true, studentId: true } });
+  const [students, cancelled] = await Promise.all([
+    prisma.student.findMany({ where: { id: { in: rows.flatMap(r => r.studentId ? [r.studentId] : []) } }, select: { id: true, name: true } }),
+    // A payment cancelled later today still shows, marked as cancelled, so the feed never claims money that was reversed.
+    prisma.auditLog.findMany({ where: { entity: "Payment", action: "DELETE", entityId: { in: rows.filter(r => r.entity === "Payment").map(r => r.entityId) } }, select: { entityId: true } }),
+  ]);
+  const names = new Map(students.map(s => [s.id, s.name]));
+  const gone = new Set(cancelled.map(c => c.entityId));
+  return rows.map(r => ({ id: r.id, studentId: r.studentId, studentName: r.studentId ? names.get(r.studentId) ?? null : null,
+    ...activityLine(r.entity, r.summary), cancelled: r.entity === "Payment" && gone.has(r.entityId),
+    time: r.createdAt.toLocaleTimeString("en-MY", { timeZone: "Asia/Kuala_Lumpur", hour: "numeric", minute: "2-digit" }) }));
+}
+
+/** One short line per event instead of the full audit sentence (which stays in the activity log). */
+export function activityLine(entity: string, summary: string): { what: string; detail: string } {
+  const rm = (text: string) => text.replace(/\.00\b/, "");
+  if (entity === "Payment") {
+    const m = summary.match(/Recorded (.+?) payment of (RM\s?[\d,.]+)/);
+    const family = summary.match(/family payment of (RM\s?[\d,.]+)/);
+    const applied = [...summary.matchAll(/to #(\d+)/g)].map(x => `#${x[1]}`);
+    return { what: m ? `${rm(m[2])} paid · ${m[1]}` : "Payment recorded", detail: [family ? `Part of a family payment of ${rm(family[1])}` : "", applied.length ? `For invoice ${applied.join(", ")}` : "Kept as credit"].filter(Boolean).join(" · ") };
+  }
+  const cut = summary.search(/: |; | \(/);
+  return { what: entity === "Invoice" ? "Invoice issued" : "Student registered", detail: cut > 0 ? summary.slice(0, cut) : summary };
 }
 
 export async function teachersToSettle(user: SessionUser, payMonth: string, thisMonth: string) {

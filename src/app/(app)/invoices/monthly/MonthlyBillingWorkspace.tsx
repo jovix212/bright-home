@@ -16,7 +16,8 @@ export type BillingRow = {
   subjects: string[]; state: "ready" | "attention" | "invoiced"; error?: string;
   lines: { description: string; amount: number }[]; total: number; fingerprint: string;
   invoice?: { id: string; number: number; status: string };
-  owing: number; credit: number;
+  /** Unpaid on earlier or manual invoices / unpaid on this month's issued invoice / unused payments. */
+  owing: number; dueThisMonth: number; credit: number;
 };
 type SetupStudent = { id: string; name: string; enrollments: { subjectId: string; startMonth: string; endMonth: string | null }[] };
 type Tab = "all" | "ready" | "attention" | "invoiced";
@@ -145,7 +146,7 @@ export function MonthlyBillingWorkspace({ rows: serverRows, month, today, focusS
 
     {results && !confirming && <div role="status" className="ops-banner" data-tone={failed.length ? "warning" : "info"}>
       <strong>{created} invoice{created === 1 ? "" : "s"} issued for {monthName}.</strong>{failed.length > 0 && <span>{failed.length} could not be issued; they stay selected below.</span>}
-      <span className="flex gap-4 ml-auto"><Link className="ops-link" href="/invoices">View documents</Link>{showBalances && <Link className="ops-link" href="/invoices/monthly?view=payments">Record a payment</Link>}<button type="button" className="ops-link" onClick={() => setResults(null)}>Dismiss</button></span></div>}
+      <span className="flex gap-4 ml-auto"><Link className="ops-link" href="/invoices">View documents</Link>{showBalances && <Link className="ops-link" href="/counter">Take payments at the Counter</Link>}<button type="button" className="ops-link" onClick={() => setResults(null)}>Dismiss</button></span></div>}
 
     {/* Status counts double as the filter */}
     <nav className="bill-summary" aria-label="Billing status">
@@ -177,7 +178,7 @@ export function MonthlyBillingWorkspace({ rows: serverRows, month, today, focusS
           {family && <div className="bill-row bill-family" data-balances={showBalances} data-selected={picked > 0}>
             <span className="bill-check"><input type="checkbox" aria-label={`Select all of ${group.rows[0].parentName}'s children`} checked={ready.length > 0 && picked === ready.length} ref={el => { if (el) el.indeterminate = picked > 0 && picked < ready.length; }} disabled={pending || !ready.length} onChange={e => setSelected(ready.map(r => r.id), e.target.checked)} /></span>
             <span className="bill-who"><button type="button" className="bill-expand" aria-expanded={open} onClick={() => setOpenFamilies(all => { const next = new Set(all); if (next.has(group.key)) next.delete(group.key); else next.add(group.key); return next; })}>
-              <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-muted" style={{ transform: open ? "rotate(90deg)" : undefined, transition: "transform .15s" }}><polyline points="9 6 15 12 9 18" /></svg><span><span><strong>{group.rows[0].parentName || "Family"}</strong> · {group.rows.length} children</span><small>{group.rows[0].parentPhone}</small></span></button></span>
+              <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0 text-muted" style={{ transform: open ? "rotate(90deg)" : undefined, transition: "transform .15s" }}><polyline points="9 6 15 12 9 18" /></svg><span><span><strong>{group.rows[0].parentName || "Family"}</strong></span><small>{group.rows.length} children · <span className="ops-phone">{group.rows[0].parentPhone}</span></small></span></button></span>
             <span className="bill-subjects text-muted" style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflow: "hidden" }} title={group.rows.map(r => r.name).join(", ")}>{group.rows.map(r => r.name).join(", ")}</span>
             <span className="bill-amount">{ready.length ? formatRM(round(ready.reduce((s, r) => s + amountFor(r), 0))) : "—"}</span>
             {showBalances && <span className="bill-balance"><Balance rows={group.rows} amountFor={amountFor} /></span>}
@@ -187,10 +188,10 @@ export function MonthlyBillingWorkspace({ rows: serverRows, month, today, focusS
             <div className="bill-row" data-balances={showBalances} data-child={family || undefined} data-selected={isSelected(r)}>
               <span className="bill-check"><input type="checkbox" aria-label={`Include ${r.name}`} checked={isSelected(r)} disabled={pending || r.state !== "ready"} onChange={e => setSelected([r.id], e.target.checked)} /></span>
               <span className="bill-who"><Link href={`/students/${r.id}`} className="font-medium hover:text-brand-dark">{r.name}</Link>
-                <small>{[r.code, r.level].filter(Boolean).join(" · ")}{!family && <>{(r.code || r.level) && " · "}{r.parentName} {r.parentPhone}</>}</small></span>
+                <small>{[r.code, r.level].filter(Boolean).join(" · ")}{!family && <>{(r.code || r.level) && " · "}{r.parentName}{r.parentName && r.parentPhone && " · "}<span className="ops-phone">{r.parentPhone}</span></>}</small></span>
               <span className="bill-subjects">{r.subjects.join(" · ") || <span className="text-muted">No subjects this month</span>}{(extras[r.id]?.length ?? 0) > 0 && <small className="text-brand-dark">+ {extras[r.id].length} extra charge{extras[r.id].length === 1 ? "" : "s"}</small>}</span>
               <span className="bill-amount">{r.state === "ready" ? formatRM(amountFor(r)) : "—"}</span>
-              {showBalances && <span className="bill-balance" data-empty={r.state === "invoiced"}>{r.state === "invoiced" ? <span className="text-muted">—</span> : <Balance rows={[r]} amountFor={amountFor} />}</span>}
+              {showBalances && <span className="bill-balance"><Balance rows={[r]} amountFor={amountFor} /></span>}
               <span className="bill-status">
                 {r.state === "ready" && <><span className="ops-pill" data-tone="success">Ready</span><button type="button" className="ops-link text-xs" aria-expanded={detail === r.id} onClick={() => setDetail(detail === r.id ? null : r.id)}>{detail === r.id ? "Hide details" : canMisc ? "Details / add charge" : "Details"}</button></>}
                 {r.state === "invoiced" && <><span className="ops-pill">Invoiced</span><Link className="ops-link text-xs" href={`/invoices/${r.invoice!.id}`}>{r.invoice!.number ? `Open #${r.invoice!.number}` : "Open invoice"}</Link></>}
@@ -272,7 +273,7 @@ export function MonthlyBillingWorkspace({ rows: serverRows, month, today, focusS
 
 function Balance({ rows, amountFor }: { rows: BillingRow[]; amountFor: (r: BillingRow) => number }) {
   const before = round(rows.reduce((s, r) => s + r.owing - r.credit, 0));
-  const after = round(before + rows.filter(r => r.state === "ready").reduce((s, r) => s + amountFor(r), 0));
+  const after = round(before + rows.reduce((s, r) => s + (r.state === "ready" ? amountFor(r) : r.state === "invoiced" ? r.dueThisMonth : 0), 0));
   const label = (v: number) => v > 0 ? `${formatRM(v)} to pay` : v < 0 ? `${formatRM(-v)} credit` : "Nothing owed";
   return <>{label(after)}{before !== 0 && <small className={before > 0 ? "text-warning" : "text-success"}>{before > 0 ? `incl. ${formatRM(before)} unpaid before` : `after ${formatRM(-before)} credit`}</small>}</>;
 }

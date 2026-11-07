@@ -8,7 +8,7 @@ export const REPORT_KINDS = ["overview", "enrolment", "teachers", "billing", "fi
 export type ReportKind = typeof REPORT_KINDS[number];
 export type ReportInput = { kind: ReportKind; month: string; subjectId?: string; level?: string; teacherId?: string; window?: "6" | "12"; period?: "day" | "year" };
 export const FINANCE_PERIODS = [{ id: "day", label: "Daily" }, { id: "month", label: "Monthly" }, { id: "year", label: "Yearly" }] as const;
-export type TuitionReport = { title: string; month: string; generatedAt: string; basis: string[]; scope: string; comparison: string; metrics: { label: string; value: number | null; money?: boolean; change?: number | null; percent?: number | null }[]; chart: { month: string; students: number | null; enrolments: number | null; teachers: number | null; partial: boolean }[]; sections: ReportSection[] };
+export type TuitionReport = { title: string; month: string; generatedAt: string; basis: string[]; scope: string; comparison: string; metrics: { label: string; value: number | null; money?: boolean; change?: number | null; percent?: number | null; note?: string }[]; chart: { month: string; students: number | null; enrolments: number | null; teachers: number | null; partial: boolean }[]; sections: ReportSection[] };
 export function parseReport(params: URLSearchParams): ReportInput {
   const kind = params.get("kind") || "overview", month = params.get("month") || currentMonth();
   if (!(REPORT_KINDS as readonly string[]).includes(kind) || !validMonth(month)) throw new Error("Choose a valid report and month.");
@@ -77,6 +77,8 @@ export async function buildTuitionReport(input: ReportInput): Promise<TuitionRep
   const selectedTeachers = teachers.filter(t => (!input.teacherId || t.id === input.teacherId) && eligibleMonth(t.startMonth, t.endMonth, month));
   const calculations = selectedTeachers.map(t => ({ teacher: t, calc: teacherMonth(t, month) }));
   const scopedLines = (c: typeof calculations[number]["calc"]) => c.lines.filter(l => (!input.subjectId || enrollments.some(e => e.feePlanId === l.feePlanId && e.feePlan.subjectId === input.subjectId)) && (!input.level || l.level === input.level));
+  /** Enrolments in a month with no fee, or not exactly one teacher. Their teacher pay is not counted. */
+  const setupGaps = (m: string) => inMonth(m).filter(e => !effectiveRate(e.feePlan.rates, m) || e.teachingAssignments.filter(a => eligibleMonth(a.startMonth, a.endMonth, m) && eligibleMonth(a.teacher.startMonth, a.teacher.endMonth, m)).length !== 1).length;
   const missing = current.filter(e => !effectiveRate(e.feePlan.rates, month) || e.teachingAssignments.filter(a => eligibleMonth(a.startMonth, a.endMonth, month) && eligibleMonth(a.teacher.startMonth, a.teacher.endMonth, month)).length !== 1);
 
   /** One service month of the management P&L: issued fees less teacher earnings and expenses. */
@@ -84,10 +86,10 @@ export async function buildTuitionReport(input: ReportInput): Promise<TuitionRep
     if (!financialFirstMonth || m < financialFirstMonth || m > currentMonth()) return null;
     const fees = roundMoney(issued.filter(i => (i.billingMonth ?? dateMonth(i.issueDate)) === m).reduce((s, i) => s + sum(i.items), 0));
     const costs = teachers.filter(t => eligibleMonth(t.startMonth, t.endMonth, m)).map(t => teacherMonth(t, m));
-    const incomplete = costs.some(c => c.issues.length) || inMonth(m).some(e => e.teachingAssignments.filter(a => eligibleMonth(a.startMonth, a.endMonth, m) && eligibleMonth(a.teacher.startMonth, a.teacher.endMonth, m)).length !== 1);
+    const incomplete = costs.some(c => c.issues.length), gaps = setupGaps(m);
     const teacherPay = incomplete ? null : roundMoney(costs.reduce((s, c) => s + c.payable, 0)), spent = sum(expenses.filter(e => dateMonth(e.date) === m));
-    return { fees, teacherPay, spent, net: teacherPay === null ? null : roundMoney(fees - teacherPay - spent),
-      status: m === currentMonth() ? "In progress" : teacherPay === null ? "Teacher pay setup incomplete" : costs.some(c => !c.approved) ? "Includes unapproved teacher pay" : "Complete" };
+    return { fees, teacherPay, spent, gaps, net: teacherPay === null ? null : roundMoney(fees - teacherPay - spent),
+      status: [m === currentMonth() ? "In progress" : teacherPay === null ? "Teacher pay setup incomplete" : costs.some(c => !c.approved) ? "Includes unapproved teacher pay" : "Complete", gaps ? `leaves out ${gaps} enrolment${gaps === 1 ? "" : "s"} missing setup` : ""].filter(Boolean).join(" · ") };
   }
   function financeYear() {
     const year = month.slice(0, 4), yearMonths = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
@@ -96,9 +98,11 @@ export async function buildTuitionReport(input: ReportInput): Promise<TuitionRep
     const pay = roundMoney(counted.reduce((s, r) => s + r.f!.teacherPay!, 0)), net = roundMoney(counted.reduce((s, r) => s + r.f!.net!, 0));
     const left = seen.filter(r => r.f!.net === null).map(r => monthShort(r.m));
     const monthsNote = left.length ? ` · leaves out ${left.join(", ")}` : "";
+    const gapMonths = counted.filter(r => r.f!.gaps).map(r => monthShort(r.m));
+    const gapNote = gapMonths.length ? `Leaves out enrolments still missing a fee or teacher in ${gapMonths.join(", ")}` : undefined;
     const byCategory = [...expenses.filter(e => dateMonth(e.date).startsWith(year)).reduce((map, e) => map.set(e.category, (map.get(e.category) ?? 0) + e.amount), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
     return { title: `Profit & loss · ${year}`, period: year, comparison: "Each month uses its service month for fees and teacher pay, and the expense date for expenses.",
-      metrics: [{ label: `Fees issued · ${year}`, value: fees, money: true }, { label: `Teacher pay${monthsNote}`, value: counted.length ? pay : null, money: true }, { label: `Other expenses · ${year}`, value: spent, money: true }, { label: `Net profit / loss${monthsNote}`, value: counted.length ? net : null, money: true }],
+      metrics: [{ label: `Fees issued · ${year}`, value: fees, money: true }, { label: `Teacher pay${monthsNote}`, value: counted.length ? pay : null, money: true, note: gapNote }, { label: `Other expenses · ${year}`, value: spent, money: true }, { label: `Net profit / loss${monthsNote}`, value: counted.length ? net : null, money: true, note: gapNote }],
       sections: [
         { title: `Month by month · ${year}`, columns: ["Month", "Fees issued (RM)", "Teacher pay (RM)", "Other expenses (RM)", "Net profit / loss (RM)", "Status"], rows: [
           ...seen.map(({ m, f }) => [monthShort(m), f!.fees, f!.teacherPay, f!.spent, f!.net, f!.status]),
@@ -212,9 +216,10 @@ export async function buildTuitionReport(input: ReportInput): Promise<TuitionRep
     return report;
   }
   if (["overview", "finance"].includes(kind)) {
-    const billed = roundMoney(monthlyInvoices.reduce((s, i) => s + sum(i.items), 0)), teacherIncomplete = calculations.some(c => c.calc.issues.length) || missing.length > 0, teacherCost = teacherIncomplete ? null : roundMoney(calculations.reduce((s, c) => s + c.calc.payable, 0));
+    const billed = roundMoney(monthlyInvoices.reduce((s, i) => s + sum(i.items), 0)), teacherIncomplete = calculations.some(c => c.calc.issues.length), teacherCost = teacherIncomplete ? null : roundMoney(calculations.reduce((s, c) => s + c.calc.payable, 0));
     const expenseRows = expenses.filter(e => dateMonth(e.date) === month), expenseTotal = sum(expenseRows);
-    if (kind === "finance") report.metrics = [{ label: "Issued fees · service month", value: billed, money: true }, { label: "Teacher earnings · approved + preview", value: teacherCost, money: true }, { label: "Recorded expenses · calendar month", value: expenseTotal, money: true }, { label: "Net profit / loss · fees less teacher pay and expenses", value: teacherCost === null ? null : roundMoney(billed - teacherCost - expenseTotal), money: true }];
+    const gap = missing.length ? `Leaves out ${missing.length} subject enrolment${missing.length === 1 ? "" : "s"} still missing a fee or teacher (listed below)` : undefined;
+    if (kind === "finance") report.metrics = [{ label: "Issued fees · service month", value: billed, money: true }, { label: "Teacher earnings · approved + preview", value: teacherCost, money: true, note: gap }, { label: "Recorded expenses · calendar month", value: expenseTotal, money: true }, { label: "Net profit / loss · fees less teacher pay and expenses", value: teacherCost === null ? null : roundMoney(billed - teacherCost - expenseTotal), money: true, note: gap }];
     report.sections.push({ title: "Issued fee lines — selected service month", columns: ["Invoice", "Student", "Line", "Type", "Amount (RM)"], rows: monthlyInvoices.flatMap(i => i.items.map(l => [`#${i.number}`, i.student.name, l.description, l.kind, l.amount])) });
     report.sections.push({ title: "Teacher costs — selected service month", columns: ["Teacher", "Basis", "Gross (RM)", "Adjustments (RM)", "Total (RM)", "Status"], rows: calculations.map(({ teacher: t, calc: c }) => [t.name, c.mode, c.issues.length ? null : c.gross, c.adjustment, c.issues.length ? null : c.payable, c.issues.length ? "Setup incomplete" : c.approved ? "Approved" : "Preview estimate"]) });
     report.sections.push({ title: "Recorded expenses — selected calendar month", columns: ["Date", "Vendor", "Category", "Description", "Amount (RM)"], rows: expenseRows.map(e => [dateLabel(e.date), e.vendor, e.category, e.description ?? "", e.amount]) });
@@ -223,20 +228,20 @@ export async function buildTuitionReport(input: ReportInput): Promise<TuitionRep
       if (!financialFirstMonth || m < financialFirstMonth || m > currentMonth()) return [m, null, null, null, null, null, "No observed history"];
       const monthFees = roundMoney(issued.filter(i => (i.billingMonth ?? dateMonth(i.issueDate)) === m).reduce((s, i) => s + sum(i.items), 0));
       const beforeMonth = shiftMonth(m, -1), beforeFees = beforeMonth >= financialFirstMonth ? roundMoney(issued.filter(i => (i.billingMonth ?? dateMonth(i.issueDate)) === beforeMonth).reduce((s, i) => s + sum(i.items), 0)) : null;
-      const costs = teachers.filter(t => eligibleMonth(t.startMonth, t.endMonth, m)).map(t => teacherMonth(t, m)), incomplete = costs.some(c => c.issues.length) || inMonth(m).some(e => e.teachingAssignments.filter(a => eligibleMonth(a.startMonth, a.endMonth, m) && eligibleMonth(a.teacher.startMonth, a.teacher.endMonth, m)).length !== 1), teacherTotal = incomplete ? null : roundMoney(costs.reduce((s, c) => s + c.payable, 0)), expenseAmount = sum(expenses.filter(e => dateMonth(e.date) === m));
-      return [m, monthFees, m === currentMonth() ? null : delta(monthFees, beforeFees).percent, teacherTotal, expenseAmount, teacherTotal === null ? null : roundMoney(monthFees - teacherTotal - expenseAmount), m === currentMonth() ? "Partial current month" : costs.some(c => !c.approved) ? "Completed month; teacher estimates included" : "Completed month"];
+      const costs = teachers.filter(t => eligibleMonth(t.startMonth, t.endMonth, m)).map(t => teacherMonth(t, m)), incomplete = costs.some(c => c.issues.length), gaps = setupGaps(m), teacherTotal = incomplete ? null : roundMoney(costs.reduce((s, c) => s + c.payable, 0)), expenseAmount = sum(expenses.filter(e => dateMonth(e.date) === m));
+      return [m, monthFees, m === currentMonth() ? null : delta(monthFees, beforeFees).percent, teacherTotal, expenseAmount, teacherTotal === null ? null : roundMoney(monthFees - teacherTotal - expenseAmount), [m === currentMonth() ? "Partial current month" : costs.some(c => !c.approved) ? "Completed month; teacher estimates included" : "Completed month", gaps ? `leaves out ${gaps} enrolment${gaps === 1 ? "" : "s"} missing setup` : ""].filter(Boolean).join(" · ")];
     }) });
     report.basis.push("Management comparison only, not formal P&L: issued service-month fees less teacher earnings and dated expense entries. Expense completeness and accounting recognition have not been established. Record teacher remuneration in Teachers only; an expense entry for the same payout would double-count it.", "Teacher salary offsets and handovers move funds; they are neither a second expense nor another student payment. Current-month finances are partial, so no percentage comparison with a complete prior month is presented.");
   }
-  if (["overview", "enrolment", "teachers", "billing"].includes(kind)) report.sections.push({ title: "Setup gaps — eligible subject enrolments", columns: ["Student", "Subject", "Form", "Issue"], rows: missing.map(e => [e.student.name, e.feePlan.subject.name, e.feePlan.level, [!effectiveRate(e.feePlan.rates, month) ? "Missing subject fee" : "", e.teachingAssignments.filter(a => eligibleMonth(a.startMonth, a.endMonth, month) && eligibleMonth(a.teacher.startMonth, a.teacher.endMonth, month)).length !== 1 ? "Missing or overlapping teacher assignment" : ""].filter(Boolean).join("; ")]) });
+  if (["overview", "enrolment", "teachers", "billing", "finance"].includes(kind) && (kind !== "finance" || missing.length)) report.sections.push({ title: "Setup gaps — eligible subject enrolments", columns: ["Student", "Subject", "Form", "Issue"], rows: missing.map(e => [e.student.name, e.feePlan.subject.name, e.feePlan.level, [!effectiveRate(e.feePlan.rates, month) ? "Missing subject fee" : "", e.teachingAssignments.filter(a => eligibleMonth(a.startMonth, a.endMonth, month) && eligibleMonth(a.teacher.startMonth, a.teacher.endMonth, month)).length !== 1 ? "Missing or overlapping teacher assignment" : ""].filter(Boolean).join("; ")]) });
   if (partial) report.basis.push(`Current month is in progress as at ${today}. Financial totals are partial; monthly enrolment counts reflect currently saved assignments.`);
   if (kind === "overview") report.sections = report.sections.filter(s => ["Subject and form demand", "Teacher workload and earnings", "Billing coverage — eligible students without a monthly invoice", "Financial comparison", "Setup gaps — eligible subject enrolments"].includes(s.title));
   if (kind === "overview") {
     const due = issued.reduce((total, i) => total + invoiceBalance(i).due, 0);
     const uncovered = new Set(current.filter(e => !monthlyInvoices.some(i => i.billingMonth === month && i.studentId === e.studentId)).map(e => e.studentId)).size;
-    const teacherCost = calculations.some(c => c.calc.issues.length) || missing.length ? null : roundMoney(calculations.reduce((total, c) => total + c.calc.payable, 0));
+    const teacherCost = calculations.some(c => c.calc.issues.length) ? null : roundMoney(calculations.reduce((total, c) => total + c.calc.payable, 0));
     report.sections = [
-      { title: "Monthly operations", columns: ["Measure", "Count"], rows: [["Students ready for monthly billing without an issued invoice", uncovered], ["Issued invoices for this service month", monthlyInvoices.length], ["Teachers with incomplete pay setup", calculations.filter(c => c.calc.issues.length).length]] },
+      { title: "Monthly operations", columns: ["Measure", "Count"], rows: [["Students ready for monthly billing without an issued invoice", uncovered], ["Issued invoices for this service month", monthlyInvoices.length], ["Teachers with incomplete pay setup", calculations.filter(c => c.calc.issues.length).length], ["Subject enrolments missing a fee or teacher (left out of teacher earnings)", missing.length]] },
       { title: "Financial snapshot", columns: ["Measure", "Amount (RM)", "Period"], rows: [["Issued fees", roundMoney(monthlyInvoices.reduce((total, i) => total + sum(i.items), 0)), month], ["Verified payments received", sum(payments.filter(p => dateMonth(p.receivedAt) === month)), month], ["Teacher earnings", teacherCost, month], ["Recorded expenses", sum(expenses.filter(e => dateMonth(e.date) === month)), month], ["Outstanding issued invoices", roundMoney(due), "Current balance · all months"]] },
     ];
   }

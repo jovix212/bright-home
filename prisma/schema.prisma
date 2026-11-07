@@ -20,29 +20,29 @@ datasource db {
 // getOrgSettings() self-heals from them, so any new deployment would boot up
 // wearing that client's identity (including their bank account).
 model OrgSettings {
-  id                Int      @id @default(1)
-  name              String   @default("")
-  tagline           String   @default("")
-  phone             String   @default("")
-  email             String   @default("")
-  address           String   @default("")
-  bankName          String   @default("")
-  bankAccountName   String   @default("")
-  bankAccountNumber String   @default("")
+  id                  Int      @id @default(1)
+  name                String   @default("")
+  tagline             String   @default("")
+  phone               String   @default("")
+  email               String   @default("")
+  address             String   @default("")
+  bankName            String   @default("")
+  bankAccountName     String   @default("")
+  bankAccountNumber   String   @default("")
   // Sidebar / app chrome. Blank falls back to `name` (see lib/org.ts
   // appIdentity) so existing instances need no data entry.
-  appName           String   @default("")
-  appInitials       String   @default("")
-  primaryColor      String   @default("#2EBFA5")
-  defaultTemplate   String   @default("brighthome-classic")
-  invoiceCounter    Int      @default(0)
-  logoUrl           String   @default("")
-  attentionDays     Int      @default(7)
+  appName             String   @default("")
+  appInitials         String   @default("")
+  primaryColor        String   @default("#2EBFA5")
+  defaultTemplate     String   @default("brighthome-classic")
+  invoiceCounter      Int      @default(0)
+  logoUrl             String   @default("")
+  attentionDays       Int      @default(7)
   // Parent document links stay closed until the centre switches them on.
-  parentPortalEnabled Boolean @default(false)
+  parentPortalEnabled Boolean  @default(false)
   // Signed-in staff are signed out after this many idle minutes (0 = never).
-  idleLogoutMinutes Int      @default(30)
-  updatedAt         DateTime @updatedAt
+  idleLogoutMinutes   Int      @default(30)
+  updatedAt           DateTime @updatedAt
 }
 
 model User {
@@ -239,17 +239,17 @@ model RemarkRead {
 
 // Append-only change history: who changed what, old and new values, and why.
 model AuditLog {
-  id         String   @id @default(cuid())
-  entity     String
-  entityId   String
-  studentId  String?
-  action     String
-  summary    String
-  changes    Json     @default("[]")
-  reason     String?
-  actorId    String?
-  actorName  String   @default("")
-  createdAt  DateTime @default(now())
+  id        String   @id @default(cuid())
+  entity    String
+  entityId  String
+  studentId String?
+  action    String
+  summary   String
+  changes   Json     @default("[]")
+  reason    String?
+  actorId   String?
+  actorName String   @default("")
+  createdAt DateTime @default(now())
 
   @@index([entity, entityId])
   @@index([studentId, createdAt])
@@ -295,17 +295,17 @@ model ClassSession {
 }
 
 model AttendanceRecord {
-  id           String            @id @default(cuid())
+  id           String             @id @default(cuid())
   sessionId    String
-  session      ClassSession      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  session      ClassSession       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   studentId    String
-  student      Student           @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  student      Student            @relation(fields: [studentId], references: [id], onDelete: Restrict)
   enrollmentId String?
   enrollment   StudentEnrollment? @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
   status       String // PRESENT, ABSENT, LATE, EXCUSED
   note         String?
   markedById   String?
-  markedAt     DateTime          @default(now())
+  markedAt     DateTime           @default(now())
 
   @@unique([sessionId, studentId])
   @@index([studentId])
@@ -535,23 +535,26 @@ model TeacherStatementAdjustment {
 }
 
 model StudentPayment {
-  id          String              @id @default(cuid())
-  requestKey  String              @unique
-  studentId   String
-  student     Student             @relation(fields: [studentId], references: [id], onDelete: Restrict)
-  amount      Float
-  receivedAt  DateTime
-  method      String
-  reference   String?
-  holder      String // CENTRE or TEACHER; recorded by authorised finance staff
-  teacherId   String?
-  teacher     Teacher?            @relation(fields: [teacherId], references: [id], onDelete: Restrict)
-  createdById String
-  createdAt   DateTime            @default(now())
-  allocations PaymentAllocation[]
+  id            String              @id @default(cuid())
+  requestKey    String              @unique
+  /// Printed receipt number. A family payment at the counter shares one number across its children.
+  receiptNumber Int?
+  studentId     String
+  student       Student             @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  amount        Float
+  receivedAt    DateTime
+  method        String
+  reference     String?
+  holder        String // CENTRE or TEACHER; recorded by authorised finance staff
+  teacherId     String?
+  teacher       Teacher?            @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  createdById   String
+  createdAt     DateTime            @default(now())
+  allocations   PaymentAllocation[]
 
   @@index([studentId, receivedAt])
   @@index([teacherId])
+  @@index([receiptNumber])
 }
 
 model PaymentAllocation {
@@ -603,8 +606,9 @@ model TeacherSettlement {
 model TeacherSubject {
   teacherId String
   subjectId String
-  teacher Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
-  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  teacher   Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  subject   Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
   @@id([teacherId, subjectId])
   @@index([subjectId])
 }

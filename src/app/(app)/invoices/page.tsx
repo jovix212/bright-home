@@ -107,7 +107,7 @@ export default async function InvoicesPage({
       <div className="ops-page">
         {/* Pill filters + search */}
         <div className="flex flex-wrap items-center gap-3 mb-5">
-          <nav className="flex flex-wrap gap-1" aria-label="Document status">
+          <nav className="inv-filters flex flex-wrap gap-1" aria-label="Document status">
           {filters.map((f) => {
             const active = statusFilter === f.key;
             const href = new URLSearchParams();
@@ -118,12 +118,12 @@ export default async function InvoicesPage({
                 key={f.key}
                 aria-current={active ? "page" : undefined}
                 href={`/invoices?${href.toString()}`}
-                className={`px-3.5 py-1.5 rounded-full text-[13px] transition flex items-center gap-2 ${
+                className={`px-3.5 py-1.5 text-[13px] transition flex items-center justify-between gap-2 ${
                   active ? "bg-[var(--foreground)] text-[var(--background)]" : "text-[var(--muted)] hover:bg-[var(--surface-soft)]"
                 }`}
               >
                 {f.label}
-                <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                <span className={`text-[11px] px-1.5 py-0.5 ${
                   active ? "bg-[var(--background)]/15" : "bg-[var(--border)] text-[var(--muted)]"
                 }`}>
                   {countMap[f.key] ?? 0}
@@ -168,8 +168,13 @@ export default async function InvoicesPage({
                   <li key={inv.id}>
                     <Link
                       href={`/invoices/${inv.id}`}
-                      className="block @min-[880px]:grid @min-[880px]:grid-cols-[64px_minmax(160px,1fr)_88px_112px_128px_80px_20px] @min-[880px]:gap-x-3 @min-[880px]:items-center px-5 py-3.5 hover:bg-[var(--surface-soft)] transition"
+                      className="inv-card block @min-[880px]:grid @min-[880px]:grid-cols-[64px_minmax(160px,1fr)_88px_112px_128px_80px_20px] @min-[880px]:gap-x-3 @min-[880px]:items-center px-5 py-3.5 hover:bg-[var(--surface-soft)] transition"
                     >
+                      {/* Phones: Counter-style row; name and amount first, the rest on one muted line. */}
+                      <div className="inv-phone-row">
+                        <div className="min-w-0"><div className="font-semibold truncate">{inv.student.name}</div><div className="inv-phone-meta">#{inv.number} · {isReceipt ? "Receipt" : "Invoice"} · {formatDateShort(inv.issueDate)}</div></div>
+                        <div className="inv-phone-side"><div className={`tabular-nums font-semibold ${inv.status === "SENT" ? "text-[var(--calendar-red)]" : ""}`}>{formatRM(total)}</div><StatusPill status={inv.status} /></div>
+                      </div>
                       {/* Mobile: number + student+parent */}
                       <div className="@min-[880px]:col-start-1 @min-[880px]:row-start-1 mb-2 @min-[880px]:mb-0">
                         <div className="font-mono text-xs text-[var(--muted-soft)]">#{inv.number}</div>
@@ -182,7 +187,7 @@ export default async function InvoicesPage({
                       {/* Mobile: type + date + amount + status in metadata row */}
                       <div className="@min-[880px]:contents flex flex-wrap items-center gap-3 text-xs text-[var(--muted-soft)]">
                         <div className="@min-[880px]:col-start-3 @min-[880px]:row-start-1">
-                          <span className={`text-[11px] px-2 py-0.5 rounded-full ${
+                          <span className={`text-[11px] px-2 py-0.5 ${
                             isReceipt ? "bg-[var(--info)]/10 text-[var(--info)]" : "bg-[var(--surface-soft)] text-[var(--muted)]"
                           }`}>
                             {isReceipt ? "Receipt" : "Invoice"}
@@ -228,10 +233,10 @@ function StatusPill({ status }: { status: string }) {
   const s = status.toUpperCase();
   let cls = "bg-[var(--surface-soft)] text-[var(--muted)]";
   if (s === "PAID")  cls = "bg-[var(--success)]/10 text-[var(--success)]";
-  if (s === "SENT")  cls = "bg-[var(--warning)]/10 text-[var(--warning)]";
+  if (s === "SENT")  cls = "bg-[var(--calendar-red)]/10 text-[var(--calendar-red)]";
   if (s === "DRAFT") cls = "bg-[var(--border)] text-[var(--muted)]";
   return (
-    <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${cls}`}>
+    <span className={`text-[11px] px-2 py-0.5 font-medium ${cls}`}>
       {statusLabel(s)}
     </span>
   );

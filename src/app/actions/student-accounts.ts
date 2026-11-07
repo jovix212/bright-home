@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/auth";
 import { requireFeature } from "@/config/feature-guards";
 import { type ActionState, actionError } from "@/lib/forms";
-import { recordPayment, applyCredit } from "@/lib/student-accounts";
+import { recordPayment, applyCredit, cancelPayment } from "@/lib/student-accounts";
+import { redirect } from "next/navigation";
 import { setFlash } from "@/lib/flash";
 import type { ContextMutationState } from "@/lib/context-forms";
 import { prisma } from "@/lib/db";
@@ -47,3 +48,13 @@ async function allocateCredit(form: FormData, contextual = false): Promise<Conte
 }
 export async function receiveStudentPaymentInPlace(_state: ContextMutationState<StudentPaymentResult>, form: FormData): Promise<ContextMutationState<StudentPaymentResult>> { return receivePayment(form); }
 export async function allocateStudentCreditInPlace(_state: ContextMutationState<StudentPaymentResult>, form: FormData): Promise<ContextMutationState<StudentPaymentResult>> { return allocateCredit(form, true); }
+export async function cancelStudentPayment(_state: ActionState, form: FormData): Promise<ActionState> {
+  const user = await actor();
+  if (user.role !== "OWNER") return actionError("Only the Super Admin can cancel a payment.");
+  let done: Awaited<ReturnType<typeof cancelPayment>>;
+  try { done = await cancelPayment({ paymentId: String(form.get("paymentId") ?? ""), reason: String(form.get("reason") ?? ""), actorId: user.id }); }
+  catch (error) { return actionError(error instanceof Error ? error.message : "Unable to cancel the payment."); }
+  refresh();
+  await setFlash(`Payment ${done.receipt} cancelled${done.reopened.length ? `; ${done.reopened.length > 1 ? "invoices" : "invoice"} ${done.reopened.map(n => `#${n}`).join(", ")} ${done.reopened.length > 1 ? "are" : "is"} unpaid again` : ""}`, "info");
+  redirect(`/students/${done.studentId}#student-account`);
+}

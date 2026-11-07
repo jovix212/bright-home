@@ -246,6 +246,8 @@ async function main() {
       }
       await tx.invoice.createMany({ data: invoices });
       await tx.invoiceItem.createMany({ data: items });
+      // Receipt numbers in the order the money came in, as the app numbers them.
+      [...payments].sort((a, b) => +new Date(a.receivedAt) - +new Date(b.receivedAt)).forEach((p, i) => { p.receiptNumber = i + 1; });
       await tx.studentPayment.createMany({ data: payments });
       await tx.paymentAllocation.createMany({ data: allocations });
       await tx.orgSettings.update({ where: { id: 1 }, data: { invoiceCounter: number } });

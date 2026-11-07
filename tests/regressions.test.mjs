@@ -198,6 +198,7 @@ function billingViewMocks(prisma) {
   mocks["@/components/PageHeader"] = { PageHeader: component };
   mocks["@/components/Pagination"] = { Pagination: component };
   mocks["@/components/form/DatePicker"] = { DatePicker: component };
+  mocks["@/components/PhoneFilters"] = { PhoneFilters: component };
   mocks["@/lib/billing-access"] = { studentBillingScope: async () => ({}) };
   mocks["./StudentPaymentContext"] = { StudentPaymentContext: component };
   return mocks;

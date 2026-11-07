@@ -13,7 +13,7 @@ export default async function OrgSettingsPage() {
     <form action={updateOrgSettings} className="space-y-5">
 
       {/* ── Logo upload ── */}
-      <Section title="Business Logo">
+      <Section title="Business logo">
         <div className="flex flex-col sm:flex-row sm:items-start gap-5">
           <div
             className="shrink-0 rounded-xl border border-border bg-[var(--surface-soft)]
@@ -54,7 +54,7 @@ export default async function OrgSettingsPage() {
       </Section>
 
       {/* ── Business details ── */}
-      <Section title="Business Details">
+      <Section title="Business details">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="Business name"  name="name"    defaultValue={org.name} />
           <Field label="Tagline"        name="tagline" defaultValue={org.tagline} placeholder="e.g. Tuition for Standard 4 to Form 5" />
@@ -91,7 +91,7 @@ export default async function OrgSettingsPage() {
       </Section>
 
       {/* ── Bank details ── */}
-      <Section title="Bank Details" subtitle='Shown on every invoice under "Payment Details".'>
+      <Section title="Bank details" subtitle='Shown on every invoice under "Payment Details".'>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="Bank name"      name="bankName"          defaultValue={org.bankName} />
           <Field label="Account name"   name="bankAccountName"   defaultValue={org.bankAccountName} />
@@ -100,7 +100,7 @@ export default async function OrgSettingsPage() {
       </Section>
 
       {/* ── Invoice defaults ── */}
-      <Section title="Invoice Defaults" subtitle="Controls dashboard behaviour and invoice generation.">
+      <Section title="Invoice defaults" subtitle="Controls dashboard behaviour and invoice generation.">
         <div className="flex items-center gap-4">
           <div className="w-40">
             <label className="block text-xs font-medium text-[var(--muted)] mb-1.5">

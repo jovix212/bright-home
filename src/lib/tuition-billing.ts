@@ -42,7 +42,7 @@ function monthlyPreviewFor(student: BillableStudent, month: string): MonthlyPrev
       if (!e.feePlan.active || !e.feePlan.subject.active || e.subjectId !== e.feePlan.subjectId) throw new Error("This subject or its fee is switched off. Check Settings → Subject fees.");
       const rate = effectiveRate(e.feePlan.rates, month);
       if (!rate) throw new Error(`No fee set for ${e.feePlan.label} in ${monthLabel(month)}. Add it in Settings → Subject fees.`);
-      return { description: `${e.feePlan.label} — ${month}`, unitPrice: rate.amount, quantity: 1,
+      return { description: `${e.feePlan.label} — ${monthLabel(month)}`, unitPrice: rate.amount, quantity: 1,
         amount: lineAmount(rate.amount, 1), enrollmentId: e.id, rateId: rate.id };
     });
   if (!lines.length) throw new Error("No subjects this month.");

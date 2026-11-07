@@ -13,20 +13,24 @@ export function formatRM(amount: number): string {
 
 export function formatDate(date: Date | string): string {
   const d = typeof date === "string" ? new Date(date) : date;
-  return d.toLocaleDateString("en-US", {
+  // "1 Nov 2026", in the centre's time zone: the same style as the rest of the app.
+  return d.toLocaleDateString("en-GB", {
+    timeZone: "Asia/Kuala_Lumpur",
     year: "numeric",
-    month: "long",
+    month: "short",
     day: "numeric",
-  });
+  }).replace("Sept", "Sep");
 }
 
 export function formatDateShort(date: Date | string): string {
   const d = typeof date === "string" ? new Date(date) : date;
+  // Malaysian time, so a date saved as midnight in Kuala Lumpur never shows as the day before on a UTC server.
   return d.toLocaleDateString("en-MY", {
+    timeZone: "Asia/Kuala_Lumpur",
     year: "numeric",
     month: "short",
     day: "numeric",
-  });
+  }).replace("Sept", "Sep");
 }
 
 export function formatBillingMonth(billingMonth: string | null | undefined, issueDate: Date | string): string {
@@ -54,5 +58,21 @@ export function statusColor(status: string): string {
 /** "2026-09" → "Sep 2026" for compact chips and lists; other text passes through. */
 export function formatMonthShort(month: string): string {
   if (!validMonth(month)) return month;
-  return new Date(`${month}-01T12:00:00Z`).toLocaleDateString("en-MY", { month: "short", year: "numeric", timeZone: "UTC" });
+  return new Date(`${month}-01T12:00:00Z`).toLocaleDateString("en-MY", { month: "short", year: "numeric", timeZone: "UTC" }).replace("Sept", "Sep");
+}
+
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** Audit text stores dates as 2026-11-06 / 2026-11; show them the way staff write dates ("6 Nov 2026", "Nov 2026"). */
+export function readableDates(text: string): string {
+  return text
+    .replace(/\b(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b/g, (_, y, m, d) => `${Number(d)} ${SHORT_MONTHS[Number(m) - 1]} ${y}`)
+    .replace(/\b(\d{4})-(0[1-9]|1[0-2])\b/g, (_, y, m) => `${SHORT_MONTHS[Number(m) - 1]} ${y}`);
+}
+
+/** Splits an audit sentence into a short headline and the detail after it ("Cancelled payment receipt R-00111" / "Cash RM 160 received 6 Nov 2026 …"). */
+export function summaryParts(summary: string): { head: string; rest: string } {
+  const text = readableDates(summary).replace(/RM ([\d,]+)\.00\b/g, "RM $1");
+  const cut = text.search(/: |; /);
+  if (cut <= 0) return { head: text, rest: "" };
+  return { head: text.slice(0, cut), rest: text.slice(cut + 2).replace(/; /g, " · ") };
 }

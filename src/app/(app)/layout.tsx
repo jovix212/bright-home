@@ -9,6 +9,7 @@ import { FEATURES } from "@/config/features";
 import { Suspense } from "react";
 import { settingsNavigationItems } from "@/lib/settings-access";
 import { IdleLogout } from "@/components/IdleLogout";
+import { TableCardLabels } from "@/components/TableCardLabels";
 
 // NOTE: do not add generateMetadata here. Next evaluates layout metadata during
 // the build's page-data pass, where DATABASE_URL may be absent — a getOrgSettings
@@ -51,6 +52,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </main>
       <Toast flash={flash} />
       <IdleLogout minutes={org.idleLogoutMinutes} action={logout} />
+      <TableCardLabels />
     </div>
   );
 }

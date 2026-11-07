@@ -44,7 +44,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
             <input type="hidden" name="sessionId" value={session.id} />
             <input type="hidden" name="cancel" value={cancelled ? "no" : "yes"} />
             {!cancelled && <label className="block"><span className="ops-field-label">Cancel this class</span><input name="reason" className="ops-field" placeholder="Reason, e.g. teacher unwell" /></label>}
-            <button className="ops-button-secondary w-full">{cancelled ? "Restore class" : "Mark class as cancelled"}</button>
+            <button className={`ops-button-secondary ${cancelled ? "" : "text-[var(--danger)]"}`}>{cancelled ? "Restore class" : "Mark class as cancelled"}</button>
           </form>
         </aside>
       </div>

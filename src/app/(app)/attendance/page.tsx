@@ -61,24 +61,24 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
         <label className="ops-label ops-filter-wide">Month<MonthYearPicker label="Attendance month" name="month" defaultValue={month} required /></label>
         {!ownTeacherId && <label className="ops-label">Teacher<select className="ops-field" name="teacherId" defaultValue={teacherId}><option value="">All teachers</option>{teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
       </div></AutoSubmitForm>
-      <div className="ops-metrics">
+      <div className="ops-metrics att-metrics">
         {[["Classes held", held.length], ["Cancelled", sessions.length - held.length], ["Replacement classes", replacements.length], ["Attendance rate", summary.rate === null ? "—" : `${summary.rate}%`]].map(([label, value]) =>
           <div key={label} className="ops-metric"><p className="ops-metric-label">{label}</p><p className="ops-metric-value">{value}</p></div>)}
       </div>
-      <div className={canRecord ? "ops-split" : ""}>
+      <div className={canRecord ? "ops-split att-split" : "att-split"}>
         <section className="ops-card overflow-hidden">
           <h2 className="ops-card-title">{sessions.length} {sessions.length === 1 ? "class" : "classes"} in {monthName(month)}<span className="ops-note">{summary.present} present · {summary.late} late · {summary.absent} absent · {summary.excused} excused</span></h2>
-          <div className="ops-scroll"><table className="ops-table"><thead><tr><th>Date</th><th>Class</th><th>Teacher</th><th>Attendance</th></tr></thead><tbody>
+          <div className="ops-scroll"><table className="ops-table ops-table-stack ops-table-rows"><thead><tr><th>Date</th><th>Class</th><th>Teacher</th><th>Attendance</th></tr></thead><tbody>
             {sessions.map(s => <tr key={s.id}>
               <td className="tabular-nums whitespace-nowrap">{canRecord ? <Link className="ops-link font-medium" href={`/attendance/${s.id}`}>{dayLabel(s.date)}</Link> : <span className="font-medium">{dayLabel(s.date)}</span>}{s.startTime && <span className="block ops-note">{s.startTime}</span>}</td>
-              <td>{s.feePlan.subject.name} · {s.feePlan.level}<span className="block ops-note">{SESSION_KIND_LABELS[s.kind as SessionKind] ?? s.kind}</span></td>
-              <td>{s.taughtBy.name}{s.taughtById !== s.teacherId && <span className="block ops-note">Replacing {s.teacher.name}</span>}</td>
-              <td>{s.status === "CANCELLED" ? <span className="ops-pill" data-tone="danger">Cancelled</span> : s.records.length ? <span className="ops-pill" data-tone="success">{s.records.filter(r => r.status === "PRESENT" || r.status === "LATE").length} of {s.records.length} came</span> : canRecord ? <Link className="ops-pill" data-tone="warning" href={`/attendance/${s.id}`}>Not marked · mark now</Link> : <span className="ops-pill" data-tone="warning">Not marked</span>}</td>
+              <td data-label="Class">{s.feePlan.subject.name} · {s.feePlan.level}<span className="block ops-note">{SESSION_KIND_LABELS[s.kind as SessionKind] ?? s.kind}</span></td>
+              <td data-label="Teacher">{s.taughtBy.name}{s.taughtById !== s.teacherId && <span className="block ops-note">Replacing {s.teacher.name}</span>}</td>
+              <td data-label="Attendance">{s.status === "CANCELLED" ? <span className="ops-pill" data-tone="danger">Cancelled</span> : s.records.length ? <span className="ops-pill" data-tone={s.records.filter(r => r.status === "PRESENT" || r.status === "LATE").length / s.records.length >= 0.8 ? "success" : "warning"}>{s.records.filter(r => r.status === "PRESENT" || r.status === "LATE").length} of {s.records.length} came</span> : canRecord ? <Link className="ops-pill" data-tone="warning" href={`/attendance/${s.id}`}>Not marked · mark now</Link> : <span className="ops-pill" data-tone="warning">Not marked</span>}</td>
             </tr>)}
             {!sessions.length && <tr><td colSpan={4} className="ops-empty">No classes recorded for {month}.{canRecord ? " Use “Record a class” to start." : ""}</td></tr>}
           </tbody></table></div>
         </section>
-        {canRecord && <section className="ops-card p-5 space-y-4">
+        {canRecord && <section className="ops-card p-5 space-y-4 att-record">
           <div><h2 className="text-base font-semibold">Record a class</h2><p className="ops-note">The roster comes from this month’s teaching assignments.</p></div>
           <NewSessionForm action={createClassSession} teachers={ownTeacherId ? [] : activeTeachers.filter(t => classes.some(c => c.teacherId === t.id)).map(t => ({ id: t.id, name: t.name }))} allTeachers={ownTeacherId ? [] : activeTeachers.map(t => ({ id: t.id, name: t.name }))} classes={classes} ownTeacherId={ownTeacherId} today={today} />
         </section>}

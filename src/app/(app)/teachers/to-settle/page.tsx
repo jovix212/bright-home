@@ -26,7 +26,7 @@ export default async function TeachersToSettlePage({ searchParams }: { searchPar
   const projected = payMonth > thisMonth, running = payMonth === thisMonth;
 
   return <>
-    <PageHeader wide title="Teachers" subtitle={`${monthName(payMonth)} pay · ${projected ? "this month hasn’t started, so pay can’t be approved yet" : running ? `month still running · ${count} ${count === 1 ? "thing" : "things"} open` : count ? `${count} ${count === 1 ? "thing needs" : "things need"} settling` : "nothing needs settling"}`}
+    <PageHeader wide title="Teachers to settle" subtitle={`${monthName(payMonth)} pay · ${projected ? "this month hasn’t started, so pay can’t be approved yet" : running ? `month still running · ${count} ${count === 1 ? "thing" : "things"} open` : count ? `${count} ${count === 1 ? "thing needs" : "things need"} settling` : "nothing needs settling"}`}
       actions={<PeriodFilter month={payMonth} />} />
     <div className="ops-page space-y-5">
       <MonthCycle label={`${monthName(payMonth)} pay so far`} stages={[
@@ -35,7 +35,7 @@ export default async function TeachersToSettlePage({ searchParams }: { searchPar
         { title: "Paid out", link: { href: `/teachers?month=${payMonth}&pay=unpaid`, text: "Record payouts" }, figure: formatRM(c.paidOut), of: `of ${formatRM(c.earned)} earned`, total: c.earned,
           segments: [{ value: c.paidOut, tone: "success", label: `Paid ${c.paid} ${c.paid === 1 ? "teacher" : "teachers"}` }, { value: 0, tone: "warning", label: `Waiting ${c.teachers - c.paid}` }] },
       ]} />
-      <div className="settle-cols">
+      <div className="settle-cols" data-short={data.items.length < 4 || undefined}>
         <SettleList items={data.items} clear={data.clear} empty={projected ? "Pay for this month can be approved once the month ends." : "Every statement for this month is approved and paid."} />
         <div className="settle-rail">
           <section className="ops-card" aria-labelledby="headcount-title"><div className="settle-card-head"><h2 id="headcount-title">Students taught</h2><small>{monthName(headcount.prev).split(" ")[0]} → {monthName(headcount.month).split(" ")[0]}</small></div>
@@ -46,8 +46,8 @@ export default async function TeachersToSettlePage({ searchParams }: { searchPar
               <span className="op">=</span><Link className="big" href={`/teachers/movement?month=${headcount.month}`}>{headcount.closing}</Link></p>
               <p className="ops-note mt-2">Each student counts once, however many subjects they take. Open a teacher’s headcount for names, dates and reasons.</p></div></section>
           <section className="ops-card" aria-labelledby="classes-title"><div className="settle-card-head"><h2 id="classes-title">Classes recorded this week</h2><small>{weekLabel(week.from, week.to)}</small></div>
-            <div className="settle-card-body">{week.sessions.length ? week.sessions.map(s => <Link key={s.id} href={`/attendance/${s.id}`} className="settle-row hover:text-brand-dark"><span>{formatDateShort(s.date)} · {s.taughtBy.name} · {s.feePlan.label}</span>
-              <b className="ops-pill" data-tone={s.status === "CANCELLED" ? undefined : s.marked ? "success" : "warning"}>{s.status === "CANCELLED" ? "Cancelled" : s.marked ? `${s.attended} of ${s.marked}` : "Not marked"}</b></Link>)
+            <div className="settle-card-body">{week.sessions.length ? week.sessions.map(s => <Link key={s.id} href={`/attendance/${s.id}`} className="settle-row hover:text-brand-dark"><span className="min-w-0"><span className="block font-medium">{s.taughtBy.name} · {s.feePlan.label}</span><span className="block text-sm text-muted">{formatDateShort(s.date)}</span></span>
+              <b className="ops-pill" data-tone={s.status === "CANCELLED" ? undefined : s.marked ? (s.attended / s.marked >= 0.8 ? "success" : "warning") : "warning"}>{s.status === "CANCELLED" ? "Cancelled" : s.marked ? `${s.attended} of ${s.marked}` : "Not marked"}</b></Link>)
               : <p className="ops-note">No classes recorded yet this week. <Link className="ops-link" href="/attendance">Record a class</Link></p>}</div></section>
           {(canManage || canAssign) && <section className="ops-card" aria-labelledby="tquick-title"><div className="settle-card-head"><h2 id="tquick-title">Quick actions</h2></div>
             <div className="settle-card-body flex flex-wrap gap-2">{canManage && <Link className="ops-button-secondary" href={`/teachers?month=${thisMonth}&add=1#add-teacher`}>Add teacher</Link>}{canAssign && <Link className="ops-button-secondary" href={`/teachers/assignments?month=${thisMonth}`}>Assign students</Link>}</div></section>}

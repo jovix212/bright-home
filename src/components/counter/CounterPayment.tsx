@@ -7,6 +7,7 @@ import type { ContextMutationState } from "@/lib/context-forms";
 import { DatePicker } from "@/components/form/DatePicker";
 import { formatRM, formatDateShort } from "@/lib/format";
 import { roundMoney, suggestOldest } from "@/lib/teacher-calculation";
+import { receiptNo } from "@/lib/receipt-number";
 
 // Same remembered choice as the student payment form: one device, one counter.
 const METHODS = ["Cash", "DuitNow", "Bank transfer", "TNG"] as const;
@@ -48,14 +49,15 @@ export function CounterPayment({ familyKey, owes, open, teachers, today, centreN
   if (state.status === "success") {
     const r = state.result;
     const lines = r.payments.map(p => `${names[p.studentId] ?? "Student"} ${formatRM(p.amount)}`).join(", ");
-    const text = `${centreName}: payment received ${formatRM(r.total)} (${r.method}) on ${formatDateShort(r.receivedAt)} for ${lines}. Thank you.`;
+    const text = `${centreName}: payment received ${formatRM(r.total)} (${r.method}) on ${formatDateShort(r.receivedAt)} for ${lines}. Receipt ${r.payments[0] ? receiptNo(r.payments[0]) : ""}. Thank you.`;
     const digits = parentPhone.replace(/\D/g, "");
     const wa = digits ? `https://wa.me/${digits.startsWith("60") ? digits : `6${digits}`}?text=${encodeURIComponent(text)}` : null;
     return <section className="ctr-pay" aria-labelledby="ctr-pay-title" aria-live="polite">
       <h2 id="ctr-pay-title">Payment taken</h2>
       <p className="ctr-paid-figure">{formatRM(r.total)}<small>{r.method} · {formatDateShort(r.receivedAt)}</small></p>
-      <ul className="ctr-receipts">{r.payments.map(p => <li key={p.id}><span>{names[p.studentId]}</span><strong className="tabular-nums">{formatRM(p.amount)}</strong><Link className="ops-link" href={`/payments/${p.id}`} target="_blank">Print receipt</Link></li>)}</ul>
+      <ul className="ctr-receipts">{r.payments.map(p => <li key={p.id}><span>{names[p.studentId]}</span><strong className="tabular-nums">{formatRM(p.amount)}</strong></li>)}</ul>
       <div className="ctr-actions">
+        {r.payments[0] && <Link className="ops-button-secondary" href={`/payments/${r.payments[0].id}`} target="_blank">Print receipt {receiptNo(r.payments[0])}</Link>}
         {wa && <a className="ops-button-primary" href={wa} target="_blank" rel="noreferrer">WhatsApp receipt to parent</a>}
         <Link className="ops-button-secondary" href="/counter">Next family</Link>
       </div>
@@ -94,7 +96,7 @@ export function CounterPayment({ familyKey, owes, open, teachers, today, centreN
     {state.status === "error" && <p role="alert" className="ops-error">{state.message}</p>}
     <div className="ctr-actions">
       <button className="ops-button-primary ctr-take" disabled={!valid || pending}>{pending ? "Saving…" : `Take ${valid ? formatRM(value) : "payment"}`}</button>
-      <p className="ops-note">One receipt per child is created. Pressing Take again won’t record it twice.</p>
+      <p className="ops-note">The family gets one receipt. Pressing Take again won’t record it twice.</p>
     </div>
   </form>;
 }

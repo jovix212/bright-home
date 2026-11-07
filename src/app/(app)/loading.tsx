@@ -6,7 +6,7 @@ export default function Loading() {
       {/* Header */}
       <div className="space-y-2 mb-8">
         <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-4 w-96" />
+        <Skeleton className="h-4 w-full max-w-96" />
       </div>
 
       {/* Summary cards */}

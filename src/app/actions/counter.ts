@@ -6,7 +6,7 @@ import { requireFeature } from "@/config/feature-guards";
 import { recordFamilyPayment } from "@/lib/student-accounts";
 import type { ContextMutationState } from "@/lib/context-forms";
 
-export type CounterPaymentResult = { total: number; receivedAt: string; method: string; payments: { id: string; studentId: string; amount: number }[] };
+export type CounterPaymentResult = { total: number; receivedAt: string; method: string; payments: { id: string; studentId: string; amount: number; receiptNumber: number | null }[] };
 
 /** Take one family payment at the counter; see recordFamilyPayment for the split rule. */
 export async function takeFamilyPayment(_state: ContextMutationState<CounterPaymentResult>, form: FormData): Promise<ContextMutationState<CounterPaymentResult>> {

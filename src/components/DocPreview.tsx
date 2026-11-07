@@ -1,22 +1,45 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+/** Side padding of the preview canvas: tighter on phones. */
+const PAD_X = (width: number) => (width < 480 ? 12 : 20);
 
 // A4 dimensions at 96 dpi
 const A4_W = 794;
 const A4_H = 1123;
 
-const ZOOM_MIN  = 0.45;
+const ZOOM_MIN  = 0.3;
 const ZOOM_MAX  = 1.1;
 const ZOOM_STEP = 0.1;
 const ZOOM_DEFAULT = 0.68;
 
 export function DocPreview({ children }: { children: React.ReactNode }) {
   const [zoom, setZoom] = useState(ZOOM_DEFAULT);
+  const [fit, setFit] = useState(ZOOM_DEFAULT);
+  const touched = useRef(false);
+  const canvas = useRef<HTMLDivElement>(null);
 
-  const zoomIn  = () => setZoom((z) => Math.min(+(z + ZOOM_STEP).toFixed(2), ZOOM_MAX));
-  const zoomOut = () => setZoom((z) => Math.max(+(z - ZOOM_STEP).toFixed(2), ZOOM_MIN));
-  const reset   = () => setZoom(ZOOM_DEFAULT);
+  // Open at a size that shows the whole page width, so nothing is cut off on a
+  // phone; stop following the width once someone zooms by hand.
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    const measure = () => {
+      const room = el.clientWidth - 2 * PAD_X(el.clientWidth);
+      const next = Math.max(ZOOM_MIN, Math.min(ZOOM_DEFAULT, +(room / A4_W).toFixed(2)));
+      setFit(next);
+      if (!touched.current) setZoom(next);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const zoomIn  = () => { touched.current = true; setZoom((z) => Math.min(+(z + ZOOM_STEP).toFixed(2), ZOOM_MAX)); };
+  const zoomOut = () => { touched.current = true; setZoom((z) => Math.max(+(z - ZOOM_STEP).toFixed(2), ZOOM_MIN)); };
+  const reset   = () => { touched.current = false; setZoom(fit); };
 
   return (
     <div
@@ -78,14 +101,16 @@ export function DocPreview({ children }: { children: React.ReactNode }) {
 
       {/* ── Preview canvas — self-contained scroll, does not bleed to page ── */}
       <div
+        ref={canvas}
+        className="bh-doc-canvas"
         style={{
           overflow: "auto",
           background: "#e8e8e4",
-          padding: "28px 20px",
           display: "flex",
-          justifyContent: "center",
+          // "safe" keeps the left edge reachable when the sheet is wider than the box.
+          justifyContent: "safe center",
           alignItems: "flex-start",
-          height: "620px",
+          height: "min(620px, 70vh)",
           /* Prevents scroll from bubbling to the page when
              this container hits top/bottom — Chrome, Edge, Safari 15.4+ */
           overscrollBehavior: "contain",

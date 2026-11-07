@@ -40,7 +40,7 @@ export function ContextActionForm<T>({ action, children, onSuccess, onPendingCha
     <div className={editorLayout ? "shrink-0 border-t border-border bg-surface p-5 space-y-3" : "space-y-3"}>
       {review}
       {state.status === "error" && <p role="alert" className="ops-error">{state.message}</p>}
-      <button type="submit" disabled={pending || submitDisabled} className={editorLayout ? "ops-button-primary w-full" : "ops-button-secondary"}>{pending ? "Saving…" : submit}</button>
+      <button type="submit" disabled={pending || submitDisabled} className={editorLayout ? "ops-button-primary w-full" : "ops-button-primary"}>{pending ? "Saving…" : submit}</button>
     </div>
   </form>;
 }

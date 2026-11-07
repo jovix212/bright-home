@@ -30,8 +30,7 @@ export function PresetRow({
           <input
             name="description"
             defaultValue={description}
-            className="w-full px-2.5 py-1.5 rounded-lg border border-border focus:border-brand
-                       focus:outline-none focus:ring-2 focus:ring-brand/20 text-sm transition"
+            className="ops-field"
           />
           <FieldError error={errors.description} />
         </form>
@@ -43,8 +42,7 @@ export function PresetRow({
           type="number"
           step="0.01"
           defaultValue={defaultPrice}
-          className="w-28 px-2.5 py-1.5 rounded-lg border border-border focus:border-brand
-                     focus:outline-none focus:ring-2 focus:ring-brand/20 text-sm transition"
+          className="ops-field w-28"
         />
         <FieldError error={errors.defaultPrice} />
       </td>
@@ -54,8 +52,7 @@ export function PresetRow({
           name="priceLabel"
           defaultValue={priceLabel ?? ""}
           placeholder={formatRM(defaultPrice)}
-          className="w-36 px-2.5 py-1.5 rounded-lg border border-border focus:border-brand
-                     focus:outline-none focus:ring-2 focus:ring-brand/20 text-sm transition"
+          className="ops-field w-36"
         />
         <FieldError error={errors.priceLabel} />
       </td>
@@ -73,13 +70,13 @@ export function PresetRow({
           <button
             form={`u-${id}`}
             type="submit"
-            className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white transition disabled:opacity-60 disabled:cursor-not-allowed"
+            className="ops-button-secondary"
           >
             Save
           </button>
           <form action={deletePreset} className="inline">
             <input type="hidden" name="id" value={id} />
-            <button className="px-3 py-1.5 rounded-lg text-xs font-medium text-red-600 border border-red-200 hover:bg-red-50 transition">
+            <button className="ops-button-secondary text-[var(--danger)]">
               Delete
             </button>
           </form>

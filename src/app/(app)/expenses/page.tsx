@@ -4,20 +4,19 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { hasPermission } from "@/lib/auth";
 import { PageHeader } from "@/components/PageHeader";
-import { CreatorChip } from "@/components/CreatorChip";
 import { SearchInput } from "@/components/SearchInput";
 import { Pagination } from "@/components/Pagination";
-import { loadCreators } from "@/lib/users";
 import { formatRM } from "@/lib/format";
 import { pageNumber, parseDateRange } from "@/lib/date-range";
 import { DateRangeFilter } from "./DateRangeFilter";
 import { expenseDetailLocation, expenseEditorData, expenseListReturn, requireExpenseAccess } from "@/lib/expense-access";
 import { ExpenseEditorProvider, ExpenseEditorButton, ExpenseEditorNotice } from "@/components/operations/ExpenseEditor";
+import { PhoneFilters } from "@/components/PhoneFilters";
 
 const PER_PAGE = 25;
 
 function formatDate(d: Date) {
-  return new Date(d).toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "2-digit", month: "short", year: "numeric" });
+  return new Date(d).toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric" });
 }
 
 // Show actual category summaries, without reserving empty cards when no data exists.
@@ -86,8 +85,6 @@ export default async function ExpensesPage({
   ]);
   const totalPages = Math.ceil(total / PER_PAGE);
 
-  const creators = await loadCreators(expenses.map((e) => e.createdById));
-
   const totalAmount = filteredAgg._sum.amount ?? 0;
   const summaryTotal = summaryAgg._sum.amount ?? 0;
   const topCategories = categoryGroups
@@ -122,7 +119,7 @@ export default async function ExpensesPage({
         {/* Summary cards — all cover the same period as the headline.
             No record-count card here: the table footer already reports it, and
             beside three ringgit figures a bare count read as noise. */}
-        <div className={`grid grid-cols-1 ${topCategories.length === 1 ? "sm:grid-cols-2" : topCategories.length > 1 ? "sm:grid-cols-3" : ""} gap-3 mb-5`}>
+        <div className="grid gap-3 mb-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
           <SummaryCard
             label={isFiltered ? "Total in filter" : "Spent this month"}
             value={formatRM(summaryTotal)}
@@ -142,12 +139,12 @@ export default async function ExpensesPage({
         </div>
 
         {/* Search + date range filter + export */}
-        <div className="rounded-xl border border-border bg-surface p-4 sm:p-5 mb-5 space-y-4">
+        <PhoneFilters active={[searchQuery, from, to].filter(Boolean).length}><div className="rounded-xl border border-border bg-surface p-4 sm:p-5 mb-5 space-y-4">
           <div className="w-full sm:max-w-sm">
             <Suspense><SearchInput placeholder="Search vendor or category…" /></Suspense>
           </div>
           <Suspense><DateRangeFilter from={from ?? ""} to={to ?? ""} canExport={canExport} /></Suspense>
-        </div>
+        </div></PhoneFilters>
 
         {/* Expense table */}
         {expenses.length === 0 ? (
@@ -158,59 +155,35 @@ export default async function ExpensesPage({
             }
           </div>
         ) : (
-          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-[var(--border)] bg-[var(--surface-soft)]">
-                  <th className="text-left px-5 py-3 text-[10px] font-semibold text-[var(--muted-soft)] uppercase tracking-wider">Date</th>
-                  <th className="text-left px-5 py-3 text-[10px] font-semibold text-[var(--muted-soft)] uppercase tracking-wider">Vendor</th>
-                  <th className="text-left px-5 py-3 text-[10px] font-semibold text-[var(--muted-soft)] uppercase tracking-wider">Category</th>
-                  <th className="text-left px-5 py-3 text-[10px] font-semibold text-[var(--muted-soft)] uppercase tracking-wider hidden sm:table-cell">Description</th>
-                  <th className="text-right px-5 py-3 text-[10px] font-semibold text-[var(--muted-soft)] uppercase tracking-wider">Amount</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border)]">
+          <section className="ops-card overflow-hidden">
+            <h2 className="ops-card-title">{total} {total === 1 ? "expense" : "expenses"}<span className="ops-note">Total {formatRM(totalAmount)}</span></h2>
+            {/* Desktop: one plain table; open an expense to edit it. */}
+            <div className="ops-scroll bh-desk-only"><table className="ops-table">
+              <thead><tr><th>Date</th><th>Vendor</th><th>Category</th><th>Description</th><th className="text-right">Amount</th></tr></thead>
+              <tbody>
                 {expenses.map((e) => (
-                  <tr key={e.id} className="hover:bg-[var(--surface-soft)] transition-colors">
-                    <td className="px-5 py-3.5 text-[var(--muted)] whitespace-nowrap text-xs">{formatDate(e.date)}</td>
-                    <td className="px-5 py-3.5">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium text-[var(--foreground)]">
-                        <Link href={expenseDetailLocation(e.id, returnTo)} className="hover:underline">{e.vendor}</Link>
-                        {canEdit && <ExpenseEditorButton expenseId={e.id} ariaLabel={`Edit ${e.vendor}`} className="ops-link text-xs">Edit</ExpenseEditorButton>}
-                      </div>
-                      {e.createdById && (
-                        <div className="mt-0.5">
-                          <CreatorChip user={creators.get(e.createdById)} size="sm" />
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <span className="px-2 py-0.5 rounded-full text-xs bg-[var(--brand-soft)] text-[var(--brand-dark)] font-medium">
-                        {e.category}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5 text-[var(--muted)] hidden sm:table-cell truncate max-w-[200px] text-sm">
-                      {e.description ?? "—"}
-                    </td>
-                    <td className="px-5 py-3.5 text-right font-semibold text-[var(--foreground)] whitespace-nowrap">
-                      {formatRM(e.amount)}
-                    </td>
+                  <tr key={e.id}>
+                    <td className="whitespace-nowrap text-muted">{formatDate(e.date)}</td>
+                    <td><Link href={expenseDetailLocation(e.id, returnTo)} className="ops-link font-medium">{e.vendor}</Link></td>
+                    <td>{e.category}</td>
+                    <td className="text-muted">{e.description ?? "—"}</td>
+                    <td className="text-right tabular-nums font-semibold whitespace-nowrap">{formatRM(e.amount)}</td>
                   </tr>
                 ))}
               </tbody>
-              <tfoot>
-                <tr className="border-t border-[var(--border)] bg-[var(--surface-soft)]">
-                  <td colSpan={3} className="sm:hidden px-5 py-3 text-xs font-semibold text-muted">Total ({total} {total === 1 ? "record" : "records"})</td>
-                  <td colSpan={4} className="hidden sm:table-cell px-5 py-3 text-xs font-semibold text-[var(--muted)] uppercase tracking-wider">
-                    Total ({total} {total === 1 ? "record" : "records"})
-                  </td>
-                  <td className="px-5 py-3 text-right font-bold text-[var(--foreground)]">
-                    {formatRM(totalAmount)}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+              <tfoot><tr><th colSpan={4}>Total · {total} {total === 1 ? "record" : "records"}</th><th className="text-right tabular-nums">{formatRM(totalAmount)}</th></tr></tfoot>
+            </table></div>
+            {/* Phones: one Counter-style row per expense; the whole row opens it. */}
+            <ul className="bh-phone-only exp-phone-list">
+              {expenses.map((e) => (
+                <li key={e.id}><Link href={expenseDetailLocation(e.id, returnTo)}>
+                  <span className="exp-phone-main"><strong>{e.vendor}</strong><b className="tabular-nums">{formatRM(e.amount)}</b></span>
+                  <span className="exp-phone-meta">{[formatDate(e.date), e.category, e.description].filter(Boolean).join(" · ")}</span>
+                </Link></li>
+              ))}
+              <li className="exp-phone-total"><span>Total · {total} {total === 1 ? "record" : "records"}</span><b className="tabular-nums">{formatRM(totalAmount)}</b></li>
+            </ul>
+          </section>
         )}
 
         {/* Pagination */}

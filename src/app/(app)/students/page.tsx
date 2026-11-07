@@ -9,9 +9,10 @@ import { studentBillingScope } from "@/lib/billing-access";
 import { currentMonth, invoiceBalance, roundMoney } from "@/lib/teacher-calculation";
 import { formatRM } from "@/lib/format";
 import { AutoSubmitForm } from "@/components/operations/AutoSubmitForm";
-import { parseStudentFilters, studentWhere, studentFilterQuery, hasStudentFilters } from "@/lib/student-filters";
+import { parseStudentFilters, studentWhere, studentFilterQuery, hasStudentFilters, FILTER_KEYS } from "@/lib/student-filters";
 import { STUDENT_STATUSES, STATUS_LABELS, MARKETING_LABELS, MARKETING_STATUSES } from "@/lib/student-lifecycle";
 import { StatusPill } from "@/components/students/StudentLifecycle";
+import { PhoneFilters } from "@/components/PhoneFilters";
 
 const PER_PAGE = 25;
 
@@ -61,6 +62,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         {statusTiles.map(t => <Link key={t.key || "all"} href={`/students?${studentFilterQuery({ ...filters, status: t.key }, { view: view === "families" ? "families" : "" })}`} aria-current={filters.status === t.key ? "true" : undefined}><span>{t.label}</span><strong>{t.count}</strong></Link>)}
       </nav>
 
+      <PhoneFilters active={FILTER_KEYS.filter(k => filters[k]).length}>
       <AutoSubmitForm className="ops-card p-4 space-y-3">
         {view === "families" && <input type="hidden" name="view" value="families" />}
         <div className="ops-filter-row">
@@ -77,17 +79,17 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
             {staff && <label className="ops-label">Marketing<select className="ops-field" name="marketing" defaultValue={filters.marketing}><option value="">Any permission</option>{MARKETING_STATUSES.map(m => <option key={m} value={m}>{MARKETING_LABELS[m]}</option>)}</select></label>}
           </div>
         </details>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <nav className="ops-tabs" aria-label="Student views">
-            <Link className="ops-tab" aria-current={view === "students" ? "page" : undefined} href={`/students?${studentFilterQuery(filters)}`}>Students</Link>
-            <Link className="ops-tab" aria-current={view === "families" ? "page" : undefined} href={`/students?${studentFilterQuery(filters, { view: "families" })}`}>Parents & families</Link>
-          </nav>
-          <div className="flex flex-wrap items-center gap-2">
-            {hasStudentFilters(filters) && <Link className="ops-button-secondary" href={view === "families" ? "/students?view=families" : "/students"}>Clear filters</Link>}
-            {canExport && <ExportButton href={`/api/students/export${exportQuery ? `?${exportQuery}` : ""}`} />}
-          </div>
-        </div>
+        {hasStudentFilters(filters) && <div><Link className="ops-button-secondary" href={view === "families" ? "/students?view=families" : "/students"}>Clear filters</Link></div>}
       </AutoSubmitForm>
+      </PhoneFilters>
+      {/* The list view and export stay visible on phones, outside the folded filters. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <nav className="ops-tabs" aria-label="Student views">
+          <Link className="ops-tab" aria-current={view === "students" ? "page" : undefined} href={`/students?${studentFilterQuery(filters)}`}>Students</Link>
+          <Link className="ops-tab" aria-current={view === "families" ? "page" : undefined} href={`/students?${studentFilterQuery(filters, { view: "families" })}`}>Parents & families</Link>
+        </nav>
+        {canExport && <ExportButton href={`/api/students/export${exportQuery ? `?${exportQuery}` : ""}`} />}
+      </div>
 
       {view === "students" ? <StudentRows where={where} page={currentPage} month={month} href={href} filtered={hasStudentFilters(filters)} canCreate={canCreate} showBalance={canAccounts} />
         : <FamilyRows where={where} page={currentPage} href={href} />}
@@ -129,7 +131,7 @@ async function StudentRows({ where, page, month, href, filtered, canCreate, show
           <div className="r-born text-sm">{level || <span className="text-muted">No level</span>}{s.birthYear && <span className="block text-xs text-muted">Born {s.birthYear}</span>}</div>
           <div className="r-parent min-w-0 text-sm"><span className="block truncate">{s.parentName}</span><span className="block text-xs text-muted">{s.parentPhone}</span></div>
           <div className="r-subjects min-w-0 text-xs text-muted">{subjects.length ? <span className="line-clamp-2">{subjects.join(" · ")}</span> : "No current subjects"}</div>
-          {showBalance && <div className="r-balance text-sm tabular-nums">{(balance.get(s.id) ?? 0) > 0 ? <span className="text-warning font-medium">Owes {formatRM(balance.get(s.id)!)}</span> : (balance.get(s.id) ?? 0) < 0 ? <span className="text-success">{formatRM(-balance.get(s.id)!)} credit</span> : <span className="text-muted">—</span>}</div>}
+          {showBalance && <div className="r-balance text-sm tabular-nums">{(balance.get(s.id) ?? 0) > 0 ? <span className="text-[var(--calendar-red)] font-semibold">Owes {formatRM(balance.get(s.id)!)}</span> : (balance.get(s.id) ?? 0) < 0 ? <span className="text-success">{formatRM(-balance.get(s.id)!)} credit</span> : <span className="text-muted">—</span>}</div>}
           <div className="r-status"><StatusPill status={s.status} /></div>
         </Link></li>;
       })}</ul>

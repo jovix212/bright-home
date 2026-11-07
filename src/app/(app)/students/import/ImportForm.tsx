@@ -38,7 +38,7 @@ export function ImportForm({ preview, commit }: { preview: Action; commit: Actio
           <span className="ops-pill" data-tone="danger">{previewState.counts?.errors} with errors</span>
           <span className="ops-tabs"><button type="button" className="ops-tab" aria-current={filter === "issues" ? "page" : undefined} onClick={() => setFilter("issues")}>Rows needing attention</button><button type="button" className="ops-tab" aria-current={filter === "all" ? "page" : undefined} onClick={() => setFilter("all")}>All rows</button></span>
         </span></div>
-      <div className="ops-scroll"><table className="ops-table"><thead><tr><th>Row</th><th>Student</th><th>Born · level</th><th>Parent</th><th>Status</th><th>Check</th></tr></thead><tbody>
+      <div className="ops-scroll"><table className="ops-table ops-table-stack"><thead><tr><th>Row</th><th>Student</th><th>Born · level</th><th>Parent</th><th>Status</th><th>Check</th></tr></thead><tbody>
         {shown.slice(0, 500).map(r => <tr key={r.line}><td className="tabular-nums">{r.line}</td><td className="font-medium">{r.name || "—"}</td><td>{r.birthYear ?? "—"}<span className="block ops-note">{r.schoolLevel}</span></td>
           <td>{r.parentName}<span className="block ops-note">{r.parentPhone}</span></td><td>{statusLabel(r.status)}</td>
           <td>{r.errors.length ? <span className="text-sm text-danger">{r.errors.join("; ")}</span> : r.duplicate ? <span className="text-sm text-warning">Already registered as {r.duplicate}</span> : <span className="ops-pill" data-tone="success">Ready</span>}

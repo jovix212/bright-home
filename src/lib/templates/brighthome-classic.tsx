@@ -9,7 +9,13 @@ import { formatRM, formatDate, formatBillingMonth } from "@/lib/format";
 
 function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
   const isReceipt = mode === "receipt";
+  const isDraft = !isReceipt && invoice.status === "DRAFT";
   const hasAppliedPayment = !isReceipt && (invoice.paidAmount ?? 0) > 0;
+  const overdue = !isReceipt && !isDraft && !!invoice.dueDate && klDay(invoice.dueDate) < klDay(new Date()) && (invoice.outstandingAmount ?? invoice.total) > 0;
+  const overdueClr = "#b42338";
+  const showQty = invoice.items.some((i) => i.quantity !== 1);
+  const payments = invoice.payments ?? [];
+  const otherOwed = invoice.otherOwed ?? [];
 
   // Design tokens — accent follows org brand colour; structure colours are fixed
   const accent   = org.primaryColor;
@@ -22,6 +28,9 @@ function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
   const paidClr  = "#1a8f50";
 
   const monthStr = formatBillingMonth(invoice.billingMonth, invoice.issueDate);
+  // Manual invoices (a workbook, a registration fee) have no fee month; their reference is the invoice number.
+  const hasMonth = !!invoice.billingMonth;
+  const studentLine = invoice.schoolLevel ? `${invoice.studentName} · ${invoice.schoolLevel}` : invoice.studentName;
 
   return (
     <div
@@ -136,12 +145,15 @@ function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
             color: accent,
           }}
         >
-          {isReceipt ? "RECEIPT" : "INVOICE"}
+          {isReceipt ? "RECEIPT" : isDraft ? "DRAFT INVOICE" : "INVOICE"}
         </div>
 
         <div style={{ textAlign: "right", fontSize: "12px", lineHeight: 1.9 }}>
-          <MetaRow label="No." value={String(invoice.number)} fg={fg} muted={muted} />
+          <MetaRow label="Invoice No." value={String(invoice.number)} fg={fg} muted={muted} />
           <MetaRow label="Date" value={formatDate(invoice.issueDate)} fg={fg} muted={muted} />
+          {!isReceipt && !isDraft && invoice.dueDate && (
+            <MetaRow label={overdue ? "Overdue" : "Due"} value={overdue ? `since ${formatDate(invoice.dueDate)}` : formatDate(invoice.dueDate)} fg={overdue ? overdueClr : fg} muted={muted} />
+          )}
           {isReceipt && invoice.paidAt && (
             <MetaRow label="Paid On" value={formatDate(invoice.paidAt)} fg={paidClr} muted={muted} />
           )}
@@ -183,8 +195,9 @@ function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
             {invoice.parentName}
           </div>
 
-          <BillRow label="Student" value={invoice.studentName} muted={muted} bodyCol={bodyCol} />
-          <BillRow label="Month" value={monthStr} muted={muted} bodyCol={bodyCol} />
+          <BillRow label="Student" value={studentLine} muted={muted} bodyCol={bodyCol} />
+          {invoice.studentCode && <BillRow label="Student ID" value={invoice.studentCode} muted={muted} bodyCol={bodyCol} />}
+          {hasMonth && <BillRow label="Fees for" value={monthStr} muted={muted} bodyCol={bodyCol} />}
           {invoice.parentPhone && (
             <BillRow label="Phone" value={invoice.parentPhone} muted={muted} bodyCol={bodyCol} />
           )}
@@ -195,10 +208,10 @@ function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
         <thead>
           <tr style={{ background: fg }}>
-            <Th style={{ width: "46%" }}>Description</Th>
-            <Th style={{ width: "18%", textAlign: "right" }}>Price (RM)</Th>
-            <Th style={{ width: "10%", textAlign: "center" }}>Qty</Th>
-            <Th style={{ width: "18%", textAlign: "right" }}>Amount (RM)</Th>
+            <Th style={{ width: showQty ? "46%" : "56%" }}>Description</Th>
+            <Th style={{ width: "18%", textAlign: "right" }}>Price</Th>
+            {showQty && <Th style={{ width: "10%", textAlign: "center" }}>Qty</Th>}
+            <Th style={{ width: "18%", textAlign: "right" }}>Amount</Th>
           </tr>
         </thead>
         <tbody>
@@ -214,7 +227,7 @@ function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
               <td style={{ ...tdBase(bodyCol), textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                 {item.unitPriceLabel ? item.unitPriceLabel : formatRM(item.unitPrice)}
               </td>
-              <td style={{ ...tdBase(bodyCol), textAlign: "center" }}>{item.quantity}</td>
+              {showQty && <td style={{ ...tdBase(bodyCol), textAlign: "center" }}>{item.quantity}</td>}
               <td style={{ ...tdBase(bodyCol), textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                 {formatRM(item.amount)}
               </td>
@@ -295,6 +308,25 @@ function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
         </div>
       </div>
 
+      {/* ── Other fees the family still owes (invoice only) ── */}
+      {!isReceipt && !isDraft && otherOwed.length > 0 && (
+        <div style={{ marginBottom: "16px", fontSize: "11.5px", color: bodyCol }}>
+          <div style={{ fontSize: "9px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: muted, marginBottom: "6px" }}>
+            Also still owed by your family
+          </div>
+          {otherOwed.map((o) => (
+            <div key={o.number} style={{ display: "flex", justifyContent: "space-between", gap: "12px", padding: "3px 0", borderBottom: `1px solid ${border}` }}>
+              <span>{o.studentName} · {o.label} <span style={{ color: muted }}>(invoice #{o.number})</span></span>
+              <span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{formatRM(o.due)}</span>
+            </div>
+          ))}
+          <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", paddingTop: "6px", fontWeight: 800, color: fg }}>
+            <span>Family total still owed, this invoice included</span>
+            <span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{formatRM(invoice.familyOwed ?? 0)}</span>
+          </div>
+        </div>
+      )}
+
       {/* ── Payment / bank details ── */}
       <div
         style={{
@@ -336,7 +368,10 @@ function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
             <span style={{ color: fg, fontWeight: 700 }}>{org.bankAccountNumber}</span>
             <span style={{ color: muted, fontWeight: 500 }}>Reference</span>
             <span style={{ color: fg, fontWeight: 700 }}>
-              {invoice.studentName} · {monthStr}
+              {invoice.studentName} · {hasMonth ? monthStr : `Invoice ${invoice.number}`}
+            </span>
+            <span style={{ gridColumn: "1 / -1", color: bodyCol, marginTop: "4px" }}>
+              Bank transfer or DuitNow transfer to this account. You can also pay at the centre: cash, DuitNow or Touch ’n Go.
             </span>
           </div>
         ) : (
@@ -367,36 +402,51 @@ function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
             >
               ✓
             </div>
-            Payment received in full. Thank you.
+            <div>
+              <div>Paid in full. Thank you.</div>
+              {payments.map((p, i) => (
+                <div key={i} style={{ fontSize: "11.5px", fontWeight: 500, color: bodyCol, marginTop: "3px" }}>
+                  {formatDate(p.receivedAt)} · {p.fromCredit ? `From credit (earlier ${p.paidBy} payment)` : p.paidBy}
+                  {p.receiptNo && ` · Payment receipt ${p.receiptNo}`}
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>
 
       {/* ── Notes ── */}
-      {invoice.notes ? (
+      {invoice.notes && (
         <div
           style={{
             fontSize: "10.5px",
             color: muted,
-            marginBottom: "16px",
+            marginBottom: "8px",
             fontStyle: "italic",
           }}
         >
           Note: {invoice.notes}
         </div>
-      ) : !isReceipt ? (
+      )}
+      {!isReceipt && (
         <div
           style={{
             fontSize: "10.5px",
-            color: muted,
+            color: isDraft || overdue ? overdueClr : muted,
             marginBottom: "16px",
             fontStyle: "italic",
           }}
         >
-          Please complete payment within {org.paymentTermDays} days of receiving this invoice. For enquiries,
-          contact us at {org.phone}.
+          {isDraft
+            ? "Draft: not issued yet. Please don’t send this to the parent."
+            : overdue
+              ? `This invoice was due on ${formatDate(invoice.dueDate!)}. Please pay as soon as you can.`
+              : invoice.dueDate
+                ? `Please pay by ${formatDate(invoice.dueDate)}.`
+                : "Please pay as soon as you can."}{" "}
+          {!isDraft && `For enquiries, contact us at ${org.phone}.`}
         </div>
-      ) : null}
+      )}
 
       {/* ── Footer ── */}
       <div
@@ -416,6 +466,11 @@ function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
       </div>
     </div>
   );
+}
+
+/** Calendar day in Kuala Lumpur, e.g. "2026-11-06", for due-date comparisons. */
+function klDay(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(date));
 }
 
 // ─── Style helpers ────────────────────────────────────────────────────────────

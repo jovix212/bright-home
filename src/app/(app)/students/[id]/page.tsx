@@ -8,12 +8,11 @@ import { prisma } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
 import { updateStudentInPlace, changeStudentStatus } from "@/app/actions/students";
 import { StudentContactEditor, StudentProfileFacts } from "../StudentForm";
-import { formatMonthShort, formatRM, formatDateShort, formatBillingMonth, statusLabel as invoiceStatusLabel } from "@/lib/format";
+import { formatMonthShort, formatRM, formatDateShort, formatBillingMonth, statusLabel as invoiceStatusLabel, readableDates, summaryParts } from "@/lib/format";
 import { StudentAccountPanel } from "@/components/StudentAccountPanel";
 import { invoiceBalance, currentDate, currentMonth, shiftMonth, roundMoney } from "@/lib/teacher-calculation";
 import { studentAccount } from "@/lib/student-accounts";
 import { resolveMonthly } from "@/lib/tuition-billing";
-import { StudentPaymentContext } from "@/components/operations/StudentPaymentContext";
 import { validMonth, eligibleMonth } from "@/lib/tuition-calculation";
 import { StudentAccountAnchor } from "../StudentDetailTabs";
 import { ChangeStatusButton, StatusPill } from "@/components/students/StudentLifecycle";
@@ -92,8 +91,8 @@ export default async function StudentPage({ params, searchParams }: {
           <div className="min-w-0"><p className="text-sm font-medium">#{inv.number} · {inv.status === "PAID" ? "Receipt" : "Invoice"}{inv.billingMonth ? ` · ${formatMonthShort(inv.billingMonth)}` : ""}</p>
             <p className="mt-1 text-xs text-muted">{formatDateShort(inv.issueDate)}</p>
             {inv.notes && <p className="mt-1 break-words text-xs text-muted">{inv.notes}</p>}</div>
-          <div className="shrink-0 text-right text-sm"><p className="tabular-nums">{formatRM(balance.total)}</p>
-            <p className="mt-1 text-xs text-muted">{invoiceStatusLabel(inv.status)}</p>
+          <div className="shrink-0 text-right text-sm"><p className={`tabular-nums ${inv.status === "SENT" && balance.due > 0 ? "font-semibold text-[var(--calendar-red)]" : ""}`}>{formatRM(balance.total)}</p>
+            <p className={`mt-1 text-xs ${inv.status === "SENT" && balance.due > 0 ? "text-[var(--calendar-red)]" : "text-muted"}`}>{invoiceStatusLabel(inv.status)}</p>
             {inv.status !== "DRAFT" && inv.status !== "PAID" && balance.paid > 0 && <p className="mt-1 text-xs text-muted">{formatRM(balance.due)} remaining</p>}</div>
         </Link></li>;
       })}
@@ -124,15 +123,17 @@ export default async function StudentPage({ params, searchParams }: {
     <div className="ops-page space-y-5">
       {recentChange && <div className="ops-banner" data-tone="info">
         <span className="ops-pill" data-tone="info">Updated</span>
-        <span className="min-w-0 flex-1">{recentChange.summary} · {recentChange.actorName}, {recentChange.createdAt.toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short" })}{recentChange.reason ? ` — “${recentChange.reason}”` : ""}</span>
-        {showHistory && <Link className="ops-link" href={viewLink("history")}>View history</Link>}
+        <strong className="min-w-0 font-semibold" style={{ flex: "1 1 14rem" }}>{readableDates(bannerHeadline(recentChange.summary))}</strong>
+        <span className="basis-full ops-note">{recentChange.actorName} · {recentChange.createdAt.toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short" })}</span>
+        {recentChange.reason && <span className="basis-full text-sm">Reason: “{recentChange.reason}”</span>}
+        {showHistory && <Link className="ops-link text-sm" href={viewLink("history")}>View full change</Link>}
       </div>}
       <section className="stu-glance" aria-label="At a glance">
         {account && <div className="stu-glance-card">
           <p className="stu-glance-label">Balance</p>
           <p className={`stu-glance-value ${account.outstanding > account.credit ? "text-danger" : ""}`}>{account.outstanding > account.credit ? `Owes ${formatRM(roundMoney(account.outstanding - account.credit))}` : account.credit > account.outstanding ? `${formatRM(roundMoney(account.credit - account.outstanding))} credit` : "Nothing owed"}</p>
           <p className="stu-glance-sub">{account.invoices.filter(i => i.status !== "DRAFT" && i.due > 0).length} unpaid invoice{account.invoices.filter(i => i.status !== "DRAFT" && i.due > 0).length === 1 ? "" : "s"}{account.payments[account.payments.length - 1] ? ` · last paid ${formatDateShort(account.payments[account.payments.length - 1].receivedAt)}` : ""}</p>
-          <div className="stu-glance-actions">{canManageAccount && <StudentPaymentContext studentId={id} />}{tab !== "account" && <Link className="ops-link text-sm" href={viewLink("account")}>View account</Link>}</div>
+          <div className="stu-glance-actions">{canManageAccount && <Link className="ops-button-primary" href={`/counter?family=${encodeURIComponent(student.phoneKey || id)}`}>Take payment</Link>}{tab !== "account" && <Link className="ops-link text-sm" href={viewLink("account")}>View account</Link>}</div>
         </div>}
         {monthPreview && <div className="stu-glance-card">
           <p className="stu-glance-label">{formatBillingMonth(month, new Date())} fees</p>
@@ -156,16 +157,16 @@ export default async function StudentPage({ params, searchParams }: {
           {tab !== "attendance" && attendanceStats.total > 0 && <div className="stu-glance-actions"><Link className="ops-link text-sm" href={viewLink("attendance")}>View attendance</Link></div>}
         </div>
       </section>
-      <section className="ops-card p-5">
+      <section className="ops-card p-5 stu-profile">
         {canEdit && staff ? <StudentContactEditor compact action={updateStudentInPlace} initial={profile} /> : <StudentProfileFacts student={profile} />}
       </section>
-      <div className="min-w-0 space-y-4">
+      <div id="sections" className="min-w-0 space-y-4 stu-sections">
         <nav className="ops-tabs" aria-label="Student sections">
-          {tabs.map(([key, label]) => <Link key={key} className="ops-tab" aria-current={tab === key ? "page" : undefined} href={viewLink(key)}>{label}</Link>)}
+          {tabs.map(([key, label]) => <Link key={key} className="ops-tab" aria-current={tab === key ? "page" : undefined} href={`${viewLink(key)}#sections`}>{label}</Link>)}
         </nav>
         {tab === "subjects" && <EnrollmentPanel studentId={id} month={validMonth(sp.month ?? "") ? sp.month : undefined} canManage={staff && await hasPermission(user, "student.subject.manage")} canProgress={staff && await hasPermission(user, "student.progress")} />}
         {tab === "account" && (financeAccount ? <StudentAccountPanel studentId={id} canManage={canManageAccount} summary={false} invoiceHistory={invoiceHistory} activity={activity}
-          navigation={<nav className="ops-tabs" aria-label="Account activity"><Link className="ops-tab" aria-current={activity === "invoices" ? "page" : undefined} href={viewLink("account", "invoices")}>Invoices & receipts</Link><Link className="ops-tab" aria-current={activity === "payments" ? "page" : undefined} href={viewLink("account", "payments")}>Payments</Link></nav>} />
+          navigation={<nav className="ops-tabs ops-subtabs" aria-label="Account activity"><Link className="ops-tab" aria-current={activity === "invoices" ? "page" : undefined} href={viewLink("account", "invoices")}>Invoices & receipts</Link><Link className="ops-tab" aria-current={activity === "payments" ? "page" : undefined} href={viewLink("account", "payments")}>Payments</Link></nav>} />
           : <div className="ops-card p-5">{invoiceHistory}</div>)}
         {tab === "family" && staff && <FamilyTab studentId={id} phoneKey={student.phoneKey} canLink={await hasPermission(user, "parent.access.manage")} />}
         {tab === "attendance" && <AttendanceTab studentId={id} />}
@@ -208,6 +209,8 @@ async function FamilyTab({ studentId, phoneKey, canLink }: { studentId: string; 
 async function AttendanceTab({ studentId }: { studentId: string }) {
   const records = await prisma.attendanceRecord.findMany({ where: { studentId, session: { status: "HELD" } }, include: { session: { include: { feePlan: { include: { subject: true } }, teacher: true, taughtBy: true } } }, orderBy: { session: { date: "desc" } }, take: 400 });
   const summary = attendanceSummary(records.map(r => ({ status: r.status, date: r.session.date })));
+  // Nothing recorded yet: one plain line instead of four zero tiles and an empty table.
+  if (!records.length) return <section className="ops-card p-5"><p className="text-sm font-medium">No classes recorded for this student yet.</p><p className="ops-note mt-1">Attendance appears here once a teacher records a class this student is in.</p></section>;
   return <div className="space-y-5">
     <div className="ops-metrics">
       {[["Classes recorded", summary.total], ["Attended", summary.attended], ["Absent", summary.absent], ["Attendance rate", summary.rate === null ? "—" : `${summary.rate}%`]].map(([label, value]) =>
@@ -215,8 +218,8 @@ async function AttendanceTab({ studentId }: { studentId: string }) {
     </div>
     <section className="ops-card overflow-hidden">
       <h2 className="ops-card-title">Class attendance<span className="ops-note">{summary.late} late · {summary.excused} excused · last attended {summary.lastAttended ?? "—"}</span></h2>
-      <div className="ops-scroll"><table className="ops-table"><thead><tr><th>Date</th><th>Class</th><th>Teacher</th><th>Status</th></tr></thead><tbody>
-        {records.map(r => <tr key={r.id}><td className="tabular-nums">{r.session.date}</td><td>{r.session.feePlan.subject.name} · {r.session.feePlan.level}</td>
+      <div className="ops-scroll"><table className="ops-table ops-table-stack ops-table-rows"><thead><tr><th>Date</th><th>Class</th><th>Teacher</th><th>Status</th></tr></thead><tbody>
+        {records.map(r => <tr key={r.id}><td className="tabular-nums">{formatDateShort(r.session.date)}</td><td>{r.session.feePlan.subject.name} · {r.session.feePlan.level}</td>
           <td>{r.session.taughtBy.name}{r.session.taughtById !== r.session.teacherId && <span className="block ops-note">Replacing {r.session.teacher.name}</span>}</td>
           <td><span className="ops-pill" data-tone={r.status === "PRESENT" ? "success" : r.status === "ABSENT" ? "danger" : r.status === "LATE" ? "warning" : undefined}>{ATTENDANCE_LABELS[r.status as keyof typeof ATTENDANCE_LABELS] ?? r.status}</span>{r.note && <span className="block ops-note">{r.note}</span>}</td></tr>)}
         {!records.length && <tr><td colSpan={4} className="ops-empty">No attendance has been marked for this student yet.</td></tr>}
@@ -245,11 +248,18 @@ async function HistoryTab({ studentId, hiddenEntities }: { studentId: string; hi
     <section className="ops-card overflow-hidden">
       <h2 className="ops-card-title">Change history<span className="ops-note">Who changed what, old and new values</span></h2>
       {audit.length ? <ol className="divide-y divide-border">{audit.map(a => { const changes = auditChanges(a.changes); return <li key={a.id} className="px-5 py-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2"><p className="text-sm font-medium">{a.summary}</p><p className="ops-note">{a.actorName} · {when(a.createdAt)}</p></div>
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><p className="text-sm font-medium">{summaryParts(a.summary).head}{summaryParts(a.summary).rest && <span className="block font-normal text-muted mt-0.5">{summaryParts(a.summary).rest}</span>}</p><p className="ops-note">{a.actorName} · {when(a.createdAt)}</p></div>
         {changes.length > 0 && <dl className="mt-2 grid gap-1 text-sm">{changes.map(c => <div key={c.field} className="ops-diff-row">
           <dt className="text-muted">{c.label}</dt><dd className="min-w-0 break-words"><span className="text-[var(--danger)] line-through decoration-1">{c.from ?? "empty"}</span> <span aria-hidden>→</span><span className="sr-only">changed to</span> <span className="font-medium text-[var(--success)]">{c.to ?? "empty"}</span></dd></div>)}</dl>}
         {a.reason && <p className="mt-2 text-sm text-muted">Reason: “{a.reason}”</p>}</li>; })}</ol>
         : <p className="ops-empty">No changes recorded since change tracking started.</p>}
     </section>
   </div>;
+}
+
+/** The banner shows only the first clause of an audit summary; the full entry is in History. */
+function bannerHeadline(summary: string) {
+  const cut = summary.search(/: |; | \(/);
+  const head = cut > 0 ? summary.slice(0, cut) : summary;
+  return head.length > 90 ? `${head.slice(0, 87)}…` : head;
 }

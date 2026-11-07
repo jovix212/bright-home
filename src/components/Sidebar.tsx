@@ -59,7 +59,10 @@ export function Sidebar({
   const desktopPinned = pinned && !isMobile;
   const routeWorkspace = workspaceForLocation(pathname);
   const availableMode = routeWorkspace && menus[routeWorkspace].length ? routeWorkspace : memory.workspace;
-  const workspace = isPending ? pendingWorkspace : availableMode;
+  // On phones the drawer's switch only changes which list is shown; picking a page is the navigation.
+  // Remembered with the page it was chosen on, so it ends when the page changes or the drawer closes.
+  const [browse, setBrowse] = useState<{ mode: Workspace; path: string } | null>(null);
+  const workspace = isMobile && mobileOpen && browse?.path === pathname ? browse.mode : isPending ? pendingWorkspace : availableMode;
   const hasSwitch = menus.students.length > 0 && menus.teachers.length > 0;
   const [settle, setSettle] = useState<{ students: number; teachers: number } | null>(null);
   useEffect(() => {
@@ -112,6 +115,8 @@ export function Sidebar({
     const close = () => { setMobileOpen(false); setCollapsed(true); };
     function onOutsideClick(event: MouseEvent) {
       const sidebar = sidebarRef.current;
+      // The phone top bar's Menu button toggles the drawer itself.
+      if (event.target instanceof Element && event.target.closest(".bh-mobile-bar")) return;
       if (event.target instanceof Node && !sidebar?.contains(event.target)
         && (isMobile || event.detail === 0 || !sidebar?.matches(":hover"))) close();
     }
@@ -125,6 +130,7 @@ export function Sidebar({
   function switchWorkspace(mode: Workspace) {
     if (!navigationOpen) { expandNavigation(); return; }
     if (mode === workspace || isPending) return;
+    if (isMobile) { setBrowse({ mode, path: pathname }); return; }
     const target = workspaceDestination(mode, memoryRef.current, access, FEATURES, searchParams.get("month"));
     if (!target) return;
     setPendingWorkspace(mode);
@@ -164,6 +170,16 @@ export function Sidebar({
   const section = (text: string) => <div className="bh-sidebar-section"><span>{text}</span></div>;
 
   return <div className="bh-sidebar-slot bh-no-print" data-pinned={desktopPinned} data-ready={ready || undefined}>
+    {/* Phones: a top bar replaces the rail, and the menu opens as a drawer (CSS shows this below 768px). */}
+    <div className="bh-mobile-bar">
+      <div className="bh-mobile-bar-month" aria-hidden="true">{monthTab.month}</div>
+      <div className="bh-mobile-bar-brand"><span className="bh-mobile-bar-initials" aria-hidden="true">{appInitials}</span><span className="bh-mobile-bar-name">{appName}</span></div>
+      <button type="button" className="bh-mobile-bar-menu" aria-controls="bright-home-sidebar" aria-expanded={mobileOpen} onClick={() => setMobileOpen(open => !open)}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">{mobileOpen ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}</svg>
+        <span>{mobileOpen ? "Close" : "Menu"}</span>
+      </button>
+    </div>
+    {mobileOpen && <div className="bh-mobile-backdrop" aria-hidden="true" />}
     <aside ref={sidebarRef} id="bright-home-sidebar" className="bh-sidebar" aria-label="Main navigation" data-collapsed={!navigationOpen} data-mobile-open={mobileOpen} data-workspace={workspace}
       onMouseEnter={() => { if (!isMobile && window.matchMedia("(hover: hover) and (pointer: fine)").matches) setCollapsed(false); }}
       onMouseLeave={() => { if (!isMobile && !desktopPinned && window.matchMedia("(hover: hover) and (pointer: fine)").matches) setCollapsed(true); }}
@@ -241,6 +257,18 @@ function NavIcon({ name, active }: { name: string; active: boolean }) {
     return <svg {...p}><path d="M3 12l9-9 9 9"/><path d="M5 10v10a1 1 0 001 1h3v-6h6v6h3a1 1 0 001-1V10"/></svg>;
   if (name === "invoice")
     return <svg {...p}><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>;
+  if (name === "counter")
+    return <svg {...p}><path d="M3 10h18v10H3z"/><path d="M5 10V6h14v4M9 15h6"/></svg>;
+  if (name === "payments")
+    return <svg {...p}><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>;
+  if (name === "unpaid")
+    return <svg {...p}><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>;
+  if (name === "attendance")
+    return <svg {...p}><rect x="4" y="5" width="16" height="16"/><path d="M4 10h16M9 3v4M15 3v4M9 15l2 2 4-4"/></svg>;
+  if (name === "headcount")
+    return <svg {...p}><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0112 0v1M18 8v6M15 11h6"/></svg>;
+  if (name === "wallet")
+    return <svg {...p}><path d="M3 7h16v13H3z"/><path d="M3 7l12-4v4M15 13h2"/></svg>;
   if (name === "expense")
     return <svg {...p}><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>;
   if (name === "outreach")

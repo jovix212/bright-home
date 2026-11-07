@@ -29,7 +29,7 @@ export function NewSessionForm({ action, teachers, allTeachers = teachers, class
         {!ownTeacherId && <div><label className="ops-field-label" htmlFor="session-teacher">Class teacher</label>
           <select id="session-teacher" name="teacherId" className="ops-field" value={teacherId} onChange={ev => setTeacherId(ev.target.value)}>{teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select><FieldError error={e.teacherId} /></div>}
         <div><label className="ops-field-label" htmlFor="session-class">Class</label>
-          <select id="session-class" name="feePlanId" className="ops-field" key={teacherId}>{options.length ? options.map(o => <option key={o.feePlanId} value={o.feePlanId}>{o.label} · {o.students} students</option>) : <option value="">No assigned classes this month</option>}</select><FieldError error={e.feePlanId} /></div>
+          <select id="session-class" name="feePlanId" className="ops-field" key={teacherId}>{options.length ? options.map(o => <option key={o.feePlanId} value={o.feePlanId}>{o.label} · {o.students} {o.students === 1 ? "student" : "students"}</option>) : <option value="">No assigned classes this month</option>}</select><FieldError error={e.feePlanId} /></div>
         <div className="ops-form-grid">
           <div><span className="ops-field-label">Date</span><DatePicker label="Class date" name="date" defaultValue={today} required /><FieldError error={e.date} /></div>
           <div><label className="ops-field-label" htmlFor="session-time">Start time (optional)</label><input id="session-time" name="startTime" type="time" className="ops-field" /><FieldError error={e.startTime} /></div>

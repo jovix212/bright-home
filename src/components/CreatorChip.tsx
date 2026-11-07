@@ -38,8 +38,8 @@ export function CreatorChip({
   const label = firstWord(user.name);
   const initial = label.charAt(0).toUpperCase();
   const c = colorFor(user.id);
-  const dotSize = size === "md" ? 20 : 14;
-  const dotFontSize = size === "md" ? 11 : 9;
+  const dotSize = size === "md" ? 22 : 18;
+  const dotFontSize = size === "md" ? 12 : 11;
 
   return (
     <span
@@ -57,7 +57,6 @@ export function CreatorChip({
         style={{
           width: dotSize,
           height: dotSize,
-          borderRadius: "50%",
           background: c.bg,
           color: c.fg,
           display: "inline-flex",

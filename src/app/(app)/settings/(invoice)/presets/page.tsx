@@ -14,8 +14,9 @@ export default async function PresetsPage() {
       <PresetCreateForm />
 
       {/* ── Existing presets ── */}
-      <div className="rounded-2xl border border-border bg-[var(--surface)] overflow-hidden">
-        <table className="w-full text-sm">
+      <section className="ops-card overflow-hidden">
+        <h2 className="ops-card-title">Extra charges<span className="ops-note">Charges you can add to an invoice, such as registration or materials</span></h2>
+        <div className="ops-scroll"><table className="ops-table ops-table-stack">
           <thead>
             <tr className="border-b border-border bg-[var(--surface-soft)]">
               <th className="text-left px-5 py-3 text-[10px] uppercase tracking-wider text-[var(--muted-soft)] font-semibold">Description</th>
@@ -37,14 +38,12 @@ export default async function PresetsPage() {
               />
             ))}
           </tbody>
-        </table>
+        </table></div>
 
         {presets.length === 0 && (
-          <div className="text-center py-12 text-[var(--muted)] text-sm">
-            No presets yet. Add one above.
-          </div>
+          <p className="ops-empty text-sm">No extra charges yet. Add one above.</p>
         )}
-      </div>
+      </section>
 
     </div>
   );

@@ -46,6 +46,16 @@ export interface InvoiceRenderData {
   total: number;
   paidAmount?: number;
   outstandingAmount?: number;
+  /** Chosen when the invoice was issued; when missing, the centre's usual payment term applies. */
+  dueDate?: Date | null;
+  studentCode?: string | null;
+  schoolLevel?: string | null;
+  /** Payments that settled this invoice, oldest first (receipt mode). */
+  payments?: { receivedAt: Date; paidBy: string; receiptNo: string; fromCredit: boolean }[];
+  /** Other fees the same family still owes (invoice mode). */
+  otherOwed?: { studentName: string; label: string; number: number; due: number }[];
+  /** Everything the family still owes, this invoice included. */
+  familyOwed?: number;
 }
 
 export interface TemplateRenderProps {

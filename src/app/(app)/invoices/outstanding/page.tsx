@@ -11,6 +11,7 @@ import { eligibleMonth } from "@/lib/tuition-calculation";
 import { AGE_BUCKETS, AGE_LABELS, AGE_TONES, BEHIND_FILTER, ageBucket, familiesBehind, familyKey, isAgeBucket, type AgeBucket } from "@/lib/outstanding";
 import { StatusPill } from "@/components/students/StudentLifecycle";
 import { AutoSubmitForm } from "@/components/operations/AutoSubmitForm";
+import { PhoneFilters } from "@/components/PhoneFilters";
 
 function dateMonth(d: Date) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit" }).format(d).slice(0, 7);
@@ -87,33 +88,33 @@ export default async function OutstandingPage({ searchParams }: { searchParams: 
     <div className="ops-page space-y-5">
       <nav className="ops-status-strip" aria-label="Filter by age">
         <Link href={link({ age: "" })} aria-current={!bucket && !behindOnly ? "true" : undefined}><span>All unpaid</span><strong>{formatRM(grand)}</strong></Link>
-        {AGE_BUCKETS.map(k => <Link key={k} href={link({ age: k })} aria-current={bucket === k ? "true" : undefined} data-tone={AGE_TONES[k]}><span>{AGE_LABELS[k]}</span><strong>{formatRM(totals[k])}</strong></Link>)}
+        {AGE_BUCKETS.map(k => <Link key={k} href={link({ age: k })} aria-current={bucket === k ? "true" : undefined} data-tone={totals[k] > 0 ? AGE_TONES[k] : undefined}><span>{AGE_LABELS[k]}</span><strong>{formatRM(totals[k])}</strong></Link>)}
       </nav>
-      <AutoSubmitForm className="ops-card p-4"><div className="ops-filter-row">
+      <PhoneFilters active={[q, !teacher && teacherId, subjectId].filter(Boolean).length}><AutoSubmitForm className="ops-card p-4"><div className="ops-filter-row">
         {(bucket || behindOnly) && <input type="hidden" name="age" value={bucket || BEHIND_FILTER} />}
         <label className="ops-label ops-filter-search">Student or parent<span className="flex gap-2"><input className="ops-field" type="search" name="q" defaultValue={q} placeholder="Name or mobile" /><button className="ops-button-secondary">Search</button></span></label>
         {!teacher && <label className="ops-label">Teacher<select className="ops-field" name="teacherId" defaultValue={teacherId}><option value="">All teachers</option>{teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
         <label className="ops-label">Subject<select className="ops-field" name="subjectId" defaultValue={subjectId}><option value="">All subjects</option>{subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-      </div></AutoSubmitForm>
+      </div></AutoSubmitForm></PhoneFilters>
       <section className="ops-card overflow-hidden">
         <h2 className="ops-card-title">{behindOnly
           ? <>{families.length} {families.length === 1 ? "family owes" : "families owe"} for 2 months or more · {formatRM(roundMoney(families.reduce((s, f) => s + f.total, 0)))}</>
           : <>{rows.length} student{rows.length === 1 ? "" : "s"} with unpaid months</>}
           <span className="ops-note">{behindOnly ? <>Whole family balance, oldest first · <Link className="ops-link" href={link({ age: "" })}>Show everyone who owes</Link></> : "Oldest first · brothers and sisters together"}</span></h2>
-        <div className="ops-scroll"><table className="ops-table"><thead><tr><th>Student</th><th>Parent</th>{!teacher && <th>Teacher</th>}<th>Unpaid months</th><th className="text-right">Owes</th>{canRecord && <th />}</tr></thead><tbody>
+        <div className="ops-scroll"><table className="ops-table ops-table-stack ops-table-rows"><thead><tr><th>Student</th><th>Parent</th>{!teacher && <th>Teacher</th>}<th>Unpaid months</th><th className="text-right">Owes</th>{canRecord && <th />}</tr></thead><tbody>
           {families.map(f => <Fragment key={f.key}>
           {f.children.length > 1 && <tr className="ops-family-group"><td colSpan={teacher ? 4 : canRecord ? 6 : 5}>
             <span className="font-medium">{f.children[0].student.parentName || "Family"}</span>
-            <span className="ops-note"> · {f.children[0].student.parentPhone} · {f.children.length} children · {formatRM(f.total)} together</span></td></tr>}
+            <span className="ops-note"> · {f.children[0].student.parentPhone} · {f.children.length} children · {formatRM(f.total)} together</span>{canRecord && <Link className="ops-button-secondary ops-family-pay" href={`/counter?family=${encodeURIComponent(f.key)}`}>Take family payment</Link>}</td></tr>}
           {f.children.map(r => <tr key={r.student.id} data-sibling={f.children.length > 1 ? "true" : undefined}>
-            <td>{teacher ? <span className="font-medium">{r.student.name}</span> : <Link className="ops-link font-medium" href={`/students/${r.student.id}?tab=account`}>{r.student.name}</Link>}<span className="block ops-note">{r.student.studentCode}</span>{r.student.status !== "ACTIVE" && <span className="mt-1 inline-block"><StatusPill status={r.student.status} /></span>}</td>
-            <td>{r.student.parentName}<span className="block ops-note">{r.student.parentPhone}</span></td>
-            {!teacher && <td className="text-sm">{r.teachers.join(", ") || <span className="text-muted">—</span>}</td>}
-            <td><div className="flex flex-wrap gap-1.5">{r.months.map(m => teacher
+            <td>{teacher ? <span className="font-medium">{r.student.name}</span> : <Link className="ops-link font-medium" href={`/students/${r.student.id}?tab=account`}>{r.student.name}</Link>}<span className="block ops-note">{r.student.studentCode}{f.children.length === 1 && <span className="bh-phone-only-inline"> · {r.student.parentName} · <span className="ops-phone">{r.student.parentPhone}</span></span>}</span>{r.student.status !== "ACTIVE" && <span className="mt-1 inline-block"><StatusPill status={r.student.status} /></span>}</td>
+            <td data-label="Parent" data-card-hide="">{r.student.parentName}<span className="block ops-note">{r.student.parentPhone}</span></td>
+            {!teacher && <td className="text-sm" data-label="Teacher">{r.teachers.join(", ") || <span className="text-muted">—</span>}</td>}
+            <td data-label="Unpaid months"><div className="flex flex-wrap gap-1.5">{r.months.map(m => teacher
               ? <span key={m.invoiceId} className="ops-pill" data-tone={AGE_TONES[m.bucket]} title={`${formatRM(m.due)} unpaid`}>{formatMonthShort(m.month)}</span>
               : <Link key={m.invoiceId} href={`/invoices/${m.invoiceId}`} className="ops-pill" data-tone={AGE_TONES[m.bucket]} title={`Invoice #${m.number} · ${formatRM(m.due)} unpaid`}>{formatMonthShort(m.month)} · {formatRM(m.due)}</Link>)}</div></td>
-            <td className="text-right tabular-nums font-semibold">{formatRM(r.total)}</td>
-            {canRecord && <td className="text-right"><Link className="ops-button-secondary whitespace-nowrap" href={`/invoices/monthly?view=payments&pay=${r.student.id}`}>Record payment</Link></td>}
+            <td className="text-right tabular-nums font-semibold text-[var(--calendar-red)]" data-card-aside="">{formatRM(r.total)}</td>
+            {canRecord && <td className="text-right" data-card-hide={f.children.length > 1 ? "" : undefined}><Link className="ops-button-secondary whitespace-nowrap" href={`/counter?family=${encodeURIComponent(familyKey(r.student))}`}>Take payment</Link></td>}
           </tr>)}
           </Fragment>)}
           {!rows.length && <tr><td colSpan={teacher ? 4 : canRecord ? 6 : 5} className="ops-empty">Nobody owes fees for these filters.</td></tr>}

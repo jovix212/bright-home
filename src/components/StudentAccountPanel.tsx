@@ -33,10 +33,10 @@ export async function StudentAccountPanel({ studentId, canManage, invoiceHistory
         {navigation}
         {activity === "invoices" ? invoiceHistory : <div>
           <h3 className="text-sm font-semibold">Payment history · {account.payments.length} {account.payments.length === 1 ? "payment" : "payments"}</h3>
-          <div className="ops-scroll pt-3"><table className="ops-table"><thead><tr><th>Received</th><th>Method</th><th>Amount</th><th>Unused credit</th><th>Receipt</th></tr></thead><tbody>
+          <div className="ops-scroll pt-3"><table className="ops-table ops-table-stack ops-table-rows"><thead><tr><th>Received</th><th>Method</th><th>Amount</th><th>Unused credit</th><th>Receipt</th></tr></thead><tbody>
             {account.payments.map(payment => <tr key={payment.id}>
               <td className="whitespace-nowrap">{formatDateShort(payment.receivedAt)}</td><td>{payment.method}</td>
-              <td className="tabular-nums whitespace-nowrap">{formatRM(payment.amount)}</td><td className="tabular-nums whitespace-nowrap">{formatRM(payment.credit)}</td>
+              <td className="tabular-nums whitespace-nowrap" data-card-aside="">{formatRM(payment.amount)}</td><td className="tabular-nums whitespace-nowrap">{formatRM(payment.credit)}</td>
               <td>{canManage && <Link className="ops-link" href={`/payments/${payment.id}`}>View receipt</Link>}</td>
             </tr>)}
             {!account.payments.length && <tr><td colSpan={5} className="ops-empty">No payments recorded in the account ledger. Previously paid invoices remain settled in invoice history.</td></tr>}

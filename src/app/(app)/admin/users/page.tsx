@@ -27,13 +27,13 @@ export default async function UsersPage() {
 
   return (
     <>
-      <PageHeader wide title="Users & Permissions" actions={FEATURES.teachers ? <Link className="ops-button-secondary" href="/teachers?add=1#add-teacher">Add teacher</Link> : undefined} />
+      <PageHeader wide title="Users & permissions" actions={FEATURES.teachers ? <Link className="ops-button-secondary" href="/teachers?add=1#add-teacher">Add teacher</Link> : undefined} />
       <SettingsNavigation />
 
       <div className="ops-page"><div className="space-y-8">
         {/* ── User list ── */}
         <section>
-          <h2 className="text-sm font-semibold text-[var(--foreground)] mb-3">All Users</h2>
+          <h2 className="text-sm font-semibold text-[var(--foreground)] mb-3">All users</h2>
           <div className="space-y-2">
             {users.map((u) => (
               <details key={u.id} className="group rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)]">
@@ -78,10 +78,11 @@ export default async function UsersPage() {
         {/* ── Staff permissions ── */}
         {allPermissions.length > 0 && (
           <section>
-            <h2 className="text-sm font-semibold text-[var(--foreground)] mb-1">Staff Permissions</h2>
+            <h2 className="text-sm font-semibold text-[var(--foreground)] mb-1">Staff permissions</h2>
             <p className="text-xs text-[var(--muted)] mb-3">Super Admins always have full access. Configure what Staff members can do.</p>
             <div className="ops-card p-4 text-sm space-y-2 mb-4"><p><strong>Super Admin:</strong> full access, including account and permission management.</p><p><strong>Staff:</strong> shared permissions configured below, checked again when saving changes.</p><p><strong>Teachers:</strong> their own teaching and pay only. Optional invoice access stays in that teacher’s Sign-in & billing section.</p></div>
-            <StaffPermissionEditor permissions={allPermissions} granted={allPermissions.filter(p => staffPermIds.has(p.id)).map(p => p.key)} />
+            <p className="bh-phone-only ops-banner" data-tone="info">Staff permissions are a long list of switches, so they’re best set on a computer.</p>
+            <div className="bh-desk-only"><StaffPermissionEditor permissions={allPermissions} granted={allPermissions.filter(p => staffPermIds.has(p.id)).map(p => p.key)} /></div>
           </section>
         )}
       </div></div>

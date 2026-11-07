@@ -35,7 +35,11 @@ export async function login(
 
 export async function logout() {
   const user = await getCurrentUser();
-  if (user) await prisma.loginEvent.create({ data: { email: user.email, userId: user.id, success: true, userAgent: "sign-out" } }).catch(() => undefined);
+  // "sign-out|" marks the row; the browser string after it is kept so the device shows.
+  if (user) {
+    const client = await requestDetails();
+    await prisma.loginEvent.create({ data: { email: user.email, userId: user.id, success: true, ip: client.ip, userAgent: `sign-out|${client.userAgent ?? ""}`.slice(0, 300) } }).catch(() => undefined);
+  }
   await destroySession();
   redirect("/login");
 }

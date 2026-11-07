@@ -10,7 +10,7 @@ import { FEATURES } from "@/config/features";
 import Link from "next/link";
 
 const inputCls =
-  "w-full px-3 py-1.5 text-sm rounded-lg ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]";
+  "ops-field";
 
 export function UserCreateForm() {
   const [state, formAction] = useActionState(createUser, idleState);
@@ -50,7 +50,7 @@ export function UserCreateForm() {
       </div>
       <SubmitButton
         pendingLabel="Creating…"
-        className="px-4 py-2 text-sm font-medium rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white transition disabled:opacity-60 disabled:cursor-not-allowed"
+        className="ops-button-primary"
       >
         Create user
       </SubmitButton>

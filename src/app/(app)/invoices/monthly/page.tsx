@@ -34,13 +34,17 @@ export default async function MonthlyInvoicesPage({ searchParams }: { searchPara
   const [previews, invoices, openInvoices, payments] = await Promise.all([
     previewMonthlyBatch(ids, month),
     prisma.invoice.findMany({ where: { studentId: { in: ids }, billingMonth: month }, select: { id: true, studentId: true, number: true, status: true } }),
-    canAccounts ? prisma.invoice.findMany({ where: { studentId: { in: ids }, status: "SENT", NOT: { billingMonth: month } }, select: { studentId: true, status: true, items: { select: { amount: true } }, allocations: { select: { amount: true } } } }) : [],
+    canAccounts ? prisma.invoice.findMany({ where: { studentId: { in: ids }, status: "SENT" }, select: { studentId: true, billingMonth: true, status: true, items: { select: { amount: true } }, allocations: { select: { amount: true } } } }) : [],
     canAccounts ? prisma.studentPayment.findMany({ where: { studentId: { in: ids } }, select: { studentId: true, amount: true, allocations: { select: { amount: true } } } }) : [],
   ]);
 
-  // Previous balance excludes this month's invoice so "after issue" adds it once.
-  const owing = new Map<string, number>(), credit = new Map<string, number>();
-  for (const invoice of openInvoices) owing.set(invoice.studentId, roundMoney((owing.get(invoice.studentId) ?? 0) + invoiceBalance(invoice).due));
+  // "Before" is every other unpaid invoice (earlier months and manual ones). This month's
+  // issued invoice is kept apart so a not-yet-issued row adds its new total exactly once.
+  const owing = new Map<string, number>(), dueThisMonth = new Map<string, number>(), credit = new Map<string, number>();
+  for (const invoice of openInvoices) {
+    const into = invoice.billingMonth === month ? dueThisMonth : owing;
+    into.set(invoice.studentId, roundMoney((into.get(invoice.studentId) ?? 0) + invoiceBalance(invoice).due));
+  }
   for (const payment of payments) credit.set(payment.studentId, roundMoney((credit.get(payment.studentId) ?? 0) + Math.max(0, payment.amount - payment.allocations.reduce((s, a) => s + a.amount, 0))));
   const previewById = new Map(previews.map(p => [p.studentId, p]));
   const invoiceById = new Map(invoices.map(i => [i.studentId, i]));
@@ -58,7 +62,7 @@ export default async function MonthlyInvoicesPage({ searchParams }: { searchPara
       lines: (preview?.lines ?? []).map(l => ({ description: l.description, amount: l.amount })),
       total: preview?.total ?? 0, fingerprint: preview?.fingerprint ?? "",
       invoice: invoice ? { id: invoice.id, number: invoice.number, status: invoice.status } : undefined,
-      owing: owing.get(s.id) ?? 0, credit: credit.get(s.id) ?? 0,
+      owing: owing.get(s.id) ?? 0, dueThisMonth: dueThisMonth.get(s.id) ?? 0, credit: credit.get(s.id) ?? 0,
     };
   });
 

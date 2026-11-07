@@ -155,6 +155,7 @@ test('actual list/detail/new routes deny Teacher before loading expense, categor
     '@/lib/db': f.db, '@/lib/auth': f.auth, '@/lib/expense-access': f.access,
     '@/components/PageHeader': { PageHeader: stub }, '@/components/CreatorChip': { CreatorChip: stub },
     '@/components/SearchInput': { SearchInput: stub }, '@/components/Pagination': { Pagination: stub },
+    '@/components/PhoneFilters': { PhoneFilters: ({ children }) => children },
     '@/lib/users': { loadCreators: async () => { f.calls.push({ read: 'creators' }); throw Error('Unexpected creators'); } },
     '@/lib/format': { formatRM: String }, '@/lib/date-range': dates, './DateRangeFilter': { DateRangeFilter: stub },
     '@/components/operations/ExpenseEditor': { ExpenseEditorProvider: stub, ExpenseEditorButton: stub, ExpenseEditorNotice: stub },

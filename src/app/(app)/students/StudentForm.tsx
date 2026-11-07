@@ -72,7 +72,7 @@ function StudentFields({ initial, errors, isNew, compact = false }: { initial?: 
       <Field label={isNew || initial?.birthYear ? "Birth year" : "Birth year (not recorded yet)"} name="birthYear" inputMode="numeric" placeholder="e.g. 2013" required={isNew || Boolean(initial?.birthYear)} defaultValue={initial?.birthYear ? String(initial.birthYear) : ""} error={errors.birthYear} />
       <div className="min-w-0">
         <span className="ops-field-label">Date of birth (optional)</span>
-        <DatePicker label="Date of birth" name="dateOfBirth" defaultValue={initial?.dateOfBirth ?? ""} />
+        <DatePicker label="Date of birth" name="dateOfBirth" defaultValue={initial?.dateOfBirth ?? ""} past />
         <FieldError error={errors.dateOfBirth} />
       </div>
       <Select label="Gender (optional)" name="gender" defaultValue={initial?.gender ?? ""} options={[["", "Not recorded"], ...Object.entries(GENDER_LABELS)]} error={errors.gender} />

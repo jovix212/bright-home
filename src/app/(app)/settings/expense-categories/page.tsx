@@ -18,81 +18,50 @@ export default async function ExpenseCategoriesPage() {
 
   return (
     <>
-      <PageHeader narrow title="Expense Categories" />
+      <PageHeader wide title="Expense categories" subtitle="The categories staff pick from when recording an expense. Switching one off hides it from new expenses; past expenses keep it." />
       <SettingsNavigation />
 
-      <div className="ops-page ops-page-narrow space-y-8">
-        {/* Category list */}
-        <section>
+      <div className="ops-page space-y-5">
+        <section className="ops-card overflow-hidden">
+          <h2 className="ops-card-title">Categories<span className="ops-note">{categories.length} in total</span></h2>
           {categories.length === 0 ? (
-            <p className="text-sm text-[var(--muted)]">No categories yet. Add one below.</p>
+            <p className="ops-empty text-sm">No categories yet. Add one below.</p>
           ) : (
-            <div className="rounded-2xl border border-[var(--border)] overflow-hidden">
-              <table className="w-full text-sm bg-[var(--surface)]">
-                <thead>
-                  <tr className="bg-[var(--surface-soft)] border-b border-[var(--border)]">
-                    <th className="text-left px-5 py-3 text-[10px] font-semibold text-[var(--muted-soft)] uppercase tracking-wider">Name</th>
-                    <th className="text-left px-5 py-3 text-[10px] font-semibold text-[var(--muted-soft)] uppercase tracking-wider">Status</th>
-                    <th className="px-5 py-3" />
+            <div className="ops-scroll"><table className="ops-table ops-table-stack">
+              <thead><tr><th>Name</th><th>Status</th><th><span className="sr-only">Delete</span></th></tr></thead>
+              <tbody>
+                {categories.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <form action={updateExpenseCategory} className="flex flex-wrap items-center gap-2">
+                        <input type="hidden" name="id" value={c.id} />
+                        <input name="name" defaultValue={c.name} aria-label={`Name of ${c.name}`} className="ops-field max-w-xs" />
+                        <button type="submit" className="ops-button-secondary">Save</button>
+                      </form>
+                    </td>
+                    <td>
+                      <form action={updateExpenseCategory} className="flex flex-wrap items-center gap-3">
+                        <input type="hidden" name="id" value={c.id} />
+                        <input type="hidden" name="active" value={String(!c.active)} />
+                        <span className="ops-pill" data-tone={c.active ? "success" : undefined}>{c.active ? "In use" : "Switched off"}</span>
+                        <button type="submit" className="ops-link text-sm">{c.active ? "Switch off" : "Switch on"}</button>
+                      </form>
+                    </td>
+                    <td className="text-right">
+                      <DeleteCategoryButton id={c.id} name={c.name} action={deleteExpenseCategory} />
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border)]">
-                  {categories.map((c) => (
-                    <tr key={c.id}>
-                      <td className="px-5 py-3">
-                        <form action={updateExpenseCategory} className="flex items-center gap-2">
-                          <input type="hidden" name="id" value={c.id} />
-                          <input
-                            name="name"
-                            defaultValue={c.name}
-                            className="px-2 py-1 text-sm rounded-lg ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)] w-44"
-                          />
-                          <button type="submit" className="text-xs text-[var(--brand)] hover:underline">Save</button>
-                        </form>
-                      </td>
-                      <td className="px-5 py-3">
-                        <form action={updateExpenseCategory}>
-                          <input type="hidden" name="id" value={c.id} />
-                          <input type="hidden" name="active" value={String(!c.active)} />
-                          <button
-                            type="submit"
-                            className={`text-xs px-2.5 py-1 rounded-full font-medium transition ${
-                              c.active
-                                ? "bg-green-50 text-green-700 hover:bg-green-100"
-                                : "bg-[var(--surface-soft)] text-[var(--muted)] hover:bg-[var(--border)]"
-                            }`}
-                          >
-                            {c.active ? "Active" : "Inactive"}
-                          </button>
-                        </form>
-                      </td>
-                      <td className="px-5 py-3 text-right">
-                        <DeleteCategoryButton id={c.id} name={c.name} action={deleteExpenseCategory} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table></div>
           )}
         </section>
 
-        {/* Add category */}
-        <section>
-          <h2 className="text-sm font-semibold text-[var(--foreground)] mb-3">Add Category</h2>
-          <form action={createExpenseCategory} className="flex gap-2">
-            <input
-              name="name"
-              required
-              placeholder="e.g. Utilities, Supplies, Rent"
-              className="flex-1 px-3 py-2 text-sm rounded-lg ring-1 ring-[var(--border)] focus:ring-2 focus:ring-[var(--brand)] outline-none bg-[var(--surface)]"
-            />
-            <button
-              type="submit"
-              className="px-4 py-2 text-sm font-medium rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white transition"
-            >
-              Add
-            </button>
+        <section className="ops-card p-5 space-y-3">
+          <h2 className="text-base font-semibold">Add a category</h2>
+          <form action={createExpenseCategory} className="flex flex-wrap gap-2">
+            <input name="name" required aria-label="New category name" placeholder="e.g. Utilities, Supplies, Rent" className="ops-field max-w-sm" />
+            <button type="submit" className="ops-button-primary">Add category</button>
           </form>
         </section>
       </div>

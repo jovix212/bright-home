@@ -12,18 +12,20 @@ type Props = {
   required?: boolean;
   disabled?: boolean;
   className?: string;
+  /** Dates that can only be in the past, such as a date of birth: no future years, and no month chosen until someone picks one. */
+  past?: boolean;
 };
 
-function PeriodPicker({ label, name, value, defaultValue = "", onChange, required = false, disabled, className = "", date }: Props & { date: boolean }) {
+function PeriodPicker({ label, name, value, defaultValue = "", onChange, required = false, disabled, className = "", date, past = false }: Props & { date: boolean }) {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const [internal, setInternal] = useState(defaultValue);
   const [draftYear, setDraftYear] = useState(today.slice(0, 4));
-  const [draftMonth, setDraftMonth] = useState(today.slice(5, 7));
+  const [draftMonth, setDraftMonth] = useState(past ? "" : today.slice(5, 7));
   const selected = value ?? internal;
   const year = selected.slice(0, 4) || draftYear;
   const month = selected.slice(5, 7) || (date ? draftMonth : "");
   const day = date ? selected.slice(8, 10) : "";
-  const years = [...new Set([...Array.from({ length: Number(today.slice(0, 4)) + 31 - 1900 }, (_, i) => 1900 + i), Number(year)])].sort((a, b) => b - a);
+  const years = [...new Set([...Array.from({ length: Number(today.slice(0, 4)) + (past ? 1 : 31) - 1900 }, (_, i) => 1900 + i), Number(year)])].sort((a, b) => b - a);
   const days = month ? new Date(Number(year), Number(month), 0).getDate() : 31;
 
   function update(y: string, m: string, d: string) {
@@ -33,7 +35,7 @@ function PeriodPicker({ label, name, value, defaultValue = "", onChange, require
     if (value === undefined) setInternal(next);
     onChange?.(next);
   }
-  return <div role="group" aria-label={`${label} picker`} className={`flex min-w-0 w-full ${date ? "max-w-72" : "max-w-56"} items-center rounded-lg border border-border-strong bg-surface focus-within:ring-2 focus-within:ring-brand/30 ${className}`}>
+  return <div role="group" aria-label={`${label} picker`} className={`bh-period-picker flex min-w-0 w-full ${date ? "max-w-72" : "max-w-56"} items-center border border-border-strong bg-surface focus-within:ring-2 focus-within:ring-brand/30 ${className}`}>
     {name && <input type="hidden" name={name} value={selected} />}
     {date && <PickerSelect aria-label={`${label} day`} value={day} required={required} disabled={disabled} onChange={e => update(year, month, e.target.value)} className="w-14 shrink-0"><option value="" disabled={required}>Day</option>{Array.from({ length: days }, (_, i) => String(i + 1).padStart(2, "0")).map(d => <option key={d} value={d}>{Number(d)}</option>)}</PickerSelect>}
     <PickerSelect aria-label={`${label} month`} value={month} required={required} disabled={disabled} onChange={e => update(year, e.target.value, day)} className={`flex-1 border-r border-border ${date ? "border-l" : ""}`}><option value="" disabled={required}>Month</option>{MONTHS.map((m, i) => <option key={m} value={String(i + 1).padStart(2, "0")}>{date ? m.slice(0, 3) : m}</option>)}</PickerSelect>

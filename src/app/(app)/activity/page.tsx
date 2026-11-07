@@ -1,3 +1,4 @@
+import { readableDates, summaryParts } from "@/lib/format";
 import Link from "next/link";
 import { AutoSubmitForm } from "@/components/operations/AutoSubmitForm";
 import { prisma } from "@/lib/db";
@@ -23,9 +24,11 @@ const AREAS: Record<string, string[]> = {
 function when(d: Date) {
   return d.toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
-function device(ua: string | null) {
+/** Sign-out rows are stored as "sign-out" (older) or "sign-out|<browser>". */
+const isSignOut = (ua: string | null) => ua === "sign-out" || Boolean(ua?.startsWith("sign-out|"));
+function device(raw: string | null) {
+  const ua = raw?.startsWith("sign-out|") ? raw.slice(9) : raw === "sign-out" ? null : raw;
   if (!ua) return "—";
-  if (ua === "sign-out") return "Signed out";
   const os = /iPhone|iPad/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Mac OS X/.test(ua) ? "macOS" : /Windows/.test(ua) ? "Windows" : "Other";
   const browser = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : /Firefox\//.test(ua) ? "Firefox" : "Browser";
   return `${browser} · ${os}`;
@@ -52,9 +55,9 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             <input className="ops-field" name="q" defaultValue={q} placeholder="Filter by email" />
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="failed" value="1" defaultChecked={sp.failed === "1"} />Failed only</label>
             <button className="ops-button-secondary">Search</button></AutoSubmitForm></div>
-        <section className="ops-card overflow-hidden"><div className="ops-scroll"><table className="ops-table"><thead><tr><th>When</th><th>Email</th><th>Result</th><th>Device</th><th>IP address</th></tr></thead><tbody>
+        <section className="ops-card overflow-hidden"><div className="ops-scroll"><table className="ops-table ops-table-stack ops-table-rows"><thead><tr><th>When</th><th>Email</th><th>Result</th><th>Device</th><th>IP address</th></tr></thead><tbody>
           {events.map(e => <tr key={e.id}><td className="whitespace-nowrap">{when(e.createdAt)}</td><td>{e.email}</td>
-            <td>{e.userAgent === "sign-out" ? <span className="ops-pill">Signed out</span> : e.success ? <span className="ops-pill" data-tone="success">Signed in</span> : <span className="ops-pill" data-tone="danger">Failed</span>}</td>
+            <td>{isSignOut(e.userAgent) ? <span className="ops-pill">Signed out</span> : e.success ? <span className="ops-pill" data-tone="success">Signed in</span> : <span className="ops-pill" data-tone="danger">Failed</span>}</td>
             <td>{device(e.userAgent)}</td><td className="tabular-nums">{e.ip ?? "—"}</td></tr>)}
           {!events.length && <tr><td colSpan={5} className="ops-empty">No sign-in activity recorded yet.</td></tr>}
         </tbody></table></div></section>
@@ -76,8 +79,8 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         <ol className="divide-y divide-border">{entries.map(e => { const changes = auditChanges(e.changes); const student = students.find(s => s.id === e.studentId); return <li key={e.id} className="ops-activity-row">
           <div className="ops-note tabular-nums">{when(e.createdAt)}{e.createdAt.getTime() > recent && <span className="ops-pill ml-2" data-tone="info">New</span>}</div>
           <div className="min-w-0">
-            <p className="text-sm"><span className="ops-pill mr-2">{ENTITY_LABELS[e.entity] ?? e.entity}</span>{student ? <Link className="ops-link font-medium" href={`/students/${student.id}?tab=history`}>{student.name}</Link> : null}{student ? " · " : ""}{e.summary}</p>
-            {changes.length > 0 && <dl className="mt-2 grid gap-1 text-sm">{changes.map(c => <div key={c.field} className="ops-diff-row"><dt className="text-muted">{c.label}</dt><dd className="min-w-0 break-words"><span className="text-[var(--danger)] line-through decoration-1">{c.from ?? "empty"}</span> → <span className="font-medium text-[var(--success)]">{c.to ?? "empty"}</span></dd></div>)}</dl>}
+            {(() => { const parts = summaryParts(e.summary); return <><p className="text-sm"><span className="ops-pill mr-2">{ENTITY_LABELS[e.entity] ?? e.entity}</span>{student ? <Link className="ops-link font-medium" href={`/students/${student.id}?tab=history`}>{student.name}</Link> : null}{student ? " · " : ""}<span className="font-medium">{parts.head}</span></p>{parts.rest && <p className="mt-1 text-sm text-muted">{parts.rest}</p>}</>; })()}
+            {changes.length > 0 && <dl className="mt-2 grid gap-1 text-sm">{changes.map(c => <div key={c.field} className="ops-diff-row"><dt className="text-muted">{c.label}</dt><dd className="min-w-0 break-words"><span className="text-[var(--danger)] line-through decoration-1">{c.from ? readableDates(c.from) : "empty"}</span> → <span className="font-medium text-[var(--success)]">{c.to ? readableDates(c.to) : "empty"}</span></dd></div>)}</dl>}
             {e.reason && <p className="mt-1 text-sm text-muted">Reason: “{e.reason}”</p>}
           </div>
           <div className="text-sm text-muted">{e.actorName}</div>

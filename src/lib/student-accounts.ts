@@ -2,11 +2,17 @@ import { prisma } from "./db";
 import crypto from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { invoiceBalance, money, roundMoney, suggestOldest } from "./teacher-calculation";
-import { serializable, assertFinanceAccess } from "./teacher-service";
+import { serializable, assertFinanceAccess, heldByTeacher } from "./teacher-service";
+import { familyRequestKey } from "./payment-receipt";
+import { receiptNo } from "./receipt-number";
 import { isValidDateInput } from "./date-range";
 import { writeAudit, auditMoney } from "./audit-log";
 
 export type AllocationInput = { invoiceId: string; amount: number };
+/** Next printed receipt number. Runs inside the caller's serializable transaction, so two payments can't take the same number. */
+async function nextReceiptNumber(tx: Prisma.TransactionClient) {
+  return ((await tx.studentPayment.aggregate({ _max: { receiptNumber: true } }))._max.receiptNumber ?? 0) + 1;
+}
 async function allocate(tx: Prisma.TransactionClient, paymentId: string, studentId: string, entries: AllocationInput[], actorId: string, requestKey?: string) {
   if (new Set(entries.map(e => e.invoiceId)).size !== entries.length) throw new Error("An invoice is listed twice.");
   const payment = await tx.studentPayment.findUniqueOrThrow({ where: { id: paymentId }, include: { allocations: true } });
@@ -22,7 +28,9 @@ async function allocate(tx: Prisma.TransactionClient, paymentId: string, student
     if (entry.amount > balance.due) throw new Error(`Allocation exceeds the outstanding amount on invoice #${invoice.number}. Reload the balances.`);
     await tx.paymentAllocation.create({ data: { id: requestKey ? `credit:${requestKey}:${index}` : undefined, paymentId, invoiceId: invoice.id, amount: money(entry.amount), createdById: actorId } });
     const paid = roundMoney(balance.due - entry.amount) === 0;
-    await tx.invoice.update({ where: { id: invoice.id }, data: { status: paid ? "PAID" : "SENT", paidAt: paid ? new Date() : null, paymentMethod: paid ? payment.method : null } });
+    // Paid on the day the money was received, not the day it was recorded (credit received before the invoice was issued counts from the issue date).
+    const paidOn = payment.receivedAt > invoice.issueDate ? payment.receivedAt : invoice.issueDate;
+    await tx.invoice.update({ where: { id: invoice.id }, data: { status: paid ? "PAID" : "SENT", paidAt: paid ? paidOn : null, paymentMethod: paid ? payment.method : null } });
     applied.push(`${auditMoney(entry.amount)} to #${invoice.number}${paid ? " (now paid)" : ""}`);
   }
   return applied;
@@ -39,7 +47,7 @@ export async function recordPayment(input: { requestKey: string; studentId: stri
       return previous;
     }
     if (input.teacherId && !(await tx.teacher.findUnique({ where: { id: input.teacherId } }))) throw new Error("Teacher no longer exists.");
-    const payment = await tx.studentPayment.create({ data: { requestKey: input.requestKey, studentId: input.studentId, amount: input.amount, receivedAt: new Date(`${input.receivedAt}T00:00:00+08:00`), method: input.method.trim(), reference: input.reference.trim() || null, holder: input.holder, teacherId: input.teacherId, createdById: input.actorId } });
+    const payment = await tx.studentPayment.create({ data: { requestKey: input.requestKey, receiptNumber: await nextReceiptNumber(tx), studentId: input.studentId, amount: input.amount, receivedAt: new Date(`${input.receivedAt}T00:00:00+08:00`), method: input.method.trim(), reference: input.reference.trim() || null, holder: input.holder, teacherId: input.teacherId, createdById: input.actorId } });
     const applied = await allocate(tx, payment.id, input.studentId, input.allocations, input.actorId);
     await writeAudit(tx, { entity: "Payment", entityId: payment.id, studentId: input.studentId, action: "CREATE", actor: { id: input.actorId },
       summary: `Recorded ${payment.method} payment of ${auditMoney(payment.amount)} received ${input.receivedAt}${payment.holder === "TEACHER" ? " (held by teacher)" : ""}${applied.length ? `; applied ${applied.join(", ")}` : "; kept as credit"}`,
@@ -90,6 +98,57 @@ export async function applyAvailableStudentCredit(tx: Prisma.TransactionClient, 
   return applied;
 }
 
+/**
+ * Super Admin only: removes a payment that was entered by mistake. The whole
+ * receipt goes (every child's share of a family counter payment), with its
+ * allocations, and any invoice it had settled returns to Unpaid. The audit log
+ * keeps a full copy and the reason; the receipt number is never reused.
+ * Blocked when a teacher has already handed over or kept the money.
+ */
+export async function cancelPayment(input: { paymentId: string; reason: string; actorId: string }) {
+  const reason = input.reason.trim().slice(0, 500);
+  if (reason.length < 5) throw new Error("Give a reason of at least 5 characters, so the next person understands why.");
+  return serializable(async tx => {
+    const actor = await tx.user.findUnique({ where: { id: input.actorId } });
+    if (!actor?.active || actor.role !== "OWNER") throw new Error("Only the Super Admin can cancel a payment.");
+    const first = await tx.studentPayment.findUnique({ where: { id: input.paymentId } });
+    if (!first) throw new Error("This payment has already been cancelled. Reload the page.");
+    const family = familyRequestKey(first);
+    const payments = await tx.studentPayment.findMany({
+      where: family ? { requestKey: { startsWith: `${family}:` } } : { id: first.id },
+      include: { allocations: { include: { invoice: { select: { number: true } } } }, teacher: { select: { name: true } } },
+    });
+    const ids = payments.map(p => p.id);
+    // Money a teacher took in class: cancelling must not leave them owing less than they already handed over or kept.
+    const byTeacher = new Map<string, number>();
+    for (const p of payments) if (p.holder === "TEACHER" && p.teacherId) byTeacher.set(p.teacherId, roundMoney((byTeacher.get(p.teacherId) ?? 0) + p.amount));
+    for (const [teacherId, amount] of byTeacher) {
+      if (roundMoney((await heldByTeacher(tx, teacherId)) - amount) < 0) throw new Error(`${payments.find(p => p.teacherId === teacherId)?.teacher?.name ?? "The teacher"} has already handed over or kept this money from their pay, so it can’t be cancelled here. Add a correction on their pay instead.`);
+    }
+    const invoiceIds = [...new Set(payments.flatMap(p => p.allocations.map(a => a.invoiceId)))];
+    await tx.paymentAllocation.deleteMany({ where: { paymentId: { in: ids } } });
+    const reopened: number[] = [];
+    for (const invoiceId of invoiceIds) {
+      const invoice = await tx.invoice.findUniqueOrThrow({ where: { id: invoiceId }, include: { items: true, allocations: true } });
+      const total = roundMoney(invoice.items.reduce((s, i) => s + i.amount, 0));
+      const paid = roundMoney(invoice.allocations.reduce((s, a) => s + a.amount, 0));
+      if (invoice.status === "PAID" && paid < total) {
+        await tx.invoice.update({ where: { id: invoiceId }, data: { status: "SENT", paidAt: null, paymentMethod: null } });
+        reopened.push(invoice.number);
+      }
+    }
+    await tx.studentPayment.deleteMany({ where: { id: { in: ids } } });
+    const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+    for (const p of payments) {
+      const applied = p.allocations.map(a => `${auditMoney(a.amount)} from #${a.invoice.number}${reopened.includes(a.invoice.number) ? " (now unpaid)" : ""}`);
+      await writeAudit(tx, { entity: "Payment", entityId: p.id, studentId: p.studentId, action: "DELETE", actor: { id: actor.id, name: actor.name }, reason,
+        summary: `Cancelled payment receipt ${receiptNo(p)}: ${p.method} ${auditMoney(p.amount)} received ${day(p.receivedAt)}${p.holder === "TEACHER" ? ` (taken by ${p.teacher?.name ?? "teacher"})` : ""}${payments.length > 1 ? ` (part of a family payment of ${auditMoney(payments.reduce((s, x) => s + x.amount, 0))})` : ""}${applied.length ? `; removed ${applied.join(", ")}` : "; it was unused credit"}`,
+        changes: [{ field: "payment", label: "Payment", from: `${receiptNo(p)} · ${auditMoney(p.amount)}${p.reference ? ` · ${p.reference}` : ""}`, to: "Cancelled" }] });
+    }
+    return { studentId: first.studentId, receipt: receiptNo(first), reopened };
+  });
+}
+
 export async function studentAccount(studentId: string) {
   const [invoices, payments] = await Promise.all([
     prisma.invoice.findMany({ where: { studentId }, include: { items: true, allocations: true }, orderBy: [{ issueDate: "asc" }, { number: "asc" }] }),
@@ -120,7 +179,7 @@ export async function recordFamilyPayment(input: { requestKey: string; familyKey
     if (previous.length) {
       const total = roundMoney(previous.reduce((s, p) => s + p.amount, 0));
       if (total !== roundMoney(input.amount) || previous.some(p => p.method !== input.method.trim() || p.holder !== input.holder)) throw new Error("This payment was already saved with different details. Reload before taking another payment.");
-      return previous.map(p => ({ id: p.id, studentId: p.studentId, amount: p.amount }));
+      return previous.map(p => ({ id: p.id, studentId: p.studentId, amount: p.amount, receiptNumber: p.receiptNumber }));
     }
     if (input.teacherId && !(await tx.teacher.findUnique({ where: { id: input.teacherId } }))) throw new Error("Teacher no longer exists.");
     const students = await tx.student.findMany({ where: { OR: [{ phoneKey: input.familyKey }, { id: input.familyKey }] }, select: { id: true } });
@@ -132,15 +191,16 @@ export async function recordFamilyPayment(input: { requestKey: string; familyKey
     const plan = suggestOldest(input.amount, open).filter(e => e.amount > 0);
     const byStudent = new Map<string, AllocationInput[]>();
     for (const entry of plan) { const sid = open.find(i => i.id === entry.invoiceId)!.studentId; byStudent.set(sid, [...(byStudent.get(sid) ?? []), entry]); }
-    const created: { id: string; studentId: string; amount: number }[] = [];
+    const created: { id: string; studentId: string; amount: number; receiptNumber: number | null }[] = [];
+    const receiptNumber = await nextReceiptNumber(tx); // one family payment, one receipt
     for (const [studentId, entries] of byStudent) {
       const amount = roundMoney(entries.reduce((s, e) => s + e.amount, 0));
-      const payment = await tx.studentPayment.create({ data: { requestKey: `${input.requestKey}:${studentId}`, studentId, amount, receivedAt: new Date(`${input.receivedAt}T00:00:00+08:00`), method: input.method.trim(), reference: input.reference.trim() || null, holder: input.holder, teacherId: input.teacherId, createdById: input.actorId } });
+      const payment = await tx.studentPayment.create({ data: { requestKey: `${input.requestKey}:${studentId}`, receiptNumber, studentId, amount, receivedAt: new Date(`${input.receivedAt}T00:00:00+08:00`), method: input.method.trim(), reference: input.reference.trim() || null, holder: input.holder, teacherId: input.teacherId, createdById: input.actorId } });
       const applied = await allocate(tx, payment.id, studentId, entries, input.actorId);
       await writeAudit(tx, { entity: "Payment", entityId: payment.id, studentId, action: "CREATE", actor: { id: input.actorId },
         summary: `Recorded ${payment.method} payment of ${auditMoney(amount)} received ${input.receivedAt} at the counter (family payment of ${auditMoney(input.amount)})${payment.holder === "TEACHER" ? " (held by teacher)" : ""}; applied ${applied.join(", ")}`,
         reason: payment.reference });
-      created.push({ id: payment.id, studentId, amount });
+      created.push({ id: payment.id, studentId, amount, receiptNumber });
     }
     return created;
   });

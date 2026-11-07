@@ -8,7 +8,7 @@ export function SettingsTabs({ items }: { items: NavigationItem[] }) {
   const pathname = usePathname();
   if (!items.length) return null;
   return (
-    <nav aria-label="Settings categories" className="ops-frame flex flex-wrap gap-2 mb-6">
+    <nav aria-label="Settings categories" className="ops-frame ops-tabs mb-6">
       {items.map((tab) => {
         const active = pathname === tab.href;
         return (

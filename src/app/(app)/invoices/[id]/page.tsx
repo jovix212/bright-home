@@ -56,7 +56,7 @@ export default async function InvoiceDetailPage({
               href={shareWhatsAppLink(data)}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-3.5 py-2 rounded-lg text-sm border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition"
+              className="ops-button-secondary"
             >
               Send via WhatsApp
             </a>
@@ -131,25 +131,25 @@ export default async function InvoiceDetailPage({
                 </form>}
               </div>
             ) : (
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 space-y-2">
-                <div className="text-[11px] uppercase tracking-wider text-emerald-600 font-medium">
-                  Paid ✓
+              <div className="border border-[var(--success)] bg-[var(--surface)] p-5 space-y-2">
+                <div className="text-sm font-semibold text-[var(--success)]">
+                  Paid in full
                 </div>
                 {data.invoice.paidAt && (
-                  <div className="text-sm text-emerald-800">
+                  <div className="text-sm text-[var(--foreground)]">
                     Received on {formatDateShort(data.invoice.paidAt)}
                   </div>
                 )}
                 {canStatus && !accountInvoice.allocations.length && <form action={reopenInvoice}>
                   <input type="hidden" name="id" value={id} />
-                  <button className="text-xs text-emerald-700 underline hover:no-underline transition">
+                  <button className="ops-link text-xs">
                     Re-open this invoice
                   </button>
                 </form>}
               </div>
             )}
 
-            {canPayment && !isDraft && <div key="student-payment" className="ops-card p-5"><StudentPaymentContext studentId={accountInvoice.studentId} highlightInvoiceId={id} /></div>}
+            {canPayment && !isDraft && !isPaid && <div key="student-payment" className="ops-card p-5"><StudentPaymentContext studentId={accountInvoice.studentId} highlightInvoiceId={id} /></div>}
 
             {/* Danger zone */}
             {canDelete && !data.invoice.billingMonth && !accountInvoice.allocations.length && <div className="rounded-2xl border border-border bg-[var(--surface)] p-5">
