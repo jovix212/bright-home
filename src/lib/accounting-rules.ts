@@ -152,3 +152,32 @@ export function expenseEntry(e: { amount: number; date: Date; category: string; 
     { account: code(ACC.CASH), credit: e.amount },
   ] });
 }
+
+// ── Closed months ────────────────────────────────────────────────────────────
+
+/** YYYY-MM of a moment, in Malaysia. */
+export const monthOf = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit" }).format(d).slice(0, 7);
+export const nextMonth = (month: string) => { const [y, m] = month.split("-").map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`; };
+export const monthStart = (month: string) => new Date(`${month}-01T00:00:00+08:00`);
+export const monthLast = (month: string) => new Date(monthStart(nextMonth(month)).getTime() - 1);
+
+/** A date inside a closed month moves to the first day of the next open month. */
+export function openDate(date: Date, closed: Set<string>): { date: Date; moved: boolean } {
+  let month = monthOf(date);
+  if (!closed.has(month)) return { date, moved: false };
+  while (closed.has(month)) month = nextMonth(month);
+  return { date: monthStart(month), moved: true };
+}
+
+export type PostedLine = { accountId: string; debit: number; credit: number };
+/**
+ * Lines to add so that what is locked in closed months, plus these, equals what
+ * the record should now post. Empty when nothing changed. Always balanced when
+ * both sides are.
+ */
+export function correctionLines(locked: PostedLine[], wanted: PostedLine[]): PostedLine[] {
+  const net = new Map<string, number>();
+  for (const l of wanted) net.set(l.accountId, round2((net.get(l.accountId) ?? 0) + l.debit - l.credit));
+  for (const l of locked) net.set(l.accountId, round2((net.get(l.accountId) ?? 0) - l.debit + l.credit));
+  return [...net].filter(([, v]) => v !== 0).map(([accountId, v]) => ({ accountId, debit: v > 0 ? v : 0, credit: v < 0 ? -v : 0 }));
+}

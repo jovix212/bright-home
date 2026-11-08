@@ -1,6 +1,15 @@
 # Plan: port 3R's double-entry accounting into PIJ
 
-Status: **phase 1 committed** (36b1a3f) and **phase 2 built** (8 Nov 2026, uncommitted). Phases 3–4 not started.
+Status: phases 1–2 committed (36b1a3f, 993c251); **phase 3 built** (8 Nov 2026, uncommitted). Phase 4 (deploy) not started.
+
+Phase 3 delivered: Settings → Accounts (owner): books-agree check, months that have ended with Close / Reopen
+(reason required, both in the activity log). `repost` never touches entries in closed months: an edit posts a
+"Correction to a closed month" dated today, a deletion posts a reversal, an unchanged re-save posts nothing,
+and an entry that belongs to a closed month lands on the first day of the next open month. `rebuildLedger`
+clears only open months and revisits deleted records that have closed-month entries. Closing needs all
+reconciliation checks to pass. Logic in `accounting-periods.ts` and the helpers at the end of
+`accounting-rules.ts`; 4 more tests. Opening balances are still to do, once Leo gives them. There is no rebuild
+button in the app: rebuilding a large history can outlast a web request, so it stays a script.
 
 Phase 2 delivered: Reports → Accounts (`/reports/accounts`, permission `accounts.view`, tab shown only to those
 allowed): Profit & loss, Balance sheet (as at), Trial balance and General ledger with a running balance and

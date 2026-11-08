@@ -258,7 +258,8 @@ real client's database by accident.
 ### Double-entry ledger — flag `accounting`
 
 - **Screens:** Reports → Accounts (`/reports/accounts`), export `/api/reports/accounts/export`; builders in `accounting-reports.ts`.
-- **Status:** phases 1–2 (posting, backfill, screens) built; month closing and deploy are phases 3–4 in
+- **Closed months:** Settings → Accounts (owner) closes/reopens months (`accounting-periods.ts`); closed-month entries never change, corrections post today.
+- **Status:** phases 1–3 (posting, backfill, screens, month closing) built; deploy is phase 4 in
   `docs/ACCOUNTING_PORT_PLAN.md`. Ported from threer-lab's accounting core.
 - **Lib:** `accounting-rules.ts` (pure posting rules, chart of accounts), `accounting.ts` (writes entries inside
   the caller's transaction; `rebuildLedger`), `accounting-check.ts` (reconciliation against the records).

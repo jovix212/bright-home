@@ -97,7 +97,7 @@ test('an unbalanced or negative entry is refused rather than written; cents are 
 // ── The ledger writer, against an in-memory database ────────────────────────
 
 function memoryDb(records = {}) {
-  const accounts = [], entries = [];
+  const accounts = [], entries = [], periods = records.periods ?? [];
   let n = 0;
   const id = p => `${p}${++n}`;
   const match = (row, where = {}) => Object.entries(where).every(([k, v]) => v && typeof v === 'object' && 'in' in v ? v.in.includes(row[k]) : v && typeof v === 'object' && 'startsWith' in v ? String(row[k]).startsWith(v.startsWith) : row[k] === v);
@@ -109,7 +109,9 @@ function memoryDb(records = {}) {
   return {
     accounts, entries,
     account: { ...table(accounts), create: async ({ data }) => { const a = { id: id('acc'), ...data }; accounts.push(a); return a; } },
+    accountingPeriod: { findMany: async ({ where } = {}) => periods.filter(p => match(p, where)) },
     journalEntry: {
+      findMany: async ({ where }) => entries.filter(e => match(e, where)).map(e => ({ ...e, lines: e.lines.map(l => ({ accountId: l.accountId, debit: l.debit, credit: l.credit })) })),
       deleteMany: async ({ where }) => { const keep = entries.filter(e => !match(e, where)); const gone = entries.length - keep.length; entries.splice(0, entries.length, ...keep); return { count: gone }; },
       create: async ({ data }) => { const e = { id: id('je'), ...data, lines: data.lines.create }; entries.push(e); return e; },
     },
@@ -181,4 +183,72 @@ test('every money write in the app posts to the ledger in its own transaction', 
   for (const [file, calls] of Object.entries(expect)) for (const call of calls) assert.ok(source(file).includes(call), `${file} is missing ${call}`);
   // Two recordPayment-style creates (single and family) each post the payment.
   assert.equal(source('src/lib/student-accounts.ts').split('await postPayment(tx, payment.id)').length - 1, 2);
+});
+
+
+// ── Closed months ────────────────────────────────────────────────────────────
+
+test('dates in a closed month move to the first day of the next open month', () => {
+  const closed = new Set(['2026-09', '2026-10']);
+  const moved = rules.openDate(day('2026-09-15'), closed);
+  assert.equal(moved.moved, true);
+  assert.equal(moved.date.getTime(), day('2026-11-01').getTime());
+  assert.equal(rules.openDate(day('2026-11-03'), closed).moved, false);
+  assert.equal(rules.monthOf(new Date('2026-10-31T16:30:00Z')), '2026-11', 'half past midnight on 1 Nov in Malaysia');
+  assert.equal(rules.monthLast('2026-02').getTime(), day('2026-03-01').getTime() - 1);
+  assert.equal(rules.nextMonth('2026-12'), '2027-01');
+});
+
+test('a correction posts only the difference between what is locked and what is wanted', () => {
+  const locked = [{ accountId: 'ar', debit: 200, credit: 0 }, { accountId: 'fees', debit: 0, credit: 200 }];
+  assert.deepEqual(Array.from(rules.correctionLines(locked, locked)), [], 'unchanged: nothing to post');
+  const up = Array.from(rules.correctionLines(locked, [{ accountId: 'ar', debit: 230, credit: 0 }, { accountId: 'fees', debit: 0, credit: 230 }]), l => ({ ...l }));
+  assert.deepEqual(up, [{ accountId: 'ar', debit: 30, credit: 0 }, { accountId: 'fees', debit: 0, credit: 30 }]);
+  const gone = Array.from(rules.correctionLines(locked, []), l => ({ ...l }));
+  assert.deepEqual(gone, [{ accountId: 'ar', debit: 0, credit: 200 }, { accountId: 'fees', debit: 200, credit: 0 }], 'removed: a full reversal');
+});
+
+test('a closed month never changes: edits post corrections today, deletions post reversals, re-saving posts nothing', async () => {
+  const expense = { id: 'e1', amount: 1200, date: day('2026-10-05'), category: 'Rent', vendor: 'Landlord' };
+  const db = memoryDb({ expenses: [expense] });
+  db.accounts.push({ id: 'acc-cash', code: '1000', name: 'Cash & bank', type: 'ASSET' });
+  const ledger = writer();
+  await ledger.postExpense(db, 'e1');
+  const original = db.entries[0];
+  // October is closed from here on.
+  db.accountingPeriod.findMany = async () => [{ label: '2026-10', closed: true }];
+
+  await ledger.postExpense(db, 'e1');
+  assert.equal(db.entries.length, 1, 're-saving an unchanged record posts nothing');
+  assert.equal(db.entries[0], original, 'the closed entry is untouched');
+
+  expense.amount = 1250;
+  await ledger.postExpense(db, 'e1');
+  assert.equal(db.entries.length, 2);
+  const correction = db.entries[1];
+  assert.match(correction.memo, /^Correction to a closed month/);
+  assert.equal(rules.monthOf(correction.date), rules.monthOf(new Date()), 'dated today');
+  assert.deepEqual(Array.from(correction.lines, l => l.debit - l.credit).sort((a, b) => a - b), [-50, 50]);
+
+  expense.amount = 1300;
+  await ledger.postExpense(db, 'e1');
+  assert.equal(db.entries.length, 2, 'a second edit replaces the open correction, it does not stack');
+  assert.deepEqual(Array.from(db.entries[1].lines, l => l.debit - l.credit).sort((a, b) => a - b), [-100, 100]);
+
+  db.expense.findUnique = async () => null;
+  await ledger.postExpense(db, 'e1');
+  assert.equal(db.entries.length, 2);
+  assert.match(db.entries[1].memo, /^Reversal to a closed month/);
+  const netByAccount = new Map();
+  for (const e of db.entries) for (const l of e.lines) netByAccount.set(l.accountId, (netByAccount.get(l.accountId) ?? 0) + l.debit - l.credit);
+  assert.ok([...netByAccount.values()].every(v => Math.abs(v) < 0.001), 'after the reversal the expense nets to zero');
+  assert.equal(db.entries[0], original);
+});
+
+test('something that belongs to a closed month is posted on the first day of the next open month', async () => {
+  const db = memoryDb({ expenses: [{ id: 'e2', amount: 90, date: day('2026-10-20'), category: 'Utilities', vendor: 'TNB' }], periods: [{ label: '2026-10', closed: true }] });
+  db.accounts.push({ id: 'acc-cash', code: '1000', name: 'Cash & bank', type: 'ASSET' });
+  await writer().postExpense(db, 'e2');
+  assert.equal(db.entries[0].date.getTime(), day('2026-11-01').getTime());
+  assert.match(db.entries[0].memo, /belongs to 20 Oct 2026 \(month closed\)/);
 });

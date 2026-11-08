@@ -19,6 +19,7 @@ export type NavigationFeatures = {
   students: boolean; invoicing: boolean; tuitionBilling: boolean;
   teachers: boolean; reports: boolean; expenses: boolean; outreach: boolean;
   announcements?: boolean;
+  accounting?: boolean;
 };
 export type WorkspaceMemory = {
   workspace: Workspace;

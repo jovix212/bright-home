@@ -5,6 +5,7 @@ import {
   ACC, CHART_OF_ACCOUNTS, round2, type AccountRef, type Entry,
   invoiceEntry, legacyPaymentEntry, paymentEntry, allocationEntry, statementEntry,
   adjustmentEntry, settlementEntry, handoverEntry, expenseEntry,
+  monthOf, openDate, correctionLines, type PostedLine,
 } from "./accounting-rules";
 
 /**
@@ -39,18 +40,47 @@ async function accountId(tx: Tx, ref: AccountRef): Promise<string> {
   return (await tx.account.create({ data: { code: String(next), name, type: "EXPENSE", subtype: "EXPENSE_CATEGORY", sortOrder: 100 + (next - 5000) }, select: { id: true } })).id;
 }
 
-/** Replaces the entry for one source record. Null removes it. */
-async function repost(tx: Tx, source: string, sourceId: string, entry: Entry | null) {
-  await tx.journalEntry.deleteMany({ where: { source, sourceId } });
-  if (!entry) return;
-  const lines = [];
-  for (const l of entry.lines) lines.push({ accountId: await accountId(tx, l.account), debit: round2(l.debit ?? 0), credit: round2(l.credit ?? 0) });
-  await tx.journalEntry.create({ data: { date: entry.date, memo: entry.memo.slice(0, 500), source, sourceId, lines: { create: lines } } });
+export async function closedMonths(tx: Pick<Tx, "accountingPeriod">): Promise<Set<string>> {
+  const periods = await tx.accountingPeriod.findMany({ where: { closed: true }, select: { label: true } });
+  return new Set(periods.map(p => p.label));
 }
 
+const dayLabel = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric" }).format(d);
+
+/**
+ * Makes the ledger show what one source record should post now. Entries in
+ * open months are replaced. Entries in closed months are never touched: any
+ * change is posted as a correction dated today, and a removed record gets a
+ * reversal. An entry that belongs in a closed month moves to the next open one.
+ */
+async function repost(tx: Tx, source: string, sourceId: string, entry: Entry | null) {
+  const closed = await closedMonths(tx);
+  const existing = closed.size
+    ? await tx.journalEntry.findMany({ where: { source, sourceId }, select: { id: true, date: true, memo: true, lines: { select: { accountId: true, debit: true, credit: true } } } })
+    : [];
+  const locked = existing.filter(e => closed.has(monthOf(e.date)));
+  if (!locked.length) await tx.journalEntry.deleteMany({ where: { source, sourceId } });
+  else await tx.journalEntry.deleteMany({ where: { id: { in: existing.filter(e => !locked.includes(e)).map(e => e.id) } } });
+
+  const wanted: PostedLine[] = [];
+  if (entry) for (const l of entry.lines) wanted.push({ accountId: await accountId(tx, l.account), debit: round2(l.debit ?? 0), credit: round2(l.credit ?? 0) });
+  const create = (date: Date, memo: string, lines: PostedLine[]) => tx.journalEntry.create({ data: { date, memo: memo.slice(0, 500), source, sourceId, lines: { create: lines } } });
+
+  if (!locked.length) {
+    if (!entry) return;
+    const at = openDate(entry.date, closed);
+    await create(at.date, at.moved ? `${entry.memo} · belongs to ${dayLabel(entry.date)} (month closed)` : entry.memo, wanted);
+    return;
+  }
+  const lines = correctionLines(locked.flatMap(e => e.lines), wanted);
+  if (!lines.length) return;
+  await create(openDate(new Date(), closed).date, `${entry ? "Correction" : "Reversal"} to a closed month · ${entry?.memo ?? locked[0].memo}`, lines);
+}
+
+/** The record is gone: entries in open months go, closed months get a reversal. */
 export async function removeSource(tx: Tx, source: string, sourceIds: string[]) {
   if (!ledgerReady(tx) || !sourceIds.length) return;
-  await tx.journalEntry.deleteMany({ where: { source, sourceId: { in: sourceIds } } });
+  for (const id of sourceIds) await repost(tx, source, id, null);
 }
 
 const studentLabel = (s: { name: string; studentCode?: string | null }) => s.studentCode ? `${s.name} (${s.studentCode})` : s.name;
@@ -122,9 +152,17 @@ export async function postExpense(tx: Tx, expenseId: string) {
 export async function rebuildLedger(db: PrismaClient, log: (line: string) => void = () => {}) {
   if (!accountingOn()) return { entries: 0 };
   const sourceList = Object.values(SOURCES) as string[];
-  await db.journalEntry.deleteMany({ where: { source: { in: sourceList } } });
+  // Closed months are never rebuilt: only entries in open months are cleared.
+  const periods = await db.accountingPeriod.findMany({ where: { closed: true }, select: { startDate: true, endDate: true } });
+  const inClosed = periods.map(p => ({ date: { gte: p.startDate, lte: p.endDate } }));
+  await db.journalEntry.deleteMany({ where: { source: { in: sourceList }, ...(inClosed.length ? { NOT: { OR: inClosed } } : {}) } });
+  // Records deleted after their month closed still need their reversal, so visit them too.
+  const lockedIds = async (source: string) => inClosed.length
+    ? (await db.journalEntry.findMany({ where: { source, sourceId: { not: null }, OR: inClosed }, select: { sourceId: true }, distinct: ["sourceId"] })).map(e => e.sourceId!)
+    : [];
   for (const def of CHART_OF_ACCOUNTS) await db.account.upsert({ where: { code: def.code }, create: def, update: {} });
-  const batch = async (label: string, ids: string[], post: (tx: Tx, id: string) => Promise<unknown>) => {
+  const batch = async (label: string, source: string, records: string[], post: (tx: Tx, id: string) => Promise<unknown>) => {
+    const ids = [...new Set([...records, ...await lockedIds(source)])];
     for (let i = 0; i < ids.length; i += 200) {
       const chunk = ids.slice(i, i + 200);
       await db.$transaction(async tx => { for (const id of chunk) await post(tx, id); }, { timeout: 120_000, maxWait: 20_000 });
@@ -132,14 +170,17 @@ export async function rebuildLedger(db: PrismaClient, log: (line: string) => voi
     log(`${label}: ${ids.length}`);
   };
   const ids = (rows: { id: string }[]) => rows.map(r => r.id);
-  await batch("Invoices", ids(await db.invoice.findMany({ where: { status: { in: ["SENT", "PAID"] } }, select: { id: true }, orderBy: { number: "asc" } })), postInvoice);
-  await batch("Payments", ids(await db.studentPayment.findMany({ select: { id: true } })), postPayment);
-  await batch("Allocations", ids(await db.paymentAllocation.findMany({ select: { id: true } })), postAllocation);
-  await batch("Teacher statements", ids(await db.teacherStatement.findMany({ select: { id: true } })), postStatement);
-  await batch("Statement corrections", ids(await db.teacherStatementAdjustment.findMany({ select: { id: true } })), postAdjustment);
-  await batch("Teacher payouts", ids(await db.teacherSettlement.findMany({ select: { id: true } })), postSettlement);
-  await batch("Handovers", ids(await db.teacherFundMovement.findMany({ where: { kind: "HANDOVER" }, select: { id: true } })), postHandover);
-  await batch("Expenses", ids(await db.expense.findMany({ select: { id: true } })), postExpense);
+  const invoiceIds = ids(await db.invoice.findMany({ where: { status: { in: ["SENT", "PAID"] } }, select: { id: true }, orderBy: { number: "asc" } }));
+  await batch("Invoices", SOURCES.INVOICE, invoiceIds, postInvoice);
+  // postInvoice also writes the old-record payment entry; visit invoices locked only under that source too.
+  await batch("Old paid invoices", SOURCES.LEGACY_PAYMENT, [], postInvoice);
+  await batch("Payments", SOURCES.PAYMENT, ids(await db.studentPayment.findMany({ select: { id: true } })), postPayment);
+  await batch("Allocations", SOURCES.ALLOCATION, ids(await db.paymentAllocation.findMany({ select: { id: true } })), postAllocation);
+  await batch("Teacher statements", SOURCES.STATEMENT, ids(await db.teacherStatement.findMany({ select: { id: true } })), postStatement);
+  await batch("Statement corrections", SOURCES.ADJUSTMENT, ids(await db.teacherStatementAdjustment.findMany({ select: { id: true } })), postAdjustment);
+  await batch("Teacher payouts", SOURCES.SETTLEMENT, ids(await db.teacherSettlement.findMany({ select: { id: true } })), postSettlement);
+  await batch("Handovers", SOURCES.HANDOVER, ids(await db.teacherFundMovement.findMany({ where: { kind: "HANDOVER" }, select: { id: true } })), postHandover);
+  await batch("Expenses", SOURCES.EXPENSE, ids(await db.expense.findMany({ select: { id: true } })), postExpense);
   return { entries: await db.journalEntry.count({ where: { source: { in: sourceList } } }) };
 }
 
