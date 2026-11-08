@@ -8,7 +8,7 @@ type State =
   | { kind: "sent"; when: string }
   | { kind: "failed"; id: string; error: string }
   | { kind: "sending"; id: string }
-  | { kind: "waiting"; left: number; issued: number; auto: boolean };
+  | { kind: "waiting"; left: number; fixing: number; issued: number; auto: boolean };
 
 /** One line on Monthly billing: has this month been announced on Telegram? */
 export function MonthAnnounce({ month, monthName, state }: { month: string; monthName: string; state: State }) {
@@ -33,6 +33,7 @@ export function MonthAnnounce({ month, monthName, state }: { month: string; mont
     : state.kind === "sending" ? `Posting ${monthName}'s announcement to Telegram…`
     : state.issued === 0 ? `Parents will be told on Telegram once ${monthName}'s invoices are issued.`
     : state.left > 0 ? `${state.left} student${state.left === 1 ? "" : "s"} still to invoice for ${monthName}. ${state.auto ? "Parents are told on Telegram when the last one is issued." : "Parents have not been told on Telegram yet."}`
+    : state.fixing > 0 ? `Every student who can be invoiced for ${monthName} has been. ${state.fixing} need${state.fixing === 1 ? "s" : ""} fixing first and won't get an invoice until then. Parents have not been told on Telegram yet.`
     : `All ${monthName} invoices are issued. Parents have not been told on Telegram yet.`;
   const canAnnounce = state.kind === "waiting" && state.issued > 0;
 

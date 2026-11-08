@@ -113,7 +113,7 @@ test('connection check confirms posting rights without posting anything', async 
 
 // ── Once-per-month announcement logic, against an in-memory database ──────────
 
-function harness({ org = {}, students = [], token = TOKEN, telegramReply = { ok: true, messageId: 7 } } = {}) {
+function harness({ org = {}, students = [], token = TOKEN, telegramReply = { ok: true, messageId: 7 }, needsFix = [] } = {}) {
   const rows = [], audits = [], sends = [];
   const settings = { name: 'PIJ', appName: '', appInitials: '', telegramChannel: '@pijtuition', telegramInviteLink: '', telegramAutoMonthly: true, telegramMonthlyMessage: '', ...org };
   const prisma = {
@@ -137,12 +137,14 @@ function harness({ org = {}, students = [], token = TOKEN, telegramReply = { ok:
     './db': { prisma },
     './org': { getOrgSettings: async () => settings, appIdentity: o => ({ appName: o.appName || o.name, appInitials: 'PI' }) },
     './audit-log': { auditAfterCommit: async (_db, entry) => { audits.push(entry); } },
+    './tuition-billing': { previewMonthlyBatch: async ids => ids.map(studentId => ({ studentId, error: needsFix.includes(studentId) ? 'No fee set' : undefined })) },
     './tuition-calculation': tuition,
     './telegram': { ...telegram, sendTelegram: async input => { sends.push(input); return telegramReply; } },
   }, { process: { env: { TELEGRAM_BOT_TOKEN: token } } });
   return { lib, rows, audits, sends, settings };
 }
-const enrolled = (invoiced = false) => ({ enrollments: [{ startMonth: '2026-01', endMonth: null }], invoices: invoiced ? [{ id: 'i' }] : [] });
+let nextStudent = 0;
+const enrolled = (invoiced = false, id = `s${++nextStudent}`) => ({ id, enrollments: [{ startMonth: '2026-01', endMonth: null }], invoices: invoiced ? [{ id: 'i' }] : [] });
 const actor = { id: 'u1', name: 'Aisyah' };
 
 test('the month is announced once, only when no student is left to invoice', async () => {
@@ -220,4 +222,17 @@ test('Telegram settings are owner-only and Announcements need the permission, ne
   assert.equal(has({ ...base, canSendAnnouncements: true }), true);
   assert.equal(has(base), false);
   assert.equal(has({ ...base, userRole: 'TEACHER', canSendAnnouncements: true }), false);
+});
+
+
+test('a student who needs fixing does not hold back the month; one still ready to invoice does', async () => {
+  const blocked = harness({ students: [enrolled(true), enrolled(false, 'fix-me')], needsFix: ['fix-me'] });
+  await blocked.lib.announceMonthIfComplete('2026-11', 'https://pij.example', actor);
+  assert.equal(blocked.sends.length, 1, 'posted although one student waits for a fee to be set');
+  assert.deepEqual({ ...(await blocked.lib.studentsLeftToInvoice('2026-11')) }, { ready: 0, needsFixing: 1 });
+
+  const ready = harness({ students: [enrolled(true), enrolled(false, 'ready-one'), enrolled(false, 'fix-me')], needsFix: ['fix-me'] });
+  await ready.lib.announceMonthIfComplete('2026-11', 'https://pij.example', actor);
+  assert.equal(ready.sends.length, 0, 'waits while a student can still be invoiced');
+  assert.deepEqual({ ...(await ready.lib.studentsLeftToInvoice('2026-11')) }, { ready: 1, needsFixing: 1 });
 });

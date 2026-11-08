@@ -46,10 +46,15 @@ async function createAccount(tx: Tx, ref: AccountRef): Promise<string> {
     // The migration seeds the fixed chart; this heals a database created another way.
     const def = CHART_OF_ACCOUNTS.find(a => a.code === ref.code);
     if (!def) throw new Error(`Unknown account code ${ref.code}.`);
-    return (await tx.account.create({ data: def, select: { id: true } })).id;
+    return (await tx.account.upsert({ where: { code: def.code }, create: def, update: {}, select: { id: true } })).id;
   }
   // One expense account per expense category, made on first use (5001, 5002, …).
+  // The lock makes two saves that each bring a new category take turns, so they
+  // never pick the same next code; the second then sees the first's account.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(20261108)`;
   const name = ref.category.trim() || "Uncategorised";
+  const existing = await findAccount(tx, ref);
+  if (existing) return existing;
   const used = await tx.account.findMany({ where: { code: { startsWith: "5" } }, select: { code: true } });
   const next = Math.max(5000, ...used.map(a => Number(a.code)).filter(Number.isFinite)) + 1;
   return (await tx.account.create({ data: { code: String(next), name, type: "EXPENSE", subtype: "EXPENSE_CATEGORY", sortOrder: 100 + (next - 5000) }, select: { id: true } })).id;
@@ -159,44 +164,81 @@ export async function postExpense(tx: Tx, expenseId: string) {
   await repost(tx, SOURCES.EXPENSE, e.id, expenseEntry(e));
 }
 
+type RebuildStep = { label: string; sources: string[]; ids: (db: PrismaClient) => Promise<string[]>; post: (tx: Tx, id: string) => Promise<unknown> };
+const idsOf = (rows: { id: string }[]) => rows.map(r => r.id);
+const REBUILD_STEPS: RebuildStep[] = [
+  // postInvoice writes both the invoice entry and any old-record payment entry.
+  { label: "Invoices", sources: [SOURCES.INVOICE, SOURCES.LEGACY_PAYMENT], post: postInvoice, ids: async db => idsOf(await db.invoice.findMany({ where: { status: { in: ["SENT", "PAID"] } }, select: { id: true } })) },
+  { label: "Payments", sources: [SOURCES.PAYMENT], post: postPayment, ids: async db => idsOf(await db.studentPayment.findMany({ select: { id: true } })) },
+  { label: "Credit applied", sources: [SOURCES.ALLOCATION], post: postAllocation, ids: async db => idsOf(await db.paymentAllocation.findMany({ select: { id: true } })) },
+  { label: "Teacher statements", sources: [SOURCES.STATEMENT], post: postStatement, ids: async db => idsOf(await db.teacherStatement.findMany({ select: { id: true } })) },
+  { label: "Statement corrections", sources: [SOURCES.ADJUSTMENT], post: postAdjustment, ids: async db => idsOf(await db.teacherStatementAdjustment.findMany({ select: { id: true } })) },
+  { label: "Teacher payouts", sources: [SOURCES.SETTLEMENT], post: postSettlement, ids: async db => idsOf(await db.teacherSettlement.findMany({ select: { id: true } })) },
+  { label: "Handovers", sources: [SOURCES.HANDOVER], post: postHandover, ids: async db => idsOf(await db.teacherFundMovement.findMany({ where: { kind: "HANDOVER" }, select: { id: true } })) },
+  { label: "Expenses", sources: [SOURCES.EXPENSE], post: postExpense, ids: async db => idsOf(await db.expense.findMany({ select: { id: true } })) },
+];
+
+/** Where a rebuild stopped: the step, and the last record id it finished (records go in id order). */
+export type RebuildCursor = { step: number; after: string };
+export type RebuildProgress = { next: RebuildCursor | null; label: string; done: number; total: number };
+
+async function closedRanges(db: PrismaClient) {
+  const periods = await db.accountingPeriod.findMany({ where: { closed: true }, select: { startDate: true, endDate: true } });
+  return periods.map(p => ({ date: { gte: p.startDate, lte: p.endDate } }));
+}
+
 /**
- * Rebuilds the whole ledger from the records: the initial backfill, and the
- * repair tool after demo resets or direct database work. Idempotent. Runs in
- * batches so a large history does not hold one long transaction.
+ * Rebuilds part of the ledger from the records, stopping once `budgetMs` has
+ * passed, and says where to carry on. Nothing is wiped up front: each record's
+ * entry is replaced in place (closed months kept, see repost), so stopping at any
+ * point leaves the books no worse than before. When a step finishes, its entries
+ * whose record no longer exists are removed. Pass null to start.
+ */
+export async function rebuildLedgerStep(db: PrismaClient, cursor: RebuildCursor | null, budgetMs = 45_000): Promise<RebuildProgress> {
+  const started = Date.now();
+  if (!accountingOn()) return { next: null, label: "", done: 0, total: 0 };
+  if (!cursor) for (const def of CHART_OF_ACCOUNTS) await db.account.upsert({ where: { code: def.code }, create: def, update: {} });
+  const inClosed = await closedRanges(db);
+  let step = cursor?.step ?? 0, after = cursor?.after ?? "";
+  while (step < REBUILD_STEPS.length) {
+    const s = REBUILD_STEPS[step];
+    // Records deleted after their month closed still need their reversal, so visit them too.
+    const locked = inClosed.length
+      ? (await db.journalEntry.findMany({ where: { source: { in: s.sources }, sourceId: { not: null }, OR: inClosed }, select: { sourceId: true }, distinct: ["sourceId"] })).map(e => e.sourceId!)
+      : [];
+    const all = [...new Set([...await s.ids(db), ...locked])].sort();
+    let i = after ? all.findIndex(id => id > after) : 0;
+    if (i < 0) i = all.length;
+    while (i < all.length) {
+      const chunk = all.slice(i, i + 100);
+      await db.$transaction(async tx => { for (const id of chunk) await s.post(tx, id); }, { timeout: 120_000, maxWait: 20_000 });
+      i += chunk.length; after = chunk.at(-1)!;
+      if (i < all.length && Date.now() - started >= budgetMs) return { next: { step, after }, label: s.label, done: i, total: all.length };
+    }
+    // Entries in open months whose record is gone (a draft, a deleted expense) are stale.
+    const keep = new Set(all);
+    const stale = (await db.journalEntry.findMany({ where: { source: { in: s.sources }, ...(inClosed.length ? { NOT: { OR: inClosed } } : {}) }, select: { id: true, sourceId: true } }))
+      .filter(e => !e.sourceId || !keep.has(e.sourceId)).map(e => e.id);
+    for (let j = 0; j < stale.length; j += 500) await db.journalEntry.deleteMany({ where: { id: { in: stale.slice(j, j + 500) } } });
+    step += 1; after = "";
+    if (step < REBUILD_STEPS.length && Date.now() - started >= budgetMs) return { next: { step, after }, label: REBUILD_STEPS[step].label, done: 0, total: 0 };
+  }
+  return { next: null, label: "Done", done: 0, total: 0 };
+}
+
+/**
+ * Rebuilds the whole ledger in one go (scripts, demo resets). The app's button
+ * runs rebuildLedgerStep instead, a step at a time, so no request runs long.
  */
 export async function rebuildLedger(db: PrismaClient, log: (line: string) => void = () => {}) {
   if (!accountingOn()) return { entries: 0 };
-  const sourceList = Object.values(SOURCES) as string[];
-  // Closed months are never rebuilt: only entries in open months are cleared.
-  const periods = await db.accountingPeriod.findMany({ where: { closed: true }, select: { startDate: true, endDate: true } });
-  const inClosed = periods.map(p => ({ date: { gte: p.startDate, lte: p.endDate } }));
-  await db.journalEntry.deleteMany({ where: { source: { in: sourceList }, ...(inClosed.length ? { NOT: { OR: inClosed } } : {}) } });
-  // Records deleted after their month closed still need their reversal, so visit them too.
-  const lockedIds = async (source: string) => inClosed.length
-    ? (await db.journalEntry.findMany({ where: { source, sourceId: { not: null }, OR: inClosed }, select: { sourceId: true }, distinct: ["sourceId"] })).map(e => e.sourceId!)
-    : [];
-  for (const def of CHART_OF_ACCOUNTS) await db.account.upsert({ where: { code: def.code }, create: def, update: {} });
-  const batch = async (label: string, source: string, records: string[], post: (tx: Tx, id: string) => Promise<unknown>) => {
-    const ids = [...new Set([...records, ...await lockedIds(source)])];
-    for (let i = 0; i < ids.length; i += 200) {
-      const chunk = ids.slice(i, i + 200);
-      await db.$transaction(async tx => { for (const id of chunk) await post(tx, id); }, { timeout: 120_000, maxWait: 20_000 });
-    }
-    log(`${label}: ${ids.length}`);
-  };
-  const ids = (rows: { id: string }[]) => rows.map(r => r.id);
-  const invoiceIds = ids(await db.invoice.findMany({ where: { status: { in: ["SENT", "PAID"] } }, select: { id: true }, orderBy: { number: "asc" } }));
-  await batch("Invoices", SOURCES.INVOICE, invoiceIds, postInvoice);
-  // postInvoice also writes the old-record payment entry; visit invoices locked only under that source too.
-  await batch("Old paid invoices", SOURCES.LEGACY_PAYMENT, [], postInvoice);
-  await batch("Payments", SOURCES.PAYMENT, ids(await db.studentPayment.findMany({ select: { id: true } })), postPayment);
-  await batch("Allocations", SOURCES.ALLOCATION, ids(await db.paymentAllocation.findMany({ select: { id: true } })), postAllocation);
-  await batch("Teacher statements", SOURCES.STATEMENT, ids(await db.teacherStatement.findMany({ select: { id: true } })), postStatement);
-  await batch("Statement corrections", SOURCES.ADJUSTMENT, ids(await db.teacherStatementAdjustment.findMany({ select: { id: true } })), postAdjustment);
-  await batch("Teacher payouts", SOURCES.SETTLEMENT, ids(await db.teacherSettlement.findMany({ select: { id: true } })), postSettlement);
-  await batch("Handovers", SOURCES.HANDOVER, ids(await db.teacherFundMovement.findMany({ where: { kind: "HANDOVER" }, select: { id: true } })), postHandover);
-  await batch("Expenses", SOURCES.EXPENSE, ids(await db.expense.findMany({ select: { id: true } })), postExpense);
-  return { entries: await db.journalEntry.count({ where: { source: { in: sourceList } } }) };
+  let cursor: RebuildCursor | null = null;
+  do {
+    const progress = await rebuildLedgerStep(db, cursor, Infinity);
+    cursor = progress.next;
+  } while (cursor);
+  for (const s of REBUILD_STEPS) log(`${s.label}: done`);
+  return { entries: await db.journalEntry.count({ where: { source: { in: Object.values(SOURCES) as string[] } } }) };
 }
 
 /** Net debit-minus-credit per account code, optionally up to a date. */

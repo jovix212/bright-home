@@ -28,7 +28,7 @@ async function announceLine(user: { id: string; role: string }, month: string) {
   const state = post?.status === "SENT" ? { kind: "sent" as const, when: shortWhen(post.sentAt ?? post.createdAt) }
     : post?.status === "FAILED" ? { kind: "failed" as const, id: post.id, error: post.error ?? "" }
     : post ? { kind: "sending" as const, id: post.id }
-    : { kind: "waiting" as const, left, issued, auto: setup.autoMonthly };
+    : { kind: "waiting" as const, left: left.ready, fixing: left.needsFixing, issued, auto: setup.autoMonthly };
   return <MonthAnnounce month={month} monthName={monthLabel(month)} state={state} />;
 }
 

@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { requireFeature } from "@/config/feature-guards";
 import { closeMonth, reopenMonth } from "@/lib/accounting-periods";
-import { rebuildLedger } from "@/lib/accounting";
+import { rebuildLedgerStep, type RebuildCursor } from "@/lib/accounting";
 import { reconcileLedger } from "@/lib/accounting-check";
 import { auditAfterCommit } from "@/lib/audit-log";
 
@@ -28,21 +28,30 @@ export async function reopenAccountingMonth(month: string, reason: string): Prom
   catch (error) { return failed(error); }
 }
 
+export type RebuildResult =
+  | { ok: true; done: true; message: string }
+  | { ok: true; done: false; next: RebuildCursor; progress: string }
+  | { ok: false; error: string };
+
 /**
- * Rebuilds the books from the records: the first backfill after the module is
- * switched on, and the repair when the checks disagree. Closed months are kept.
+ * One step of rebuilding the books from the records (about 45 seconds of work).
+ * The button calls it again with `next` until done, so no request runs long and
+ * an interrupted run can simply be started again. Closed months are kept.
  * Offered only while the checks disagree, so it cannot run needlessly.
  */
-export async function rebuildBooks(): Promise<PeriodResult> {
+export async function rebuildBooksStep(cursor: RebuildCursor | null): Promise<RebuildResult> {
   requireFeature("accounting");
   const actor = await requireAdmin();
   try {
-    if ((await reconcileLedger(prisma)).every(c => c.ok)) return { ok: false, error: "The books already agree with the records. Nothing to rebuild." };
-    const started = Date.now();
-    const { entries } = await rebuildLedger(prisma);
+    if (cursor !== null && (typeof cursor !== "object" || !Number.isInteger(cursor.step) || cursor.step < 0 || cursor.step > 20 || typeof cursor.after !== "string" || cursor.after.length > 120)) return { ok: false, error: "Start the rebuild again." };
+    if (!cursor && (await reconcileLedger(prisma)).every(c => c.ok)) return { ok: false, error: "The books already agree with the records. Nothing to rebuild." };
+    const step = await rebuildLedgerStep(prisma, cursor);
+    if (step.next) return { ok: true, done: false, next: step.next, progress: step.total ? `${step.label}: ${step.done.toLocaleString("en-MY")} of ${step.total.toLocaleString("en-MY")}` : `${step.label}…` };
     const failed = (await reconcileLedger(prisma)).filter(c => !c.ok);
-    await auditAfterCommit(prisma, { entity: "Ledger", entityId: "books", action: "REBUILD", actor, summary: `Rebuilt the books from the records: ${entries} journal entries in ${Math.round((Date.now() - started) / 1000)} s${failed.length ? `; still not matching: ${failed.map(c => c.name).join("; ")}` : "; all checks agree"}` });
+    const entries = await prisma.journalEntry.count();
+    await auditAfterCommit(prisma, { entity: "Ledger", entityId: "books", action: "REBUILD", actor, summary: `Rebuilt the books from the records: ${entries} journal entries${failed.length ? `; still not matching: ${failed.map(c => c.name).join("; ")}` : "; all checks agree"}` });
     if (failed.length) return { ok: false, error: `Rebuilt, but these still don't match: ${failed.map(c => c.name).join("; ")}. Contact your developer.` };
-    return done(`Books rebuilt: ${entries.toLocaleString("en-MY")} entries, and every check agrees.`);
-  } catch (error) { return failed(error); }
+    revalidatePath("/settings/accounts"); revalidatePath("/reports/accounts");
+    return { ok: true, done: true, message: `Books rebuilt: ${entries.toLocaleString("en-MY")} entries, and every check agrees.` };
+  } catch (error) { return { ok: false, error: error instanceof Error ? error.message : "Something went wrong." }; }
 }

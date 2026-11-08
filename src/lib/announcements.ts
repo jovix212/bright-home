@@ -2,6 +2,7 @@ import { prisma } from "./db";
 import { getOrgSettings, appIdentity } from "./org";
 import { auditAfterCommit, type AuditActor } from "./audit-log";
 import { eligibleMonth } from "./tuition-calculation";
+import { previewMonthlyBatch } from "./tuition-billing";
 import { sendTelegram, renderMonthlyMessage, joinUrl, type TelegramResult } from "./telegram";
 
 export const MONTHLY = "MONTHLY_INVOICES";
@@ -27,15 +28,22 @@ export async function telegramSetup() {
 }
 
 /**
- * Students across the whole centre (not one teacher's scope) who should get an
- * invoice for this month but have none yet. Zero means the month is complete.
+ * Students across the whole centre (not one teacher's scope) with subjects this
+ * month but no invoice yet: those Monthly billing can invoice now (`ready`), and
+ * those it can't until someone fixes them, such as a missing fee (`needsFixing`).
+ * The month counts as done for Telegram when nothing is ready, so one student
+ * waiting on a fix does not hold back every other family's announcement.
  */
 export async function studentsLeftToInvoice(month: string) {
   const students = await prisma.student.findMany({ where: { active: true }, select: {
+    id: true,
     enrollments: { select: { startMonth: true, endMonth: true } },
     invoices: { where: { billingMonth: month }, select: { id: true }, take: 1 },
   } });
-  return students.filter(s => !s.invoices.length && s.enrollments.some(e => eligibleMonth(e.startMonth, e.endMonth, month))).length;
+  const waiting = students.filter(s => !s.invoices.length && s.enrollments.some(e => eligibleMonth(e.startMonth, e.endMonth, month))).map(s => s.id);
+  if (!waiting.length) return { ready: 0, needsFixing: 0 };
+  const ready = (await previewMonthlyBatch(waiting, month)).filter(p => !p.error && !p.existingId).length;
+  return { ready, needsFixing: waiting.length - ready };
 }
 
 export async function monthlyMessage(month: string, origin: string) {
@@ -96,7 +104,7 @@ export async function announceMonthIfComplete(month: string, origin: string, act
     const setup = await telegramSetup();
     if (!setup.autoMonthly || !setup.ready) return;
     if (await prisma.announcement.findUnique({ where: { billingMonth: month }, select: { id: true } })) return;
-    if (await studentsLeftToInvoice(month)) return;
+    if ((await studentsLeftToInvoice(month)).ready) return;
     await postAnnouncement({ kind: MONTHLY, billingMonth: month, text: await monthlyMessage(month, origin), actor, byName: "Automatic" });
   } catch (error) {
     // Invoices are already issued; a Telegram problem must never surface as a billing error.

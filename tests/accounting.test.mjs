@@ -100,25 +100,31 @@ function memoryDb(records = {}) {
   const accounts = [], entries = [], periods = records.periods ?? [];
   let n = 0;
   const id = p => `${p}${++n}`;
-  const match = (row, where = {}) => Object.entries(where).every(([k, v]) => v && typeof v === 'object' && 'in' in v ? v.in.includes(row[k]) : v && typeof v === 'object' && 'startsWith' in v ? String(row[k]).startsWith(v.startsWith) : row[k] === v);
+  const match = (row, where = {}) => Object.entries(where).every(([k, v]) => k === 'OR' ? v.some(c => match(row, c)) : v && typeof v === 'object' && 'in' in v ? v.in.includes(row[k]) : v && typeof v === 'object' && 'startsWith' in v ? String(row[k]).startsWith(v.startsWith) : row[k] === v);
   const table = rows => ({
     findUnique: async ({ where }) => rows.find(r => match(r, where)) ?? null,
     findFirst: async ({ where }) => rows.find(r => match(r, where)) ?? null,
     findMany: async ({ where } = {}) => rows.filter(r => match(r, where)),
   });
-  return {
-    accounts, entries,
-    account: { ...table(accounts), create: async ({ data }) => { const a = { id: id('acc'), ...data }; accounts.push(a); return a; } },
+  const db = {
+    accounts, entries, locks: 0,
+    $executeRaw: async () => { db.locks += 1; db.onLock?.(); return 1; },
+    $transaction: async fn => fn(db),
+    account: { ...table(accounts), create: async ({ data }) => { const a = { id: id('acc'), ...data }; accounts.push(a); return a; },
+      upsert: async ({ where, create }) => accounts.find(a => a.code === where.code) ?? db.account.create({ data: create }) },
     accountingPeriod: { findMany: async ({ where } = {}) => periods.filter(p => match(p, where)) },
     journalEntry: {
       findMany: async ({ where }) => entries.filter(e => match(e, where)).map(e => ({ ...e, lines: e.lines.map(l => ({ accountId: l.accountId, debit: l.debit, credit: l.credit })) })),
       deleteMany: async ({ where }) => { const keep = entries.filter(e => !match(e, where)); const gone = entries.length - keep.length; entries.splice(0, entries.length, ...keep); return { count: gone }; },
       create: async ({ data }) => { const e = { id: id('je'), ...data, lines: data.lines.create }; entries.push(e); return e; },
+      count: async ({ where } = {}) => entries.filter(e => match(e, where)).length,
     },
     invoice: table(records.invoices ?? []),
     studentPayment: table(records.payments ?? []),
     expense: table(records.expenses ?? []),
+    paymentAllocation: table([]), teacherStatement: table([]), teacherStatementAdjustment: table([]), teacherSettlement: table([]), teacherFundMovement: table([]),
   };
+  return db;
 }
 function writer(enabled = true) {
   return load('accounting', {
@@ -251,4 +257,41 @@ test('something that belongs to a closed month is posted on the first day of the
   await writer().postExpense(db, 'e2');
   assert.equal(db.entries[0].date.getTime(), day('2026-11-01').getTime());
   assert.match(db.entries[0].memo, /belongs to 20 Oct 2026 \(month closed\)/);
+});
+
+
+// ── Review fixes ─────────────────────────────────────────────────────────────
+
+test('a new category account takes the lock, then reuses an account another save just created', async () => {
+  const db = memoryDb({ expenses: [{ id: 'e1', amount: 50, date: day('2026-11-02'), category: 'Printing', vendor: 'Shop' }] });
+  db.accounts.push({ id: 'acc-cash', code: '1000', name: 'Cash & bank', type: 'ASSET' }, { id: 'acc-5001', code: '5001', name: 'Rent', type: 'EXPENSE', subtype: 'EXPENSE_CATEGORY' });
+  // While this save waits for the lock, another save commits the same new category.
+  db.onLock = () => db.accounts.push({ id: 'acc-5002', code: '5002', name: 'Printing', type: 'EXPENSE', subtype: 'EXPENSE_CATEGORY' });
+  await writer().postExpense(db, 'e1');
+  assert.equal(db.locks, 1);
+  assert.equal(db.accounts.filter(a => a.name === 'Printing').length, 1, 'no duplicate account, no clashing code');
+  assert.ok(db.entries[0].lines.some(l => l.accountId === 'acc-5002'));
+});
+
+test('a stopped rebuild never empties the books, and carrying on finishes the same as one full run', async () => {
+  const expenses = Array.from({ length: 250 }, (_, i) => ({ id: `e${String(i).padStart(3, '0')}`, amount: 10 + i, date: day('2026-11-02'), category: 'Supplies', vendor: 'Shop' }));
+  const full = memoryDb({ expenses: expenses.map(e => ({ ...e })) });
+  await writer().rebuildLedger(full);
+  assert.equal(full.entries.length, 250);
+
+  const db = memoryDb({ expenses: expenses.map(e => ({ ...e })) });
+  db.entries.push({ id: 'stale', source: 'EXPENSE', sourceId: 'deleted-expense', date: day('2026-11-01'), memo: 'old', lines: [] });
+  const ledger = writer();
+  let cursor = null, calls = 0;
+  do {
+    const step = await ledger.rebuildLedgerStep(db, cursor, 0); // stop as soon as allowed
+    calls += 1;
+    if (step.next) assert.ok(db.entries.length > 0, 'nothing was wiped up front');
+    cursor = step.next ? { ...step.next } : null;
+  } while (cursor && calls < 50);
+  assert.ok(calls > 3, 'it really ran in several steps');
+  assert.equal(db.entries.filter(e => e.source === 'EXPENSE').length, 250);
+  assert.equal(db.entries.some(e => e.id === 'stale'), false, 'an entry whose record is gone is removed when its step finishes');
+  const totals = d => Array.from(d.entries, e => e.lines.reduce((s, l) => s + l.debit, 0)).reduce((a, b) => a + b, 0);
+  assert.equal(totals(db), totals(full));
 });

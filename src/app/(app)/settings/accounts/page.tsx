@@ -8,7 +8,7 @@ import { accountingMonths } from "@/lib/accounting-periods";
 import { formatMonthShort, formatRM } from "@/lib/format";
 import { MonthControls, RebuildBooks } from "./MonthControls";
 
-// The first backfill posts every past record; allow it time to finish.
+// Each rebuild step works for about 45 s; this leaves room for the checks around it.
 export const maxDuration = 300;
 
 export default async function AccountsSettingsPage() {
