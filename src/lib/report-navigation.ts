@@ -6,6 +6,7 @@ export const REPORT_SECTIONS = [
   { id: "billing", label: "Billing & collections" },
   { id: "finance", label: "Profit & loss" },
   { id: "earnings", label: "Teacher earnings" },
+  { id: "accounts", label: "Accounts" },
 ] as const;
 
 export type ReportSectionId = typeof REPORT_SECTIONS[number]["id"];
@@ -16,8 +17,10 @@ export type ReportNavigationState = {
 };
 const scoped = (section: ReportSectionId) => section === "enrolment" || section === "teachers";
 
-export function reportSectionLinks(state: ReportNavigationState, teachersEnabled: boolean): ReportSectionLink[] {
-  return REPORT_SECTIONS.filter(section => teachersEnabled || section.id !== "earnings").map(section => {
+/** Accounts (the double-entry books) is listed only for people allowed to see them. */
+export function reportSectionLinks(state: ReportNavigationState, teachersEnabled: boolean, accountsEnabled = false): ReportSectionLink[] {
+  return REPORT_SECTIONS.filter(section => (teachersEnabled || section.id !== "earnings") && (accountsEnabled || section.id !== "accounts")).map(section => {
+    if (section.id === "accounts") return { ...section, href: "/reports/accounts" };
     const params = section.id === "earnings"
       ? new URLSearchParams({ section: "earnings", view: "month", month: state.month })
       : new URLSearchParams({ kind: section.id, month: state.month, window: state.window ?? "6" });
@@ -33,14 +36,14 @@ export function reportSectionLinks(state: ReportNavigationState, teachersEnabled
 }
 
 /** The query is the same normalized report query used by the screen and chart. */
-export function reportExportLinks(query: string) {
+export function reportExportLinks(query: string, endpoint = "/api/reports/export", printPage: string | null = "/reports/print") {
   const params = new URLSearchParams(query);
   params.delete("format");
   const search = params.toString();
   return [
-    { label: "Excel", href: `/api/reports/export?${search}&format=xlsx`, newTab: false },
-    { label: "CSV", href: `/api/reports/export?${search}&format=csv`, newTab: false },
-    { label: "PDF", href: `/api/reports/export?${search}&format=pdf`, newTab: false },
-    { label: "Print", href: `/reports/print?${search}`, newTab: true },
+    { label: "Excel", href: `${endpoint}?${search}&format=xlsx`, newTab: false },
+    { label: "CSV", href: `${endpoint}?${search}&format=csv`, newTab: false },
+    { label: "PDF", href: `${endpoint}?${search}&format=pdf`, newTab: false },
+    ...(printPage ? [{ label: "Print", href: `${printPage}?${search}`, newTab: true }] : []),
   ];
 }

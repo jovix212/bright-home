@@ -9,6 +9,8 @@ import type { EarningsCell, EarningsTotals } from "@/lib/teacher-earnings-overvi
 import { TeacherEarningsFocus } from "./TeacherEarningsFocus";
 import { ReportNavigation } from "./ReportNavigation";
 import { reportSectionLinks } from "@/lib/report-navigation";
+import { FEATURES } from "@/config/features";
+import { hasPermission, requireUser } from "@/lib/auth";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const monthName = (month: string) => formatBillingMonth(month, `${month}-01`);
@@ -36,6 +38,7 @@ export async function TeacherEarningsScreen({ params, entry = "teachers" }: { pa
     return <><PageHeader wide title="Teacher earnings" /><div className="ops-page space-y-4"><p className="ops-error">{error.message}</p><Link className="ops-link" href={entry === "reports" ? "/reports?section=earnings" : "/teachers/pay"}>Reset earnings filters</Link></div></>;
   }
   const { overview, query, access } = read;
+  const canAccounts = entry === "reports" && FEATURES.accounting && await hasPermission(await requireUser(), "accounts.view");
   const base = entry === "reports" ? "/reports" : "/teachers/pay", search = earningsQueryString(query, entry);
   const periodLabel = query.period.view === "year" ? `${query.period.year} calendar year` : monthName(query.period.month);
   const year = query.period.view === "year" ? query.period.year : Number(query.period.month.slice(0, 4));
@@ -56,7 +59,7 @@ export async function TeacherEarningsScreen({ params, entry = "teachers" }: { pa
   return <>
     <PageHeader wide title={access.ownId ? "My earnings" : "Teacher earnings"} subtitle="Compare earned pay by month. Approved statements and previews stay distinct." actions={<div className="flex flex-wrap gap-2">{entry === "teachers" && !access.ownId && <Link className="ops-button-secondary" href="/teachers">Teachers</Link>}{access.canExport && <EarningsExportMenu query={exportQuery.toString()} />}</div>} />
     <div className="ops-page space-y-5 @container"><TeacherEarningsFocus key={`${base}?${search}:${query.focusMonth}`} month={query.focusMonth || overview.totals.includedPeriodRange?.from} />
-      {entry === "reports" && <ReportNavigation items={reportSectionLinks({ section: "earnings", month, teacherId: query.teacherId }, true)} active="earnings" currentHref={`${base}?${search}`} />}
+      {entry === "reports" && <ReportNavigation items={reportSectionLinks({ section: "earnings", month, teacherId: query.teacherId }, true, canAccounts)} active="earnings" currentHref={`${base}?${search}`} />}
       <div className="flex flex-wrap items-end gap-4 bh-no-print">
         <nav className="ops-tabs" aria-label="Earnings view"><Link className="ops-tab" href={viewLink("month")} aria-current={query.period.view === "month" ? "page" : undefined}>Month</Link><Link className="ops-tab" href={viewLink("year")} aria-current={query.period.view === "year" ? "page" : undefined}>Year</Link></nav>
         <form method="get" action={base} className="flex w-full min-w-0 flex-wrap items-end gap-3 @min-[900px]:w-auto @min-[900px]:flex-1">

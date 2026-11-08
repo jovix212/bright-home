@@ -1,6 +1,12 @@
 # Plan: port 3R's double-entry accounting into PIJ
 
-Status: database change approved and **phase 1 built** (8 Nov 2026, uncommitted). Phases 2–4 not started.
+Status: **phase 1 committed** (36b1a3f) and **phase 2 built** (8 Nov 2026, uncommitted). Phases 3–4 not started.
+
+Phase 2 delivered: Reports → Accounts (`/reports/accounts`, permission `accounts.view`, tab shown only to those
+allowed): Profit & loss, Balance sheet (as at), Trial balance and General ledger with a running balance and
+each line linked to its invoice, student account, teacher pay or expense; quick periods; Excel, CSV and PDF
+(`/api/reports/accounts/export`, also needs `data.export`). Builders in `src/lib/accounting-reports.ts`
+(Malaysian day boundaries, totals summed in the database); 7 tests in `tests/accounting-reports.test.mjs`.
 
 Phase 1 delivered: migration `20261108200000_accounting_ledger` (applied to the local QA database only),
 `src/lib/accounting-rules.ts` (posting rules), `src/lib/accounting.ts` (writer, 18 hooks, `rebuildLedger`),
