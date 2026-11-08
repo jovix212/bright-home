@@ -20,6 +20,7 @@ const PICKED = {
   teachers: true, // Teaching assignments, remuneration and collection reconciliation
   studentAccounts: true, // Payments, partial allocations and carried credit
   reports: true, // Tuition operations, trends and full filtered exports
+  announcements: true, // Telegram announcement channel (monthly "invoices ready" + general posts)
 };
 
 export type ModuleKey = keyof typeof PICKED;

@@ -92,6 +92,7 @@ data, not client data.
   plus linked Reports and exports. See docs/TEACHERS_REPORTS_BUILD.md.
   Scoped extension authorised on 18 Oct 2026: additive teacher subject tags, dated student form advancement with eligible teacher carry-forward, and module-level permission definitions. Preserve past invoices/statements and all Float money fields.
   Scoped extension authorised on 6 Nov 2026: additive nullable `StudentPayment.receiptNumber` (printed receipt numbers; one number per counter family payment). Existing payments are not backfilled and print a short fallback code.
+  Scoped extension authorised on 8 Nov 2026: additive Telegram announcement channel — four `OrgSettings` telegram fields, an `Announcement` table (once-per-month unique `billingMonth`) and the `announcement.send` permission. The bot token stays in the `TELEGRAM_BOT_TOKEN` env var. Posts carry no student names or amounts.
   Apply additive migrations to verified local Docker databases only during
   this development session. Existing student/invoice records must survive.
 - Has `src/config/features.ts` and `docs/MODULES.md` (per-module extraction

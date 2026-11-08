@@ -25,6 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const canViewOutstanding = FEATURES.studentAccounts && (await hasPermission(user, "student.outstanding.view") || (user.role !== "TEACHER" && (await hasPermission(user, "account.manage") || await hasPermission(user, "report.view"))));
   const canViewReports = FEATURES.reports && user.role !== "TEACHER" && await hasPermission(user, "report.view");
   const canRecordPayments = FEATURES.studentAccounts && user.role !== "TEACHER" && await hasPermission(user, "account.manage");
+  const canSendAnnouncements = FEATURES.announcements && user.role !== "TEACHER" && await hasPermission(user, "announcement.send");
   const flash = await readFlash();
   const org = await getOrgSettings();
   const { appName, appInitials } = appIdentity(org);
@@ -44,6 +45,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         canViewReports={canViewReports}
         canViewOutstanding={canViewOutstanding}
         canRecordPayments={canRecordPayments}
+        canSendAnnouncements={canSendAnnouncements}
         settingsItems={await settingsNavigationItems(user)}
         teacherId={ownTeacher?.id}
       /></Suspense>

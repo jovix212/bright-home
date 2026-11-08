@@ -1,6 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { FEATURES } from "@/config/features";
+import { announceMonthIfComplete } from "@/lib/announcements";
+import { requestOrigin } from "@/lib/request-origin";
 import { requirePermission, hasPermission } from "@/lib/auth";
 import { requireFeature } from "@/config/feature-guards";
 import { requireStudentBillingAccess } from "@/lib/billing-access";
@@ -62,6 +66,11 @@ export async function issueMonthlyInvoices(input: {
       const message = error instanceof Error ? error.message : "Unable to issue invoice.";
       results.push({ studentId: entry.studentId, error: message.startsWith("NEXT_") ? "Billing access changed. Ask the owner to review your access." : (error as { code?: string }).code ? "Unable to issue this invoice. Preview and retry; existing monthly charges will not duplicate." : message });
     }
+  }
+  // The last group of the month tells parents on Telegram, once, after the response is sent.
+  if (FEATURES.announcements && results.some(r => r.invoiceId && !r.existing)) {
+    const origin = await requestOrigin();
+    if (origin) after(() => announceMonthIfComplete(input.month, origin, user));
   }
   revalidatePath("/invoices", "layout"); revalidatePath("/students", "layout"); revalidatePath("/payments", "layout"); revalidatePath("/reports", "layout"); revalidatePath("/");
   return results;

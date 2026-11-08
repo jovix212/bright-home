@@ -15,7 +15,7 @@ import {
 export function Sidebar({
   userId, userName, userRole, appName, appInitials, logoutAction, settingsItems,
   canViewOutreach, canIssueMonthlyInvoices, canViewTeachers, canManageTeachers,
-  canViewReports, teacherId, canViewOutstanding, canRecordPayments,
+  canViewReports, teacherId, canViewOutstanding, canRecordPayments, canSendAnnouncements,
 }: NavigationAccess & {
   settingsItems: NavigationItem[];
   userId: string;
@@ -38,7 +38,7 @@ export function Sidebar({
   const searchParams = useSearchParams();
   const query = searchParams.toString();
   const router = useRouter();
-  const access = useMemo(() => ({ userRole, canViewOutreach, canIssueMonthlyInvoices, canViewTeachers, canManageTeachers, canViewReports, teacherId, canViewOutstanding, canRecordPayments }), [userRole, canViewOutreach, canIssueMonthlyInvoices, canViewTeachers, canManageTeachers, canViewReports, teacherId, canViewOutstanding, canRecordPayments]);
+  const access = useMemo(() => ({ userRole, canViewOutreach, canIssueMonthlyInvoices, canViewTeachers, canManageTeachers, canViewReports, teacherId, canViewOutstanding, canRecordPayments, canSendAnnouncements }), [userRole, canViewOutreach, canIssueMonthlyInvoices, canViewTeachers, canManageTeachers, canViewReports, teacherId, canViewOutstanding, canRecordPayments, canSendAnnouncements]);
   const menus = useMemo(() => workspaceNavigation(access, FEATURES), [access]);
   const [memory, setMemory] = useState<WorkspaceMemory>(() => readWorkspaceMemory(null, access, FEATURES));
   const memoryRef = useRef(memory);
@@ -277,6 +277,8 @@ function NavIcon({ name, active }: { name: string; active: boolean }) {
     return <WorkspaceIcon mode="teachers" />;
   if (name === "reports")
     return <svg {...p}><path d="M4 4v16h16M8 16v-4m4 4V8m4 8v-6"/></svg>;
+  if (name === "announce")
+    return <svg {...p}><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>;
   if (name === "assignments")
     return <svg {...p}><path d="m3 6 2 2 3-4m3 3h10M3 13l2 2 3-4m3 3h10M3 20l2 2 3-4m3 3h10"/></svg>;
   // users fallback
@@ -296,6 +298,8 @@ function SettingsIcon({ name, active }: { name: string; active: boolean }) {
     return <svg {...p}><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/><circle cx="18" cy="18" r="2"/></svg>;
   if (name === "usermgmt")
     return <svg {...p}><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>;
+  if (name === "telegram")
+    return <svg {...p}><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>;
   // templates fallback
   return <svg {...p}><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 9v12"/></svg>;
 }

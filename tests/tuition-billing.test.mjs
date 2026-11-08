@@ -191,14 +191,18 @@ test("matrix saves append future rates and refuse rewriting a saved month", asyn
 });
 
 test("a batch preserves issued results when billing access is revoked before the next student", async () => {
-  let checks = 0; let issues = 0;
+  let checks = 0; let issues = 0; const scheduled = [];
   const actions = load("src/app/actions/monthly-invoices.ts", {
     "@/lib/auth": { requirePermission: async () => { if (++checks >= 3) throw new Error("NEXT_REDIRECT"); return { id: "teacher", role: "TEACHER" }; }, hasPermission: async () => false },
     "@/config/feature-guards": { requireFeature() {} }, "@/lib/billing-access": { requireStudentBillingAccess: async () => {} },
     "@/lib/tuition-billing": { issueMonthly: async () => { issues++; return { id: "issued-first", existing: false }; } }, "next/cache": { revalidatePath() {} },
+    "next/server": { after: fn => scheduled.push(fn) }, "@/config/features": { FEATURES: { announcements: true } },
+    "@/lib/announcements": { announceMonthIfComplete: async () => {} }, "@/lib/request-origin": { requestOrigin: async () => "https://centre.example" },
   });
   const result = await actions.issueMonthlyInvoices({ month: "2026-10", issueDate: "2026-10-01", dueDate: "", notes: "", students: [{ studentId: "first", fingerprint: "a", extras: [] }, { studentId: "second", fingerprint: "b", extras: [] }] });
   assert.equal(result[0].invoiceId, "issued-first"); assert.match(result[1].error, /Billing access changed/); assert.equal(issues, 1);
+  // A newly issued invoice schedules the once-a-month Telegram check after the response.
+  assert.equal(scheduled.length, 1);
 });
 
 test("subject editing changes future plan labels without touching stored invoice prices", async () => {

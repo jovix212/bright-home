@@ -42,7 +42,31 @@ model OrgSettings {
   parentPortalEnabled Boolean  @default(false)
   // Signed-in staff are signed out after this many idle minutes (0 = never).
   idleLogoutMinutes   Int      @default(30)
+  // Telegram announcement channel. The bot token is a server secret
+  // (TELEGRAM_BOT_TOKEN), never stored here. Blank message = built-in wording.
+  telegramChannel        String  @default("")
+  telegramInviteLink     String  @default("")
+  telegramAutoMonthly    Boolean @default(false)
+  telegramMonthlyMessage String  @default("")
   updatedAt           DateTime @updatedAt
+}
+
+// Posts to the centre's Telegram channel. A billingMonth row is the
+// once-per-month "invoices are ready" post; its unique key stops a second post.
+model Announcement {
+  id           String    @id @default(cuid())
+  kind         String    // MONTHLY_INVOICES | GENERAL
+  billingMonth String?   @unique
+  text         String
+  status       String    // SENDING | SENT | FAILED
+  error        String?
+  messageId    Int?
+  sentById     String?
+  sentByName   String    @default("System")
+  createdAt    DateTime  @default(now())
+  sentAt       DateTime?
+
+  @@index([createdAt])
 }
 
 model User {

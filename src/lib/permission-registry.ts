@@ -37,6 +37,8 @@ export const ALL_PERMISSIONS = [
   { key: "outreach.create", label: "Add Outreach",          description: "Create new prospect records",                  category: "outreach", sortOrder: 2, feature: "outreach" },
   { key: "outreach.edit",   label: "Edit Outreach",         description: "Edit prospects, statuses and outreach lists", category: "outreach", sortOrder: 3, feature: "outreach" },
   { key: "outreach.delete", label: "Delete Outreach",       description: "Permanently delete prospect records",         category: "outreach", sortOrder: 4, feature: "outreach" },
+  // Announcements
+  { key: "announcement.send", label: "Post announcements", description: "Post to the centre's Telegram channel and announce monthly invoices", category: "announcements", sortOrder: 1, feature: "announcements" },
   // Reports
   { key: "data.export",    label: "Export reports & records", description: "Download authorised reports and records as Excel, CSV or printable PDF", category: "reports", sortOrder: 1 },
   // Settings

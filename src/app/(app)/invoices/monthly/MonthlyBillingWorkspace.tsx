@@ -29,7 +29,8 @@ const shiftMonth = (month: string, by: number) => { const d = new Date(Number(mo
 const addDays = (date: string, days: number) => { const d = new Date(`${date}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 const monthEnd = (month: string) => `${month}-${String(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()).padStart(2, "0")}`;
 
-export function MonthlyBillingWorkspace({ rows: serverRows, month, today, focusStudent, initialTab = "all", unassigned, showBalances, canMisc, canManageSubjects, setupPlans, setupStudents }: {
+export function MonthlyBillingWorkspace({ rows: serverRows, month, today, focusStudent, initialTab = "all", unassigned, showBalances, canMisc, canManageSubjects, setupPlans, setupStudents, announce }: {
+  announce?: React.ReactNode;
   rows: BillingRow[]; month: string; today: string; focusStudent: string; initialTab?: Tab; unassigned: number; showBalances: boolean;
   canMisc: boolean; canManageSubjects: boolean; setupPlans: StudentSubjectPlan[]; setupStudents: SetupStudent[];
 }) {
@@ -147,6 +148,8 @@ export function MonthlyBillingWorkspace({ rows: serverRows, month, today, focusS
     {results && !confirming && <div role="status" className="ops-banner" data-tone={failed.length ? "warning" : "info"}>
       <strong>{created} invoice{created === 1 ? "" : "s"} issued for {monthName}.</strong>{failed.length > 0 && <span>{failed.length} could not be issued; they stay selected below.</span>}
       <span className="flex gap-4 ml-auto"><Link className="ops-link" href="/invoices">View documents</Link>{showBalances && <Link className="ops-link" href="/counter">Take payments at the Counter</Link>}<button type="button" className="ops-link" onClick={() => setResults(null)}>Dismiss</button></span></div>}
+
+    {announce}
 
     {/* Status counts double as the filter */}
     <nav className="bill-summary" aria-label="Billing status">

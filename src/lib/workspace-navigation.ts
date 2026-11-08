@@ -12,11 +12,13 @@ export type NavigationAccess = {
   canViewOutreach: boolean;
   canViewOutstanding?: boolean;
   canRecordPayments?: boolean;
+  canSendAnnouncements?: boolean;
   teacherId?: string;
 };
 export type NavigationFeatures = {
   students: boolean; invoicing: boolean; tuitionBilling: boolean;
   teachers: boolean; reports: boolean; expenses: boolean; outreach: boolean;
+  announcements?: boolean;
 };
 export type WorkspaceMemory = {
   workspace: Workspace;
@@ -62,6 +64,7 @@ export function workspaceNavigation(access: NavigationAccess, features: Navigati
   if (features.reports && access.canViewReports && !teacher) shared.push({ href: "/reports", label: "Reports", icon: "reports" });
   if (features.expenses && !teacher) shared.push({ href: "/expenses", label: "Expenses", icon: "wallet" });
   if (features.outreach && access.canViewOutreach && !teacher) shared.push({ href: "/outreach", label: "Outreach", icon: "outreach" });
+  if (features.announcements && access.canSendAnnouncements && !teacher) shared.push({ href: "/announcements", label: "Announcements", icon: "announce" });
   return { students, teachers, shared };
 }
 

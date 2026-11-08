@@ -9,6 +9,28 @@ import { eligibleMonth, studentsForBillingMonth, validMonth } from "@/lib/tuitio
 import { previewMonthlyBatch } from "@/lib/tuition-billing";
 import { invoiceBalance, roundMoney } from "@/lib/teacher-calculation";
 import { BillingPaymentsView } from "@/components/operations/BillingViewController";
+import { telegramSetup, studentsLeftToInvoice } from "@/lib/announcements";
+import { monthLabel } from "@/lib/telegram";
+import { MonthAnnounce } from "./MonthAnnounce";
+
+const shortWhen = (d: Date) => new Intl.DateTimeFormat("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(d);
+
+/** Telegram line for this month, or nothing when Telegram is off, not set up, or not this user's job. */
+async function announceLine(user: { id: string; role: string }, month: string) {
+  if (!FEATURES.announcements || user.role === "TEACHER" || !(await hasPermission(user, "announcement.send"))) return null;
+  const setup = await telegramSetup();
+  if (!setup.ready) return null;
+  const [post, left, issued] = await Promise.all([
+    prisma.announcement.findUnique({ where: { billingMonth: month } }),
+    studentsLeftToInvoice(month),
+    prisma.invoice.count({ where: { billingMonth: month } }),
+  ]);
+  const state = post?.status === "SENT" ? { kind: "sent" as const, when: shortWhen(post.sentAt ?? post.createdAt) }
+    : post?.status === "FAILED" ? { kind: "failed" as const, id: post.id, error: post.error ?? "" }
+    : post ? { kind: "sending" as const, id: post.id }
+    : { kind: "waiting" as const, left, issued, auto: setup.autoMonthly };
+  return <MonthAnnounce month={month} monthName={monthLabel(month)} state={state} />;
+}
 
 export default async function MonthlyInvoicesPage({ searchParams }: { searchParams: Promise<{ student?: string; month?: string; view?: string; q?: string; from?: string; to?: string; page?: string; find?: string; pay?: string; fix?: string }> }) {
   const params = await searchParams;
@@ -72,7 +94,7 @@ export default async function MonthlyInvoicesPage({ searchParams }: { searchPara
 
   return <>
     <MonthlyBillingWorkspace key={month} rows={rows} month={month} today={today} focusStudent={params.student ?? ""} initialTab={params.fix ? "attention" : "all"}
-      unassigned={students.filter(s => !s.enrollments.length).length} showBalances={canAccounts}
+      unassigned={students.filter(s => !s.enrollments.length).length} showBalances={canAccounts} announce={await announceLine(user, month)}
       canMisc={await hasPermission(user, "invoice.misc.add")} canManageSubjects={canManageSubjects} setupPlans={setupPlans} setupStudents={setupStudents} />
   </>;
 }

@@ -1,0 +1,105 @@
+import { prisma } from "./db";
+import { getOrgSettings, appIdentity } from "./org";
+import { auditAfterCommit, type AuditActor } from "./audit-log";
+import { eligibleMonth } from "./tuition-calculation";
+import { sendTelegram, renderMonthlyMessage, joinUrl, type TelegramResult } from "./telegram";
+
+export const MONTHLY = "MONTHLY_INVOICES";
+export const GENERAL = "GENERAL";
+/** A post still "sending" after this long was interrupted and may be retried. */
+const STUCK_MS = 5 * 60 * 1000;
+
+export function telegramToken() {
+  return process.env.TELEGRAM_BOT_TOKEN?.trim() ?? "";
+}
+
+/** What the screens need to know. Never includes the token itself. */
+export async function telegramSetup() {
+  const org = await getOrgSettings();
+  const hasToken = Boolean(telegramToken());
+  return {
+    hasToken, channel: org.telegramChannel, inviteLink: org.telegramInviteLink,
+    joinUrl: joinUrl(org.telegramChannel, org.telegramInviteLink),
+    autoMonthly: org.telegramAutoMonthly, template: org.telegramMonthlyMessage,
+    ready: hasToken && Boolean(org.telegramChannel),
+    centre: org.name || appIdentity(org).appName,
+  };
+}
+
+/**
+ * Students across the whole centre (not one teacher's scope) who should get an
+ * invoice for this month but have none yet. Zero means the month is complete.
+ */
+export async function studentsLeftToInvoice(month: string) {
+  const students = await prisma.student.findMany({ where: { active: true }, select: {
+    enrollments: { select: { startMonth: true, endMonth: true } },
+    invoices: { where: { billingMonth: month }, select: { id: true }, take: 1 },
+  } });
+  return students.filter(s => !s.invoices.length && s.enrollments.some(e => eligibleMonth(e.startMonth, e.endMonth, month))).length;
+}
+
+export async function monthlyMessage(month: string, origin: string) {
+  const setup = await telegramSetup();
+  return renderMonthlyMessage(setup.template, { centre: setup.centre, month, link: `${origin}/parents` });
+}
+
+/** Sends a claimed row and records the outcome on it. Always settles the row. */
+async function deliver(id: string, actor: AuditActor): Promise<TelegramResult> {
+  const row = await prisma.announcement.findUniqueOrThrow({ where: { id } });
+  const org = await getOrgSettings();
+  let result: TelegramResult;
+  try { result = await sendTelegram({ token: telegramToken(), channel: org.telegramChannel, text: row.text }); }
+  catch { result = { ok: false, error: "Could not reach Telegram. Try again in a few minutes." }; }
+  await prisma.announcement.update({ where: { id }, data: result.ok
+    ? { status: "SENT", messageId: result.messageId, error: null, sentAt: new Date() }
+    : { status: "FAILED", error: result.error } });
+  await auditAfterCommit(prisma, { entity: "Announcement", entityId: id, action: result.ok ? "POST" : "POST_FAILED", actor,
+    summary: `${row.kind === MONTHLY ? `Monthly invoices announcement${row.billingMonth ? ` (${row.billingMonth})` : ""}` : "Announcement"} ${result.ok ? "posted to Telegram" : "could not be posted"}` });
+  return result;
+}
+
+/**
+ * Claims, then posts. The unique billingMonth makes a second monthly post for
+ * the same month impossible, even if two people press at once.
+ */
+export async function postAnnouncement(input: { kind: typeof MONTHLY | typeof GENERAL; billingMonth?: string; text: string; actor: AuditActor; byName: string }): Promise<TelegramResult> {
+  let id: string;
+  try {
+    ({ id } = await prisma.announcement.create({ data: {
+      kind: input.kind, billingMonth: input.kind === MONTHLY ? input.billingMonth : null, text: input.text,
+      status: "SENDING", sentAt: new Date(), sentById: input.actor?.id ?? null, sentByName: input.byName,
+    } }));
+  } catch (error) {
+    if ((error as { code?: string }).code === "P2002") return { ok: false, error: "This month has already been announced." };
+    throw error;
+  }
+  return deliver(id, input.actor);
+}
+
+/** Re-sends a failed post, or one interrupted mid-send, keeping its wording. */
+export async function retryAnnouncement(id: string, actor: AuditActor): Promise<TelegramResult> {
+  const cutoff = new Date(Date.now() - STUCK_MS);
+  const { count } = await prisma.announcement.updateMany({
+    where: { id, OR: [{ status: "FAILED" }, { status: "SENDING", sentAt: { lt: cutoff } }] },
+    data: { status: "SENDING", error: null, sentAt: new Date() },
+  });
+  if (!count) return { ok: false, error: "This post is already sent or being sent." };
+  return deliver(id, actor);
+}
+
+/**
+ * Called after monthly invoices are issued. Posts once, only when the switch
+ * is on, Telegram is set up, and no student is left to invoice for the month.
+ */
+export async function announceMonthIfComplete(month: string, origin: string, actor: AuditActor) {
+  try {
+    const setup = await telegramSetup();
+    if (!setup.autoMonthly || !setup.ready) return;
+    if (await prisma.announcement.findUnique({ where: { billingMonth: month }, select: { id: true } })) return;
+    if (await studentsLeftToInvoice(month)) return;
+    await postAnnouncement({ kind: MONTHLY, billingMonth: month, text: await monthlyMessage(month, origin), actor, byName: "Automatic" });
+  } catch (error) {
+    // Invoices are already issued; a Telegram problem must never surface as a billing error.
+    console.error("Monthly announcement failed", error instanceof Error ? error.message : error);
+  }
+}

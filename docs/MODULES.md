@@ -255,6 +255,28 @@ real client's database by accident.
 - **Schema migration:** `20261015000000_add_teachers_accounts_reports` is additive
   and inserts only the new permissions; it never resets user/student data.
 
+### Telegram announcements — flag `announcements`
+
+- **Depends on:** nothing to post general announcements; the monthly "invoices
+  are ready" post also needs `tuitionBilling`.
+- **Routes:** `src/app/(app)/announcements/` (compose + history, Retry),
+  `src/app/(app)/settings/telegram/` (owner only: channel, invite link,
+  automatic switch, monthly wording, Check connection).
+- **Actions:** `src/app/actions/announcements.ts`. Monthly hook in
+  `actions/monthly-invoices.ts` schedules `announceMonthIfComplete` with `after()`.
+- **Lib:** `telegram.ts` (dependency-free Bot API calls, wording, validation),
+  `announcements.ts` (claim → send → record; once-per-month rule),
+  `request-origin.ts` (site address for the `/parents` link).
+- **UI hooks:** Telegram line on Monthly billing (`invoices/monthly/MonthAnnounce.tsx`),
+  join link on `/parents`, sidebar item, Settings tab.
+- **Model:** `Announcement` (unique `billingMonth` = one monthly post) and four
+  `OrgSettings.telegram*` fields. Migration `20261108000000_telegram_announcements`
+  is additive and inserts the `announcement.send` permission (staff start without it).
+- **Env:** `TELEGRAM_BOT_TOKEN` (server secret, never stored in the database).
+- **Rules:** posts are plain text with no student names or amounts. The automatic
+  post fires once, when no active student is left to invoice for the month;
+  Telegram failures are recorded for Retry and never fail invoicing.
+
 ## Fork divergences to respect when copying modules
 
 Same table as `threer-lab/docs/MODULES.md` — the key ones for this repo:
