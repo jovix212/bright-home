@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { prisma } from "./db";
 import type { Prisma } from "@/generated/prisma/client";
-import { calculateTeacher, retainedAllowance, type TeacherCalculation } from "./teacher-calculation";
+import { calculateTeacher, retainedAllowance, fundMovementOut, type TeacherCalculation } from "./teacher-calculation";
 
 export const teacherInclude = {
   subjectTags: { include: { subject: true } }, payArrangements: true, subjectRates: { include: { feePlan: true } },
@@ -42,17 +42,17 @@ export async function endTeacherTeachingAssignment(tx: Prisma.TransactionClient,
   return { assignmentId: assignment.id, endMonth: data.endMonth };
 }
 export async function heldByTeacher(tx: Prisma.TransactionClient, teacherId: string) {
-  const [incoming, outgoing] = await Promise.all([
+  const [incoming, movements] = await Promise.all([
     tx.studentPayment.aggregate({ where: { teacherId, holder: "TEACHER" }, _sum: { amount: true } }),
-    tx.teacherFundMovement.aggregate({ where: { teacherId }, _sum: { amount: true } }),
+    tx.teacherFundMovement.findMany({ where: { teacherId }, select: { kind: true, amount: true } }),
   ]);
-  return Math.round(((incoming._sum.amount ?? 0) - (outgoing._sum.amount ?? 0)) * 100) / 100;
+  return Math.round(((incoming._sum.amount ?? 0) - movements.reduce((s, m) => s + fundMovementOut(m), 0)) * 100) / 100;
 }
 export async function retainedAvailableOn(tx: Prisma.TransactionClient, teacherId: string, date: string) {
   const [payments, movements] = await Promise.all([
     tx.studentPayment.findMany({ where: { teacherId, holder: "TEACHER" }, select: { amount: true, receivedAt: true } }),
-    tx.teacherFundMovement.findMany({ where: { teacherId }, select: { amount: true, date: true } }),
+    tx.teacherFundMovement.findMany({ where: { teacherId }, select: { kind: true, amount: true, date: true } }),
   ]);
   const day = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
-  return retainedAllowance([...payments.map(p => ({ date: day(p.receivedAt), amount: p.amount })), ...movements.map(m => ({ date: day(m.date), amount: -m.amount }))], date);
+  return retainedAllowance([...payments.map(p => ({ date: day(p.receivedAt), amount: p.amount })), ...movements.map(m => ({ date: day(m.date), amount: -fundMovementOut(m) }))], date);
 }

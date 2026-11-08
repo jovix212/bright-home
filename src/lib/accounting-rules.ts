@@ -34,6 +34,17 @@ export const CHART_OF_ACCOUNTS: { code: string; name: string; type: AccountType;
   { code: ACC.TEACHER_PAY, name: "Teacher pay", type: "EXPENSE", sortOrder: 80 },
 ];
 
+/**
+ * Balances brought forward at go-live (docs/migration). They are not income,
+ * cash received or costs of the new system's months, so they post against
+ * Opening balances: an invoice line of kind OPENING (fees still owed), a
+ * payment with method OPENING_METHOD (paid in advance), a teacher statement
+ * whose snapshot says opening (pay still owed), and a teacher fund movement of
+ * kind OPENING (parents' money a teacher held).
+ */
+export const OPENING_KIND = "OPENING";
+export const OPENING_METHOD = "Brought forward";
+
 /** An account is a fixed code, or an expense category (its account is made on first use). */
 export type AccountRef = { code: string } | { category: string };
 export type Line = { account: AccountRef; debit?: number; credit?: number };
@@ -68,12 +79,13 @@ type InvoiceLike = { number: number; status: string; issueDate: Date; paidAt?: D
 /** Issued (Unpaid or Paid) invoice: fees owed. Subject lines are tuition; extra and manual lines are other charges. Drafts post nothing. */
 export function invoiceEntry(inv: InvoiceLike, who: string): Entry | null {
   if (inv.status !== "SENT" && inv.status !== "PAID") return null;
-  const tuition = round2(inv.items.filter(i => i.kind === "SUBJECT").reduce((s, i) => s + i.amount, 0));
-  const other = round2(inv.items.filter(i => i.kind !== "SUBJECT").reduce((s, i) => s + i.amount, 0));
+  const sum = (keep: (kind?: string | null) => boolean) => round2(inv.items.filter(i => keep(i.kind)).reduce((s, i) => s + i.amount, 0));
+  const tuition = sum(k => k === "SUBJECT"), opening = sum(k => k === OPENING_KIND), other = sum(k => k !== "SUBJECT" && k !== OPENING_KIND);
   return settle({ date: inv.issueDate, memo: `Invoice #${inv.number} · ${who}`, lines: [
-    { account: code(ACC.RECEIVABLE), debit: round2(tuition + other) },
+    { account: code(ACC.RECEIVABLE), debit: round2(tuition + other + opening) },
     { account: code(ACC.TUITION), credit: tuition },
     { account: code(ACC.OTHER_INCOME), credit: other },
+    { account: code(ACC.OPENING), credit: opening },
   ] });
 }
 
@@ -94,9 +106,10 @@ export function legacyPaymentEntry(inv: InvoiceLike, who: string): Entry | null 
 
 /** Money received. It sits as student credit until it is applied to an invoice. */
 export function paymentEntry(p: { amount: number; receivedAt: Date; holder: string; method: string }, receipt: string, who: string, teacher?: string | null): Entry | null {
-  const held = p.holder === "TEACHER";
+  const held = p.holder === "TEACHER", opening = p.method === OPENING_METHOD;
   return settle({ date: p.receivedAt, memo: `Receipt ${receipt} · ${who} · ${p.method}${held ? ` · held by ${teacher ?? "teacher"}` : ""}`, lines: [
-    { account: code(held ? ACC.TEACHER_CASH : ACC.CASH), debit: p.amount },
+    // Paid in advance before go-live: that cash is already in the opening bank balance.
+    { account: code(opening ? ACC.OPENING : held ? ACC.TEACHER_CASH : ACC.CASH), debit: p.amount },
     { account: code(ACC.STUDENT_CREDIT), credit: p.amount },
   ] });
 }
@@ -110,9 +123,10 @@ export function allocationEntry(a: { amount: number; createdAt: Date }, receipt:
 }
 
 /** Approved teacher statement: the month's pay becomes a cost of that month, owed until paid out. */
-export function statementEntry(s: { month: string; gross: number }, teacher: string): Entry | null {
-  return settle({ date: monthEnd(s.month), memo: `Teacher pay ${s.month} · ${teacher}`, lines: [
-    { account: code(ACC.TEACHER_PAY), debit: s.gross },
+export function statementEntry(s: { month: string; gross: number }, teacher: string, opening = false): Entry | null {
+  return settle({ date: monthEnd(s.month), memo: `Teacher pay ${s.month} · ${teacher}${opening ? " · brought forward" : ""}`, lines: [
+    // Pay still owed at go-live was a cost of the old system's months.
+    { account: code(opening ? ACC.OPENING : ACC.TEACHER_PAY), debit: s.gross },
     { account: code(ACC.TEACHER_PAYABLE), credit: s.gross },
   ] });
 }
@@ -137,6 +151,10 @@ export function settlementEntry(s: { paidAmount: number; offsetAmount: number; d
 
 /** A teacher hands collected money to the centre. Offsets post with their payout instead. */
 export function handoverEntry(m: { kind: string; amount: number; date: Date; reference: string }, teacher: string): Entry | null {
+  if (m.kind === OPENING_KIND) return settle({ date: m.date, memo: `Parents' money held by ${teacher} at go-live · ${m.reference}`.slice(0, 500), lines: [
+    { account: code(ACC.TEACHER_CASH), debit: m.amount },
+    { account: code(ACC.OPENING), credit: m.amount },
+  ] });
   if (m.kind !== "HANDOVER") return null;
   return settle({ date: m.date, memo: `Handover from ${teacher} · ${m.reference}`.slice(0, 500), lines: [
     { account: code(ACC.CASH), debit: m.amount },
@@ -180,4 +198,14 @@ export function correctionLines(locked: PostedLine[], wanted: PostedLine[]): Pos
   for (const l of wanted) net.set(l.accountId, round2((net.get(l.accountId) ?? 0) + l.debit - l.credit));
   for (const l of locked) net.set(l.accountId, round2((net.get(l.accountId) ?? 0) - l.debit + l.credit));
   return [...net].filter(([, v]) => v !== 0).map(([accountId, v]) => ({ accountId, debit: v > 0 ? v : 0, credit: v < 0 ? -v : 0 }));
+}
+
+/** Money in the bank and in hand at go-live, and owner capital if the accountant keeps it apart. */
+export function openingEntry(o: { date: Date; cash: number; capital: number }): Entry | null {
+  return settle({ date: o.date, memo: "Opening balances at go-live", lines: [
+    { account: code(ACC.CASH), debit: o.cash },
+    { account: code(ACC.OPENING), credit: o.cash },
+    { account: code(ACC.OPENING), debit: o.capital },
+    { account: code(ACC.CAPITAL), credit: o.capital },
+  ] });
 }

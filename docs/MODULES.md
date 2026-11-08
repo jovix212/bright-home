@@ -258,6 +258,7 @@ real client's database by accident.
 ### Double-entry ledger — flag `accounting`
 
 - **Screens:** Reports → Accounts (`/reports/accounts`), export `/api/reports/accounts/export`; builders in `accounting-reports.ts`.
+- **Go-live balances:** invoice lines of kind `OPENING`, payments with method "Brought forward", statements with `snapshot.opening`, fund movements of kind `OPENING` and the `OPENING` journal entry post against Opening balances (3900); see `docs/migration/GO_LIVE_LOAD.md`. Held-money totals go through `fundMovementOut`.
 - **Closed months:** Settings → Accounts (owner) closes/reopens months (`accounting-periods.ts`); closed-month entries never change, corrections post today.
 - **Status:** phases 1–3 (posting, backfill, screens, month closing) built; deploy is phase 4 in
   `docs/ACCOUNTING_PORT_PLAN.md`. Ported from threer-lab's accounting core.

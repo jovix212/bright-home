@@ -1,6 +1,6 @@
 import { prisma } from "./db";
 import { teacherInclude, teacherMonth } from "./teacher-service";
-import { currentDate, currentMonth, shiftMonth, invoiceBalance, roundMoney, delta } from "./teacher-calculation";
+import { currentDate, currentMonth, shiftMonth, invoiceBalance, roundMoney, delta, fundMovementOut } from "./teacher-calculation";
 import { eligibleMonth, effectiveRate, validMonth } from "./tuition-calculation";
 import type { ReportSection } from "@/components/operations/ReportTable";
 
@@ -49,7 +49,7 @@ export async function buildTuitionReport(input: ReportInput): Promise<TuitionRep
   const report: TuitionReport = { title: labels[kind], month, generatedAt: new Date().toISOString(), scope: "Whole centre", comparison: kind === "enrolment" ? `Subject demand compares against ${previousMonth}. Current-month counts are live; future periods are not observed results.` : "Counts follow the selected service month. Trend tables use saved dated records; the current month is live and future periods are not observed results.", basis, metrics: [], chart: [], sections: [] };
   if (kind === "teacher") {
     const t = teachers[0], calc = teacherMonth(t, month), before = previousMonth >= t.startMonth && previousMonth <= currentMonth() ? teacherMonth(t, previousMonth) : null;
-    const held = roundMoney(sum(payments.filter(p => p.holder === "TEACHER")) - sum(movements));
+    const held = roundMoney(sum(payments.filter(p => p.holder === "TEACHER")) - movements.reduce((s, m) => s + fundMovementOut(m), 0));
     report.scope = t.name; report.title = `${t.name} — monthly teaching report`;
     report.metrics = [{ label: "Unique students", value: calc.students, ...delta(calc.students, before?.students ?? null) }, { label: "Subject enrolments", value: calc.enrolments }, { label: "Teacher earnings", value: calc.issues.length ? null : calc.payable, money: true }, { label: "Verified funds still held · now", value: held, money: true }];
     report.basis.push("Percentage commission uses normal subject fees, before discounts, regardless of parent payment. Salary is not allocated to individual subjects.", calc.approved ? `Earnings and student roster use the approved statement snapshot dated ${dateLabel(calc.approved.approvedAt)}. Explicit adjustments remain separate.` : "Earnings are a preview. Complete setup and approve the monthly statement to preserve it.", "Fund custody balance covers all dates as of generation; payment and movement rows below use the selected calendar month.");

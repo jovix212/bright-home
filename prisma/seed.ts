@@ -147,7 +147,8 @@ async function main() {
   // real family names and no dialable numbers — 011-1100 xxxx is inside the
   // unallocated block reserved for drama/examples.
   const studentCount = FEATURES.students ? await prisma.student.count() : -1;
-  if (studentCount === 0) {
+  // A go-live database (docs/migration) starts with no students: SEED_SAMPLE_STUDENTS=0 skips these.
+  if (studentCount === 0 && process.env.SEED_SAMPLE_STUDENTS !== "0") {
     await prisma.student.createMany({
       data: [
         { name: "Amir Danial",   parentName: "Mr. Rahman", parentPhone: "011-1100 0001" },

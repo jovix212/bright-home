@@ -295,3 +295,24 @@ test('a stopped rebuild never empties the books, and carrying on finishes the sa
   const totals = d => Array.from(d.entries, e => e.lines.reduce((s, l) => s + l.debit, 0)).reduce((a, b) => a + b, 0);
   assert.equal(totals(db), totals(full));
 });
+
+// ── Balances brought forward at go-live ─────────────────────────────────────
+
+test('brought-forward balances post against Opening balances, never as income, cash received or teacher pay', () => {
+  const owed = rules.invoiceEntry({ number: 1, status: 'SENT', issueDate: day('2026-11-30'), items: [{ amount: 90, kind: rules.OPENING_KIND }] }, 'Aina');
+  assert.deepEqual(shape(owed), [`${ACC.RECEIVABLE}:90/0`, `${ACC.OPENING}:0/90`].sort());
+  const mixed = rules.invoiceEntry({ number: 2, status: 'SENT', issueDate: day('2026-12-01'), items: [{ amount: 90, kind: rules.OPENING_KIND }, { amount: 60, kind: 'SUBJECT' }] }, 'Aina');
+  assert.deepEqual(shape(mixed), [`${ACC.RECEIVABLE}:150/0`, `${ACC.OPENING}:0/90`, `${ACC.TUITION}:0/60`].sort());
+  const prepaid = rules.paymentEntry({ amount: 180, receivedAt: day('2026-11-30'), holder: 'CENTRE', method: rules.OPENING_METHOD }, 'P-1', 'Aina');
+  assert.deepEqual(shape(prepaid), [`${ACC.OPENING}:180/0`, `${ACC.STUDENT_CREDIT}:0/180`].sort(), 'already in the opening bank balance');
+  assert.deepEqual(shape(rules.statementEntry({ month: '2026-10', gross: 1200 }, 'Cikgu Lim', true)), [`${ACC.OPENING}:1200/0`, `${ACC.TEACHER_PAYABLE}:0/1200`].sort());
+  assert.deepEqual(shape(rules.handoverEntry({ kind: rules.OPENING_KIND, amount: 250, date: day('2026-11-30'), reference: 'x' }, 'Cikgu Lim')), [`${ACC.TEACHER_CASH}:250/0`, `${ACC.OPENING}:0/250`].sort());
+  assert.deepEqual(shape(rules.openingEntry({ date: day('2026-11-30'), cash: 15234.5, capital: 5000 })), [`${ACC.CASH}:15234.5/0`, `${ACC.OPENING}:0/15234.5`, `${ACC.OPENING}:5000/0`, `${ACC.CAPITAL}:0/5000`].sort());
+  assert.equal(rules.openingEntry({ date: day('2026-11-30'), cash: 0, capital: 0 }), null);
+});
+
+test('money a teacher held at go-live adds to what they hold; handovers and offsets take from it', () => {
+  const calc = load('teacher-calculation', { './tuition-calculation': load('tuition-calculation') });
+  const moves = [{ kind: 'OPENING', amount: 250 }, { kind: 'HANDOVER', amount: 100 }, { kind: 'OFFSET', amount: 50 }];
+  assert.equal(Array.from(moves, calc.fundMovementOut).reduce((a, b) => a + b, 0), -100, 'net: the teacher still holds 100 more than their in-class collections');
+});

@@ -38,11 +38,7 @@ function equalHex(first: string, second: string): boolean {
   return a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-export async function hashPassword(password: string): Promise<string> {
-  const salt = crypto.randomBytes(16).toString("hex");
-  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
-  return `${salt}:${hash}`;
-}
+export { hashPassword } from "./password-hash";
 
 export function verifyPassword(password: string, stored: string): boolean {
   const [salt, expected] = stored.split(":");

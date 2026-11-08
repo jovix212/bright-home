@@ -5,7 +5,7 @@ import {
   ACC, CHART_OF_ACCOUNTS, round2, type AccountRef, type Entry,
   invoiceEntry, legacyPaymentEntry, paymentEntry, allocationEntry, statementEntry,
   adjustmentEntry, settlementEntry, handoverEntry, expenseEntry,
-  monthOf, openDate, correctionLines, type PostedLine,
+  monthOf, openDate, correctionLines, openingEntry, OPENING_KIND, type PostedLine,
 } from "./accounting-rules";
 
 /**
@@ -133,7 +133,8 @@ export async function postStatement(tx: Tx, statementId: string) {
   if (!ledgerReady(tx)) return;
   const s = await tx.teacherStatement.findUnique({ where: { id: statementId }, include: { teacher: { select: { name: true } } } });
   if (!s) return removeSource(tx, SOURCES.STATEMENT, [statementId]);
-  await repost(tx, SOURCES.STATEMENT, s.id, statementEntry(s, s.teacher.name));
+  const opening = Boolean((s.snapshot as { opening?: unknown } | null)?.opening);
+  await repost(tx, SOURCES.STATEMENT, s.id, statementEntry(s, s.teacher.name, opening));
 }
 
 export async function postAdjustment(tx: Tx, adjustmentId: string) {
@@ -174,7 +175,7 @@ const REBUILD_STEPS: RebuildStep[] = [
   { label: "Teacher statements", sources: [SOURCES.STATEMENT], post: postStatement, ids: async db => idsOf(await db.teacherStatement.findMany({ select: { id: true } })) },
   { label: "Statement corrections", sources: [SOURCES.ADJUSTMENT], post: postAdjustment, ids: async db => idsOf(await db.teacherStatementAdjustment.findMany({ select: { id: true } })) },
   { label: "Teacher payouts", sources: [SOURCES.SETTLEMENT], post: postSettlement, ids: async db => idsOf(await db.teacherSettlement.findMany({ select: { id: true } })) },
-  { label: "Handovers", sources: [SOURCES.HANDOVER], post: postHandover, ids: async db => idsOf(await db.teacherFundMovement.findMany({ where: { kind: "HANDOVER" }, select: { id: true } })) },
+  { label: "Handovers", sources: [SOURCES.HANDOVER], post: postHandover, ids: async db => idsOf(await db.teacherFundMovement.findMany({ where: { kind: { in: ["HANDOVER", OPENING_KIND] } }, select: { id: true } })) },
   { label: "Expenses", sources: [SOURCES.EXPENSE], post: postExpense, ids: async db => idsOf(await db.expense.findMany({ select: { id: true } })) },
 ];
 
@@ -239,6 +240,12 @@ export async function rebuildLedger(db: PrismaClient, log: (line: string) => voi
   } while (cursor);
   for (const s of REBUILD_STEPS) log(`${s.label}: done`);
   return { entries: await db.journalEntry.count({ where: { source: { in: Object.values(SOURCES) as string[] } } }) };
+}
+
+/** Bank and cash at go-live, and owner capital. One entry, replaced if loaded again. */
+export async function postOpeningBalances(tx: Tx, input: { date: Date; cash: number; capital: number }) {
+  if (!ledgerReady(tx)) return;
+  await repost(tx, "OPENING", "start", openingEntry(input));
 }
 
 /** Net debit-minus-credit per account code, optionally up to a date. */

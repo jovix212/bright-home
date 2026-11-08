@@ -91,3 +91,12 @@ export function retainedAllowance(events: { date: string; amount: number }[], da
 export function delta(value: number, previous: number | null) {
   return previous === null ? { change: null, percent: null } : { change: roundMoney(value - previous), percent: previous === 0 ? null : roundMoney((value - previous) / previous * 100) };
 }
+
+/**
+ * How much a fund movement reduces the money a teacher holds. Handovers and
+ * offsets reduce it; an OPENING movement (parents' money the teacher already
+ * held at go-live) adds to it. Every held-money total must go through this.
+ */
+export function fundMovementOut(m: { kind: string; amount: number }) {
+  return m.kind === "OPENING" ? -m.amount : m.amount;
+}
