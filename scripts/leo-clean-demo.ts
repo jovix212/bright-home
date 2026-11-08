@@ -103,6 +103,7 @@ async function main() {
     await prisma.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(20261104)`;
       // ── Wipe operational data (children before parents) ───────────────────
+      await tx.journalEntry.deleteMany();
       await tx.attendanceRecord.deleteMany(); await tx.classSession.deleteMany();
       await tx.teacherSettlement.deleteMany(); await tx.teacherFundMovement.deleteMany();
       await tx.teacherStatementAdjustment.deleteMany(); await tx.teacherStatement.deleteMany();
@@ -322,6 +323,10 @@ async function main() {
         await tx.lineItemPreset.create({ data: { description, defaultPrice, sortOrder } });
       }
     }, { timeout: 180000, maxWait: 10000 });
+
+    // The demo data was written directly, so post it to the ledger in one go.
+    const { rebuildLedger } = await import("../src/lib/accounting");
+    console.log(`Ledger: ${(await rebuildLedger(prisma)).entries} journal entries`);
 
     // ── Checks ────────────────────────────────────────────────────────────────
     for (const invoice of await prisma.invoice.findMany({ include: { items: true, allocations: { include: { payment: true } } } })) {

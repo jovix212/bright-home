@@ -161,6 +161,7 @@ async function main() {
   const now = new Date();
 
   // ── Wipe transactional data (items cascade from invoices) ──
+  if (FEATURES.accounting) await prisma.journalEntry.deleteMany();
   await prisma.invoice.deleteMany();
   if (FEATURES.tuitionBilling) {
     await prisma.studentEnrollment.deleteMany();
@@ -376,6 +377,12 @@ async function main() {
       });
     }
     console.log(`Seeded ${OUTREACH_PROSPECTS.length} outreach prospects.`);
+  }
+
+  if (FEATURES.accounting) {
+    // Demo invoices are written directly, so post them to the ledger in one go.
+    const { rebuildLedger } = await import("../src/lib/accounting");
+    console.log(`Ledger: ${(await rebuildLedger(prisma as never)).entries} journal entries`);
   }
 
   console.log("\n✓ Demo reset complete.");

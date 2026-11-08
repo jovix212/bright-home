@@ -40,6 +40,7 @@ export const ALL_PERMISSIONS = [
   // Announcements
   { key: "announcement.send", label: "Post announcements", description: "Post to the centre's Telegram channel and announce monthly invoices", category: "announcements", sortOrder: 1, feature: "announcements" },
   // Reports
+  { key: "accounts.view",  label: "View accounts", description: "See the general ledger, trial balance, profit and loss and balance sheet", category: "reports", sortOrder: 3, feature: "accounting" },
   { key: "data.export",    label: "Export reports & records", description: "Download authorised reports and records as Excel, CSV or printable PDF", category: "reports", sortOrder: 1 },
   // Settings
   { key: "preset.manage",  label: "Manage Presets & Categories", description: "Add/edit/delete line item presets and expense categories", category: "settings", sortOrder: 1, feature: "invoicing" },

@@ -17,6 +17,7 @@ import { saveTeacherCommission } from "@/lib/teacher-commission";
 import { saveDatedTeacherPayArrangement } from "@/lib/teacher-pay-arrangement";
 import { writeAudit, auditAfterCommit, auditMoney } from "@/lib/audit-log";
 import { prisma } from "@/lib/db";
+import { postStatement, postAdjustment, postSettlement, postHandover } from "@/lib/accounting";
 
 async function teacherName(id: string) { return (await prisma.teacher?.findUnique?.({ where: { id }, select: { name: true } }))?.name ?? "teacher"; }
 
@@ -206,6 +207,7 @@ async function approveOne(user: { id: string; name: string; role: string }, teac
     if (preview.fingerprint !== fingerprint) throw new Error("Teaching assignments, enrolments or pay rules changed. Review the refreshed statement before approving.");
     const snapshot = calculateTeacher(teacher, statementMonth);
     const statement = await tx.teacherStatement.create({ data: { teacherId: teacher.id, month: statementMonth, gross: snapshot.gross, snapshot, approvedById: user.id } });
+    await postStatement(tx, statement.id);
     await writeAudit(tx, { entity: "TeacherStatement", entityId: statement.id, action: "APPROVE", actor: user, summary: `Approved ${teacher.name}'s ${statementMonth} statement: ${auditMoney(snapshot.gross)}` });
   });
 }
@@ -249,7 +251,8 @@ export async function adjustTeacherStatement(_state: ActionState, form: FormData
       if (previous) { if (previous.statementId !== data.statementId || previous.amount !== data.amount || previous.reason !== data.reason) throw new Error("This adjustment submission has already been saved with different details."); return; }
       if (statement.settlement) throw new Error("This statement is settled. Record the correction against a later approved statement with a reference to this month.");
       if (statement.gross + statement.adjustments.reduce((s, a) => s + a.amount, 0) + data.amount < 0) throw new Error("An adjustment cannot make earnings negative.");
-      await tx.teacherStatementAdjustment.create({ data: { id: `adjustment:${data.requestKey}`, statementId: data.statementId, amount: data.amount, reason: data.reason, createdById: user.id } });
+      const adjustment = await tx.teacherStatementAdjustment.create({ data: { id: `adjustment:${data.requestKey}`, statementId: data.statementId, amount: data.amount, reason: data.reason, createdById: user.id } });
+      await postAdjustment(tx, adjustment.id);
       await writeAudit(tx, { entity: "TeacherStatement", entityId: data.statementId, action: "ADJUST", actor: user, reason: data.reason, summary: `Adjusted ${statement.month} statement by ${auditMoney(data.amount)}` });
     });
   } catch (error) { return failure(error); }
@@ -265,7 +268,8 @@ export async function recordTeacherHandover(_state: ActionState, form: FormData)
       if (data.date > currentDate()) throw new Error("A handover cannot be future dated.");
       if (data.amount > await heldByTeacher(tx, data.teacherId)) throw new Error("Handover exceeds verified funds still held by this teacher.");
       if (data.amount > await retainedAvailableOn(tx, data.teacherId, data.date)) throw new Error("These funds were not available on the selected date, or are already accounted for by a later handover or offset. Check the date and amount.");
-      await tx.teacherFundMovement.create({ data: { ...data, date: new Date(`${data.date}T00:00:00+08:00`), kind: "HANDOVER", createdById: user.id } });
+      const movement = await tx.teacherFundMovement.create({ data: { ...data, date: new Date(`${data.date}T00:00:00+08:00`), kind: "HANDOVER", createdById: user.id } });
+      await postHandover(tx, movement.id);
       await writeAudit(tx, { entity: "Teacher", entityId: data.teacherId, action: "HANDOVER", actor: user, reason: data.reference, summary: `Recorded ${auditMoney(data.amount)} handed to the centre on ${data.date}` });
     });
   } catch (error) { return failure(error); }
@@ -285,7 +289,8 @@ export async function settleTeacherStatement(_state: ActionState, form: FormData
       const amounts = settlementAmounts(gross, await heldByTeacher(tx, statement.teacherId), data.offset);
       if (amounts.offsetAmount > await retainedAvailableOn(tx, statement.teacherId, data.date)) throw new Error("The collection offset would use funds unavailable on the selected payout date. Check the date and amount.");
       const movement = amounts.offsetAmount > 0 ? await tx.teacherFundMovement.create({ data: { requestKey: `${data.requestKey}:offset`, teacherId: statement.teacherId, kind: "OFFSET", amount: amounts.offsetAmount, date: new Date(`${data.date}T00:00:00+08:00`), reference: data.reference, createdById: user.id } }) : null;
-      await tx.teacherSettlement.create({ data: { requestKey: data.requestKey, statementId: statement.id, offsetMovementId: movement?.id, offsetAmount: amounts.offsetAmount, paidAmount: amounts.paidAmount, date: new Date(`${data.date}T00:00:00+08:00`), reference: data.reference, createdById: user.id } });
+      const settlement = await tx.teacherSettlement.create({ data: { requestKey: data.requestKey, statementId: statement.id, offsetMovementId: movement?.id, offsetAmount: amounts.offsetAmount, paidAmount: amounts.paidAmount, date: new Date(`${data.date}T00:00:00+08:00`), reference: data.reference, createdById: user.id } });
+      await postSettlement(tx, settlement.id);
       await writeAudit(tx, { entity: "TeacherStatement", entityId: statement.id, action: "SETTLE", actor: user, reason: data.reference, summary: `Paid ${statement.month} statement on ${data.date}: ${auditMoney(amounts.paidAmount)} paid${amounts.offsetAmount ? `, ${auditMoney(amounts.offsetAmount)} offset from collections` : ""}` });
     });
   } catch (error) { return failure(error); }

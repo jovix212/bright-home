@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
+
+function load(file, dependencies = {}) {
+  const mod = { exports: {} };
+  const code = ts.transpileModule(readFileSync(new URL(`../src/lib/${file}.ts`, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  runInNewContext(code, { module: mod, exports: mod.exports, Date, Math, Number, String, JSON, require: key => {
+    assert.ok(key in dependencies, `Unexpected dependency: ${key}`); return dependencies[key];
+  } });
+  return mod.exports;
+}
+
+const rules = load('accounting-rules');
+const { ACC } = rules;
+const day = s => new Date(`${s}T00:00:00+08:00`);
+/** Lines as "code:debit/credit" for easy comparison; expense categories as "cat:<name>". */
+const shape = entry => Array.from(entry.lines, l => `${l.account.code ?? `cat:${l.account.category}`}:${l.debit}/${l.credit}`).sort(); // Array.from: the sandbox has its own Array
+const balanced = entry => assert.equal(entry.lines.reduce((s, l) => s + l.debit - l.credit, 0).toFixed(2), '0.00');
+
+test('an issued invoice owes its fees, split into tuition and other charges; drafts post nothing', () => {
+  const inv = { number: 1027, status: 'SENT', issueDate: day('2026-11-01'), items: [{ amount: 120, kind: 'SUBJECT' }, { amount: 80, kind: 'SUBJECT' }, { amount: 15.5, kind: 'MISC' }] };
+  const e = rules.invoiceEntry(inv, 'Aina (S0001)');
+  assert.deepEqual(shape(e), [`${ACC.RECEIVABLE}:215.5/0`, `${ACC.TUITION}:0/200`, `${ACC.OTHER_INCOME}:0/15.5`].sort());
+  assert.equal(e.date.getTime(), day('2026-11-01').getTime());
+  balanced(e);
+  assert.equal(rules.invoiceEntry({ ...inv, status: 'DRAFT' }, 'x'), null);
+  // Manual (legacy-kind) lines are other charges; a paid invoice still owes its fees on the issue date.
+  assert.deepEqual(shape(rules.invoiceEntry({ ...inv, status: 'PAID', items: [{ amount: 50, kind: 'LEGACY' }] }, 'x')), [`${ACC.RECEIVABLE}:50/0`, `${ACC.OTHER_INCOME}:0/50`].sort());
+  assert.equal(rules.invoiceEntry({ ...inv, items: [{ amount: 0, kind: 'SUBJECT' }] }, 'x'), null);
+});
+
+test('an old invoice marked paid with no payment records counts as cash, exactly as invoiceBalance treats it', () => {
+  const inv = { number: 8, status: 'PAID', issueDate: day('2026-08-01'), paidAt: day('2026-08-09'), items: [{ amount: 300, kind: 'SUBJECT' }], allocations: [] };
+  const e = rules.legacyPaymentEntry(inv, 'x');
+  assert.deepEqual(shape(e), [`${ACC.CASH}:300/0`, `${ACC.RECEIVABLE}:0/300`].sort());
+  assert.equal(e.date.getTime(), day('2026-08-09').getTime());
+  assert.equal(rules.legacyPaymentEntry({ ...inv, allocations: [{ amount: 100 }] }, 'x'), null, 'payment records are the truth once any exist');
+  assert.equal(rules.legacyPaymentEntry({ ...inv, status: 'SENT' }, 'x'), null);
+});
+
+test('money received is held as student credit, in the bank or with the teacher who took it', () => {
+  const p = { amount: 450, receivedAt: day('2026-11-03'), holder: 'CENTRE', method: 'Cash' };
+  assert.deepEqual(shape(rules.paymentEntry(p, 'R-00042', 'Aina')), [`${ACC.CASH}:450/0`, `${ACC.STUDENT_CREDIT}:0/450`].sort());
+  const held = rules.paymentEntry({ ...p, holder: 'TEACHER' }, 'R-00043', 'Aina', 'Mr Wong');
+  assert.deepEqual(shape(held), [`${ACC.TEACHER_CASH}:450/0`, `${ACC.STUDENT_CREDIT}:0/450`].sort());
+  assert.match(held.memo, /held by Mr Wong/);
+});
+
+test('applying money clears what is owed on the day it is applied, not the day it was paid', () => {
+  const e = rules.allocationEntry({ amount: 200, createdAt: day('2026-12-01') }, 'R-00042', 1100, 'Aina');
+  assert.deepEqual(shape(e), [`${ACC.STUDENT_CREDIT}:200/0`, `${ACC.RECEIVABLE}:0/200`].sort());
+  assert.equal(e.date.getTime(), day('2026-12-01').getTime());
+});
+
+test('approved teacher pay is a cost of its month, owed until paid out', () => {
+  const e = rules.statementEntry({ month: '2026-02', gross: 1830 }, 'Mr Wong');
+  assert.deepEqual(shape(e), [`${ACC.TEACHER_PAY}:1830/0`, `${ACC.TEACHER_PAYABLE}:0/1830`].sort());
+  assert.equal(e.date.getTime(), day('2026-02-28').getTime());
+  assert.equal(rules.monthEnd('2028-02').getTime(), day('2028-02-29').getTime(), 'leap year');
+  assert.equal(rules.monthEnd('2026-12').getTime(), day('2026-12-31').getTime());
+});
+
+test('statement corrections move pay up or down on the day they are made', () => {
+  const up = rules.adjustmentEntry({ amount: 40, createdAt: day('2026-11-05'), reason: 'Replacement class' }, '2026-10', 'Mr Wong');
+  assert.deepEqual(shape(up), [`${ACC.TEACHER_PAY}:40/0`, `${ACC.TEACHER_PAYABLE}:0/40`].sort());
+  const down = rules.adjustmentEntry({ amount: -25.5, createdAt: day('2026-11-05'), reason: 'Missed class' }, '2026-10', 'Mr Wong');
+  assert.deepEqual(shape(down), [`${ACC.TEACHER_PAY}:0/25.5`, `${ACC.TEACHER_PAYABLE}:25.5/0`].sort());
+});
+
+test('a payout clears pay owed from the bank and from money the teacher was holding', () => {
+  const e = rules.settlementEntry({ paidAmount: 1400, offsetAmount: 430, date: day('2026-11-07'), reference: 'TRF 991' }, '2026-10', 'Mr Wong');
+  assert.deepEqual(shape(e), [`${ACC.TEACHER_PAYABLE}:1830/0`, `${ACC.CASH}:0/1400`, `${ACC.TEACHER_CASH}:0/430`].sort());
+  balanced(e);
+  assert.deepEqual(shape(rules.settlementEntry({ paidAmount: 0, offsetAmount: 300, date: day('2026-11-07'), reference: 'x' }, '2026-10', 'T')), [`${ACC.TEACHER_PAYABLE}:300/0`, `${ACC.TEACHER_CASH}:0/300`].sort());
+});
+
+test('handovers move money from the teacher to the bank; offsets post with their payout instead', () => {
+  assert.deepEqual(shape(rules.handoverEntry({ kind: 'HANDOVER', amount: 200, date: day('2026-11-02'), reference: 'Cash bag' }, 'Mr Wong')), [`${ACC.CASH}:200/0`, `${ACC.TEACHER_CASH}:0/200`].sort());
+  assert.equal(rules.handoverEntry({ kind: 'OFFSET', amount: 200, date: day('2026-11-02'), reference: 'x' }, 'Mr Wong'), null);
+});
+
+test('expenses leave the bank into their own category account; nothing for zero', () => {
+  assert.deepEqual(shape(rules.expenseEntry({ amount: 1200, date: day('2026-11-01'), category: 'Rent', vendor: 'Landlord' })), [`cat:Rent:1200/0`, `${ACC.CASH}:0/1200`].sort());
+  assert.equal(rules.expenseEntry({ amount: 0, date: day('2026-11-01'), category: 'Rent', vendor: 'x' }), null);
+});
+
+test('an unbalanced or negative entry is refused rather than written; cents are rounded', () => {
+  assert.throws(() => rules.settle({ date: new Date(), memo: 'bad', lines: [{ account: { code: '1000' }, debit: 10 }, { account: { code: '4000' }, credit: 9 }] }), /Unbalanced/);
+  assert.throws(() => rules.settle({ date: new Date(), memo: 'neg', lines: [{ account: { code: '1000' }, debit: -5 }, { account: { code: '4000' }, credit: -5 }] }), /Negative/);
+  const e = rules.settle({ date: new Date(), memo: 'cents', lines: [{ account: { code: '1100' }, debit: 0.1 + 0.2 }, { account: { code: '4000' }, credit: 0.3 }] });
+  assert.equal(e.lines[0].debit, 0.3);
+});
+
+// ── The ledger writer, against an in-memory database ────────────────────────
+
+function memoryDb(records = {}) {
+  const accounts = [], entries = [];
+  let n = 0;
+  const id = p => `${p}${++n}`;
+  const match = (row, where = {}) => Object.entries(where).every(([k, v]) => v && typeof v === 'object' && 'in' in v ? v.in.includes(row[k]) : v && typeof v === 'object' && 'startsWith' in v ? String(row[k]).startsWith(v.startsWith) : row[k] === v);
+  const table = rows => ({
+    findUnique: async ({ where }) => rows.find(r => match(r, where)) ?? null,
+    findFirst: async ({ where }) => rows.find(r => match(r, where)) ?? null,
+    findMany: async ({ where } = {}) => rows.filter(r => match(r, where)),
+  });
+  return {
+    accounts, entries,
+    account: { ...table(accounts), create: async ({ data }) => { const a = { id: id('acc'), ...data }; accounts.push(a); return a; } },
+    journalEntry: {
+      deleteMany: async ({ where }) => { const keep = entries.filter(e => !match(e, where)); const gone = entries.length - keep.length; entries.splice(0, entries.length, ...keep); return { count: gone }; },
+      create: async ({ data }) => { const e = { id: id('je'), ...data, lines: data.lines.create }; entries.push(e); return e; },
+    },
+    invoice: table(records.invoices ?? []),
+    studentPayment: table(records.payments ?? []),
+    expense: table(records.expenses ?? []),
+  };
+}
+function writer(enabled = true) {
+  return load('accounting', {
+    '@/config/features': { FEATURES: { accounting: enabled } },
+    './receipt-number': { receiptNo: p => p.receiptNumber ? `R-${String(p.receiptNumber).padStart(5, '0')}` : `P-${p.id.slice(-6)}` },
+    './accounting-rules': rules,
+  });
+}
+
+test('posting replaces the entry for its record, so saving twice never doubles it', async () => {
+  const inv = { id: 'inv1', number: 1, status: 'SENT', issueDate: day('2026-11-01'), items: [{ amount: 100, kind: 'SUBJECT' }], allocations: [], student: { name: 'Aina', studentCode: 'S0001' } };
+  const db = memoryDb({ invoices: [inv] });
+  const ledger = writer();
+  await ledger.postInvoice(db, 'inv1');
+  await ledger.postInvoice(db, 'inv1');
+  assert.equal(db.entries.filter(e => e.source === 'INVOICE').length, 1);
+  assert.match(db.entries[0].memo, /Invoice #1 · Aina \(S0001\)/);
+  inv.status = 'DRAFT';
+  await ledger.postInvoice(db, 'inv1');
+  assert.equal(db.entries.length, 0, 'reopening to draft removes the entry');
+  inv.status = 'SENT'; await ledger.postInvoice(db, 'inv1');
+  db.invoice.findUnique = async () => null;
+  await ledger.postInvoice(db, 'inv1');
+  assert.equal(db.entries.length, 0, 'a deleted invoice leaves no entry');
+});
+
+test('each expense category gets its own account the first time it is used', async () => {
+  const db = memoryDb({ expenses: [
+    { id: 'e1', amount: 1200, date: day('2026-11-01'), category: 'Rent', vendor: 'Landlord' },
+    { id: 'e2', amount: 80, date: day('2026-11-02'), category: 'Utilities', vendor: 'TNB' },
+    { id: 'e3', amount: 60, date: day('2026-11-03'), category: 'Rent', vendor: 'Landlord' },
+  ] });
+  db.accounts.push({ id: 'acc-tp', code: '5000', name: 'Teacher pay', type: 'EXPENSE' });
+  const ledger = writer();
+  for (const e of ['e1', 'e2', 'e3']) await ledger.postExpense(db, e);
+  const categories = Array.from(db.accounts.filter(a => a.subtype === 'EXPENSE_CATEGORY'), a => `${a.code} ${a.name}`);
+  assert.deepEqual(categories, ['5001 Rent', '5002 Utilities']);
+  assert.equal(db.entries.length, 3);
+  // A category named like the teacher pay account still gets its own account.
+  db.expense.findUnique = async () => ({ id: 'e4', amount: 10, date: day('2026-11-04'), category: 'Teacher pay', vendor: 'x' });
+  await ledger.postExpense(db, 'e4');
+  assert.equal(db.accounts.find(a => a.name === 'Teacher pay' && a.subtype === 'EXPENSE_CATEGORY')?.code, '5003');
+});
+
+test('with the module off, or a client without ledger tables, nothing is written', async () => {
+  const db = memoryDb({ invoices: [{ id: 'inv1', number: 1, status: 'SENT', issueDate: day('2026-11-01'), items: [{ amount: 100, kind: 'SUBJECT' }], allocations: [], student: { name: 'A' } }] });
+  await writer(false).postInvoice(db, 'inv1');
+  assert.equal(db.entries.length, 0);
+  const noLedger = { invoice: db.invoice };
+  await writer().postInvoice(noLedger, 'inv1'); // must not throw
+});
+
+test('every money write in the app posts to the ledger in its own transaction', () => {
+  const source = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+  const expect = {
+    'src/lib/tuition-billing.ts': ['postInvoice(tx, invoice.id)'],
+    'src/lib/student-accounts.ts': ['postAllocation(tx, allocation.id)', 'postInvoice(tx, invoice.id)', 'postPayment(tx, payment.id)', 'removeSource(tx, SOURCES.ALLOCATION', 'removeSource(tx, SOURCES.PAYMENT', 'postInvoice(tx, invoiceId)'],
+    'src/app/actions/invoices.ts': ['postInvoice(tx, id)'],
+    'src/app/actions/teachers.ts': ['postStatement(tx, statement.id)', 'postAdjustment(tx, adjustment.id)', 'postHandover(tx, movement.id)', 'postSettlement(tx, settlement.id)'],
+    'src/app/actions/expenses.ts': ['postExpense(tx, saved.id)', 'postExpense(tx, id)'],
+  };
+  for (const [file, calls] of Object.entries(expect)) for (const call of calls) assert.ok(source(file).includes(call), `${file} is missing ${call}`);
+  // Two recordPayment-style creates (single and family) each post the payment.
+  assert.equal(source('src/lib/student-accounts.ts').split('await postPayment(tx, payment.id)').length - 1, 2);
+});

@@ -4,6 +4,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { eligibleMonth, effectiveRate, lineAmount, validMonth } from "./tuition-calculation";
 import { FEATURES } from "@/config/features";
 import { applyAvailableStudentCredit } from "./student-accounts";
+import { postInvoice } from "./accounting";
 import { writeAudit, auditMoney } from "./audit-log";
 
 export type SubjectLine = {
@@ -102,6 +103,7 @@ export async function issueMonthly(input: {
         } });
         await writeAudit(tx, { entity: "Invoice", entityId: invoice.id, studentId: input.studentId, action: "CREATE", actor: { id: input.userId },
           summary: `Issued monthly invoice #${invoiceCounter} for ${input.month}: ${auditMoney(preview.total + extras.reduce((s, e) => s + e.amount, 0))}${extras.length ? ` incl. ${extras.length} extra charge${extras.length === 1 ? "" : "s"}` : ""}` });
+        await postInvoice(tx, invoice.id);
         if (FEATURES.studentAccounts) await applyAvailableStudentCredit(tx, input.studentId, input.userId);
         return { id: invoice.id, existing: false };
       }, { isolationLevel: "Serializable", maxWait: 10000, timeout: 30000 });

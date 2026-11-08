@@ -260,6 +260,8 @@ async function main() {
       expenses: await prisma.expense.count(), outreach: await prisma.outreach.count(), outreachHistory: await prisma.outreachAuditLog.count(),
       users: await prisma.user.count(), permissions: await prisma.permission.count(), presets: await prisma.lineItemPreset.count(),
     };
+    const { rebuildLedger } = await import("../src/lib/accounting");
+    console.log(`Ledger: ${(await rebuildLedger(prisma)).entries} journal entries`);
     console.log(JSON.stringify({ result: "PASS", counts, preservation: "Existing students, teachers, invoices/items/allocations and payments unchanged." }, null, 2));
   } finally { await prisma.$disconnect(); }
 }

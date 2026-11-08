@@ -20,6 +20,7 @@ const PICKED = {
   teachers: true, // Teaching assignments, remuneration and collection reconciliation
   studentAccounts: true, // Payments, partial allocations and carried credit
   reports: true, // Tuition operations, trends and full filtered exports
+  accounting: true, // Double-entry ledger: every money record posts a journal entry (reports in phase 2)
   announcements: true, // Telegram announcement channel (monthly "invoices ready" + general posts)
 };
 

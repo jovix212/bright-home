@@ -255,6 +255,19 @@ real client's database by accident.
 - **Schema migration:** `20261015000000_add_teachers_accounts_reports` is additive
   and inserts only the new permissions; it never resets user/student data.
 
+### Double-entry ledger — flag `accounting`
+
+- **Status:** phase 1 (posting + backfill) built; screens, month closing and deploy are phases 2–4 in
+  `docs/ACCOUNTING_PORT_PLAN.md`. Ported from threer-lab's accounting core.
+- **Lib:** `accounting-rules.ts` (pure posting rules, chart of accounts), `accounting.ts` (writes entries inside
+  the caller's transaction; `rebuildLedger`), `accounting-check.ts` (reconciliation against the records).
+- **Hooks:** `tuition-billing.ts`, `student-accounts.ts`, `actions/invoices.ts`, `actions/teachers.ts`,
+  `actions/expenses.ts`. Any new money write must post too; `tests/accounting.test.mjs` checks the hook list.
+- **Model:** `Account`, `JournalEntry` (source + sourceId), `JournalLine`, `AccountingPeriod`. Migration
+  `20261108200000_accounting_ledger` seeds the fixed chart. Permission `accounts.view` (used from phase 2).
+- **Scripts:** `LEDGER_REBUILD=1 node scripts/module-qa-server.mjs scripts/ledger.ts` rebuilds and checks;
+  demo resets rebuild automatically. Direct database edits to money tables need a rebuild afterwards.
+
 ### Telegram announcements — flag `announcements`
 
 - **Depends on:** nothing to post general announcements; the monthly "invoices

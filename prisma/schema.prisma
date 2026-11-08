@@ -636,3 +636,59 @@ model TeacherSubject {
   @@id([teacherId, subjectId])
   @@index([subjectId])
 }
+
+// ── Double-entry ledger (ported from threer-lab, see docs/ACCOUNTING_PORT_PLAN.md) ──
+// Every money record posts a balanced JournalEntry keyed by (source, sourceId).
+// Posting is idempotent: a re-sync replaces the entry for that source.
+model Account {
+  id        String        @id @default(cuid())
+  code      String        @unique
+  name      String
+  type      String // ASSET | LIABILITY | EQUITY | INCOME | EXPENSE
+  subtype   String?
+  active    Boolean       @default(true)
+  sortOrder Int           @default(0)
+  createdAt DateTime      @default(now())
+  lines     JournalLine[]
+}
+
+// source: INVOICE | INVOICE_LEGACY_PAYMENT | PAYMENT | ALLOCATION | STATEMENT |
+// STATEMENT_ADJUSTMENT | SETTLEMENT | HANDOVER | EXPENSE | OPENING | MANUAL
+model JournalEntry {
+  id          String        @id @default(cuid())
+  date        DateTime
+  memo        String
+  source      String        @default("MANUAL")
+  sourceId    String?
+  locked      Boolean       @default(false)
+  createdById String?
+  createdAt   DateTime      @default(now())
+  lines       JournalLine[]
+
+  @@index([date])
+  @@index([source, sourceId])
+}
+
+model JournalLine {
+  id             String       @id @default(cuid())
+  journalEntryId String
+  journalEntry   JournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  accountId      String
+  account        Account      @relation(fields: [accountId], references: [id])
+  debit          Float        @default(0)
+  credit         Float        @default(0)
+
+  @@index([journalEntryId])
+  @@index([accountId])
+}
+
+model AccountingPeriod {
+  id        String   @id @default(cuid())
+  label     String
+  startDate DateTime
+  endDate   DateTime
+  closed    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([startDate, endDate])
+}

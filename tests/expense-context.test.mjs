@@ -12,7 +12,7 @@ function compile(path, imports = {}) {
   runInNewContext(ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText, { module: mod, exports: mod.exports, URL, URLSearchParams, FormData, Date,
-    require: name => { if (name in imports) return imports[name]; if (name === '@/lib/audit-log') return { writeAudit: async () => {}, auditAfterCommit: async () => {}, auditMoney: v => String(v), changed: () => [] }; throw Error(`Unmocked ${name}`); } });
+    require: name => { if (name in imports) return imports[name]; if (name === '@/lib/accounting') return { postInvoice: async () => {}, postPayment: async () => {}, postAllocation: async () => {}, postStatement: async () => {}, postAdjustment: async () => {}, postSettlement: async () => {}, postHandover: async () => {}, postExpense: async () => {}, removeSource: async () => {}, SOURCES: {} }; if (name === '@/lib/audit-log') return { writeAudit: async () => {}, auditAfterCommit: async () => {}, auditMoney: v => String(v), changed: () => [] }; throw Error(`Unmocked ${name}`); } });
   return mod.exports;
 }
 const returns = compile('../src/lib/return-location.ts');
@@ -39,6 +39,8 @@ function fixture({ role = 'OWNER', grants = ['expense.create', 'expense.edit', '
     findMany: async () => { calls.push({ read: 'expenses' }); throw Error('Unexpected expense read'); },
     findUnique: async () => { calls.push({ audit: 'before' }); return null; },
   }, expenseCategory: { findMany: async () => { calls.push({ read: 'categories' }); throw Error('Unexpected category read'); } } } };
+  // Saves run in one transaction with their ledger entry; the fake passes straight through.
+  db.prisma.$transaction = async fn => fn(db.prisma);
   const actions = compile('../src/app/actions/expenses.ts', {
     'next/cache': { revalidatePath: path => calls.push({ revalidate: path }) }, 'next/navigation': navigation,
     zod: { z }, '@/lib/db': db, '@/lib/auth': auth, '@/config/feature-guards': guards,
