@@ -43,5 +43,6 @@ export async function reconcileLedger(db: typeof prisma): Promise<LedgerCheck[]>
     ["Teacher pay = approved statements and corrections", net(ACC.TEACHER_PAY), sum(statements.map(statementTotal))],
     ["Other expenses = recorded expenses", round2(byType("EXPENSE") - net(ACC.TEACHER_PAY)), sum(expenses.map(e => e.amount))],
   ];
-  return checks.map(([name, ledger, records]) => ({ name, ledger, records, ok: round2(ledger - records) === 0 }));
+  // + 0 turns the -0 of an empty credit-side account into 0, so it never prints "RM -0".
+  return checks.map(([name, ledger, records]) => ({ name, ledger: ledger + 0, records: records + 0, ok: round2(ledger - records) === 0 }));
 }

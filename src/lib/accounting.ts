@@ -22,10 +22,27 @@ export const accountingOn = () => FEATURES.accounting;
 /** Same rule as writeAudit: test doubles without the ledger tables are skipped; the real client always has them. */
 const ledgerReady = (tx: Tx) => accountingOn() && typeof (tx as unknown as { journalEntry?: { deleteMany?: unknown } }).journalEntry?.deleteMany === "function";
 
+/**
+ * Accounts are never deleted, so an id once read from the database is safe to
+ * remember for the life of the server. Ids created in this transaction are not
+ * remembered until a later lookup finds them committed.
+ */
+const knownAccounts = new Map<string, string>();
 async function accountId(tx: Tx, ref: AccountRef): Promise<string> {
+  const key = "code" in ref ? `code:${ref.code}` : `category:${ref.category.trim() || "Uncategorised"}`;
+  const known = knownAccounts.get(key);
+  if (known) return known;
+  const found = await findAccount(tx, ref);
+  if (found) { knownAccounts.set(key, found); return found; }
+  return createAccount(tx, ref);
+}
+async function findAccount(tx: Tx, ref: AccountRef): Promise<string | null> {
+  if ("code" in ref) return (await tx.account.findUnique({ where: { code: ref.code }, select: { id: true } }))?.id ?? null;
+  const name = ref.category.trim() || "Uncategorised";
+  return (await tx.account.findFirst({ where: { type: "EXPENSE", subtype: "EXPENSE_CATEGORY", name }, select: { id: true } }))?.id ?? null;
+}
+async function createAccount(tx: Tx, ref: AccountRef): Promise<string> {
   if ("code" in ref) {
-    const found = await tx.account.findUnique({ where: { code: ref.code }, select: { id: true } });
-    if (found) return found.id;
     // The migration seeds the fixed chart; this heals a database created another way.
     const def = CHART_OF_ACCOUNTS.find(a => a.code === ref.code);
     if (!def) throw new Error(`Unknown account code ${ref.code}.`);
@@ -33,8 +50,6 @@ async function accountId(tx: Tx, ref: AccountRef): Promise<string> {
   }
   // One expense account per expense category, made on first use (5001, 5002, …).
   const name = ref.category.trim() || "Uncategorised";
-  const existing = await tx.account.findFirst({ where: { type: "EXPENSE", subtype: "EXPENSE_CATEGORY", name }, select: { id: true } });
-  if (existing) return existing.id;
   const used = await tx.account.findMany({ where: { code: { startsWith: "5" } }, select: { code: true } });
   const next = Math.max(5000, ...used.map(a => Number(a.code)).filter(Number.isFinite)) + 1;
   return (await tx.account.create({ data: { code: String(next), name, type: "EXPENSE", subtype: "EXPENSE_CATEGORY", sortOrder: 100 + (next - 5000) }, select: { id: true } })).id;

@@ -6,7 +6,10 @@ import { SettingsNavigation } from "@/components/SettingsNavigation";
 import { reconcileLedger } from "@/lib/accounting-check";
 import { accountingMonths } from "@/lib/accounting-periods";
 import { formatMonthShort, formatRM } from "@/lib/format";
-import { MonthControls } from "./MonthControls";
+import { MonthControls, RebuildBooks } from "./MonthControls";
+
+// The first backfill posts every past record; allow it time to finish.
+export const maxDuration = 300;
 
 export default async function AccountsSettingsPage() {
   await requireAdmin();
@@ -19,10 +22,11 @@ export default async function AccountsSettingsPage() {
       <div className="ops-banner" data-tone={failed.length ? "danger" : undefined}>
         <span className="ops-pill" data-tone={failed.length ? "danger" : "success"}>{failed.length ? "Needs attention" : "Books agree"}</span>
         <span className="text-sm">{failed.length
-          ? "The books don't agree with the records, so months can't be closed. Ask your developer to rebuild the ledger."
+          ? "The books don't agree with the records, so months can't be closed. Rebuild them from the records below."
           : `All ${checks.length} checks match the records: fees owed, credit, cash, teacher pay and expenses.`}</span>
         <Link className="ops-link text-sm ml-auto" href="/reports/accounts">Open the accounts</Link>
       </div>
+      {failed.length > 0 && <RebuildBooks />}
       {failed.length > 0 && <section className="ops-card overflow-hidden">
         <h2 className="ops-card-title">Checks that don&apos;t match</h2>
         <div className="ops-scroll"><table className="ops-table">
