@@ -1,0 +1,65 @@
+{
+  "date": "2026-10-22",
+  "project": "prj_MdUIn0Jj5VlwFAqlnM2GAGsEchq3",
+  "normalDeployment": "dpl_FBsm1tkg5nn9Btnmwn2nKRNF4y5F",
+  "normalCommit": "0b9dd90088059182c0fbd3356c02fdea7640ede6",
+  "normalVariables": [
+    {
+      "id": "JAqzsgFzEHjWhwNy",
+      "key": "DATABASE_URL",
+      "target": [
+        "production",
+        "preview"
+      ],
+      "type": "sensitive"
+    },
+    {
+      "id": "YY4hfdeixJid1SH8",
+      "key": "DATABASE_URL_UNPOOLED",
+      "target": [
+        "production",
+        "preview"
+      ],
+      "type": "sensitive"
+    },
+    {
+      "id": "cOwvScWvT4LBtaPP",
+      "key": "SESSION_SECRET",
+      "target": [
+        "production",
+        "preview"
+      ],
+      "type": "sensitive"
+    }
+  ],
+  "leoBranch": "br-morning-heart-aodu2l4n",
+  "leoEndpoint": "ep-patient-violet-ao6jmab7.c-2.ap-southeast-1.aws.neon.tech",
+  "productionVariables": [
+    {
+      "id": "yxO3acXiihKzDZXY",
+      "key": "SESSION_SECRET",
+      "target": [
+        "production"
+      ],
+      "type": "sensitive"
+    },
+    {
+      "id": "KbT4Xp3Tp5CxmFmn",
+      "key": "DATABASE_URL_UNPOOLED",
+      "target": [
+        "production"
+      ],
+      "type": "sensitive"
+    },
+    {
+      "id": "n52Lf3keK7iixCgJ",
+      "key": "DATABASE_URL",
+      "target": [
+        "production"
+      ],
+      "type": "sensitive"
+    }
+  ],
+  "leoDeployment": "dpl_8dncMGBLewkFhzj3iKS6TmcadWsD",
+  "leoDeploymentUrl": "bright-home-jw6tny08l-xxjovix96xx-9244s-projects.vercel.app"
+}

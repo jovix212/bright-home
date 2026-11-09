@@ -51,3 +51,8 @@ yarn-error.log*
 next-env.d.ts
 
 /src/generated/prisma
+
+# Dated QA captures: kept locally for the QA notes that link to them, too large to commit
+/docs/qa/
+/docs/tuition-ux-review/qa-*
+/docs/tuition-ux-review/module-layout-qa.html

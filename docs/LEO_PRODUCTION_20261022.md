@@ -1,0 +1,191 @@
+# Leo — actual Production presentation, 22 October 2026
+
+This replaces the earlier temporary alias-only switch. The user explicitly
+requested an actual Production release and access without a Vercel account.
+The application itself continues to require normal sign-in.
+
+- Project: `bright-home` (`prj_MdUIn0Jj5VlwFAqlnM2GAGsEchq3`).
+- Production release: `dpl_8dncMGBLewkFhzj3iKS6TmcadWsD`.
+- Immutable URL: `bright-home-jw6tny08l-xxjovix96xx-9244s-projects.vercel.app`.
+- Presentation URL: https://bright-home-seven.vercel.app.
+- Git source: `dev`, exact verified commit
+  `2f84fe287d985633acb761caab547aa1612ec632`.
+- New build explicitly targets `production` and uses Production variables.
+- Code is unchanged from the successful local production build on 22 October.
+- Normal source on `main` is preserved for restoration; no force push/revert.
+
+## Isolated production data
+
+Neon branch `leo-production` (`br-morning-heart-aodu2l4n`) is a data-and-schema
+copy of `dev`, with no expiry. Endpoint is
+`ep-patient-violet-ao6jmab7.c-2.ap-southeast-1.aws.neon.tech`.
+The inherited database name is `bright_home_dev2`; the endpoint is independent.
+Verified copied counts: 200 students, 20 teachers, 1,100 invoices, 816 payments.
+Original normal-demo database, dev, dev2 and local Docker data are unchanged.
+Production has a new session secret, so normal app sign-in is required again.
+
+## Preserved environment configuration
+
+`LEO_PRODUCTION_ROLLBACK_20261022.json` records variable IDs and scopes only,
+without secret values. Original combined production/preview variables retain
+their encrypted values and are temporarily scoped to preview. Three separate
+Production variables hold Leo's database URLs and session secret.
+
+## Restore the normal demo only when requested
+
+Use the saved manifest and verify the current settings before editing.
+
+1. Move each of the manifest's `productionVariables` to target `["preview"]`
+   with `gitBranch: "leo-production-archive"` through the edit-env API. This
+   preserves Leo's encrypted values without deleting them.
+2. Restore each `normalVariables` entry's original target list. Leave its
+   encrypted value unchanged; do not export or print credentials.
+3. Use `vercel rollback dpl_FBsm1tkg5nn9Btnmwn2nKRNF4y5F --yes` to restore the
+   saved normal Production deployment and its domains. Confirm the presentation
+   domain has `gitBranch: null`.
+4. Verify project `targets.production`, the domain's actual deployment ID,
+   anonymous login access and normal app sign-in. The normal source commit is
+   `0b9dd90088059182c0fbd3356c02fdea7640ede6` on `main`.
+
+Restore configuration as well as traffic before making future normal-demo
+production builds. Existing deployment snapshots preserve their own runtime
+values, but future builds use the project's current configuration.
+
+The earlier `PRESENTATION_SWITCH_20261022.md` describes the superseded alias
+approach; use this document and manifest for the actual Production release.
+
+## Completed verification
+
+- Vercel `targets.production.id` is `dpl_8dncMGBLewkFhzj3iKS6TmcadWsD`.
+- Target is `production`, state is Ready, and dashboard displays Production / Current.
+- `bright-home-seven.vercel.app` resolves to that exact production deployment.
+- An anonymous request returns the Tuition Demo login with HTTP 200, without
+  Vercel authentication. Anonymous `/reports` redirects to `/login` (307).
+- Normal owner sign-in succeeds against the independent production database;
+  the dashboard shows 200 active students and the expected financial summaries.
+- Proof: `tuition-ux-review/qa-20261022-production-current.png`.
+- The normal demo remains saved for a later requested rollback.
+
+## Update, 5 November 2026
+
+- Database (`leo-production`, database `bright_home_dev2`): applied
+  `20261104000000_student_lifecycle_attendance_audit` and
+  `20261105000000_remark_reads` through the Neon SQL editor in one transaction,
+  with matching `_prisma_migrations` rows (checksums from the repo files).
+  Additive only; 200 students and 1,498 invoices kept. All 6 migrations listed.
+- Production deployment: `dpl_AAjmUygBuGJNWVSLxAJJVsKpGvTk`
+  (`bright-home-t3srlbrt8-…vercel.app`), built with `vercel deploy --prod` from
+  a clean `git archive` of commit `65a6106` (branch `codex/leo-earnings-periods`).
+  `bright-home-seven.vercel.app` serves it. An identical earlier build
+  `bright-home-bwyv5de62` was also created by a repeated command.
+- Previous Leo production deployment for rollback: `dpl_8dncMGBLewkFhzj3iKS6TmcadWsD`
+  (code from 22 Oct; it does not use the new tables, so it still runs).
+- Checked: login 200, protected pages redirect to login, unknown address 404.
+  Signed-in check not done (no Production credentials used).
+
+## Update, 5 November 2026 (afternoon)
+
+- Production deployment: `dpl_2Kiy4i3rk1xZvZYrcx4ViRqDTaay`
+  (`bright-home-lcbp333uo-…vercel.app`), built with `vercel deploy --prod` from a
+  clean `git archive` of commit `18e1c65` (branch `codex/leo-earnings-periods`,
+  pushed to origin). `bright-home-seven.vercel.app` serves it (verified with
+  `vercel inspect`).
+- Contents: Wall Calendar look app-wide, the new Counter (`/counter`, home for
+  staff with payment access), P1 fixes and staff guide v3.
+- Database: no schema change, so nothing was applied to `leo-production`.
+- Checked: anonymous `/login` returns 200 and `/counter` redirects to `/login`
+  (307). A signed-in browser session showed the live Counter rendering
+  Production data. The family-payment path was verified only on local QA data,
+  not on Production.
+- Follow-up the same afternoon: `dpl_Dopbnf41TQ3gDqZxWNijcnMaoQER` from a clean
+  archive of commit `ddefd1c` (Teachers & pay: narrow tick column, To approve
+  rows first). The live domain serves it; the page was verified on local QA
+  data only.
+
+## Update, 7 November 2026
+
+- Database (`leo-production`, database `bright_home_dev2`): applied
+  `20261106000000_payment_receipt_numbers` through the Neon SQL editor in one
+  transaction, with a matching `_prisma_migrations` row (checksum from the repo
+  file). Additive only: a nullable `StudentPayment.receiptNumber` column and its
+  index. Checked first: 6 migrations applied, column absent, 818 payments and
+  200 students kept. Now 7 migrations.
+- Production deployment: `dpl_65YVWrrdPZznSN5LCrvHNPbBLm7d`
+  (`bright-home-9e122anva-…vercel.app`), built with `vercel deploy --prod` from
+  a clean `git archive` of commit `e689180` (branch `codex/leo-earnings-periods`).
+  `bright-home-seven.vercel.app` serves it.
+- Anonymous checks: `/login` 200, `/reports` and `/counter` redirect to `/login`
+  (307), parent link route answers 200, live CSS carries the teal palette.
+  Signed-in check not done here (production credentials are the owner's).
+
+## Update, 7 November 2026 (later)
+
+- Production deployment `dpl_BWin5dtpi232P2kw8GQWbwfuDdpd` from a clean
+  `git archive` of commit `3af72be`: new public `/parents` page (mobile number
+  plus a child's student ID opens a one-hour family session). No database change.
+- `/parents` answers 200. It shows "not available" because the production
+  setting "Parent document links are open" is off.
+- Production deployment `dpl_9os7K8HtjkF8RPJqjes6t8mRZwq2` from commit
+  `b4d9cb6`: staff-created parent links removed; links sent earlier no longer
+  open and offer "Look up again" (to /parents). No database change.
+
+## Update, 8 November 2026
+
+- Production deployment `dpl_2V4srnsN48zBXYaK2QPyDRQTejrC`
+  (`bright-home-mjipxabgs-…vercel.app`) from a clean `git archive` of commit
+  `9ad84f4`: the 16 fixes from the full QA run (see
+  `pusat-tuisyen-integriti-jaya/qa/PIJ_QA_Test_Cases_20261107.xlsx`). No database change.
+- Previous production deployment for rollback: `dpl_9os7K8HtjkF8RPJqjes6t8mRZwq2` (`b4d9cb6`).
+- `/login` and `/parents` answer 200; signed-in pages redirect to sign-in.
+  `/parents` still shows "not available" because the production setting
+  "Parents can view invoices and receipts online" is off. Turn it on before the UAT.
+
+## Update, 8 November 2026 (Telegram)
+
+- Database (`leo-production`, database `bright_home_dev2`): applied
+  `20261108000000_telegram_announcements` through the Neon SQL editor in one
+  transaction, with a matching `_prisma_migrations` row (checksum `96a4641f…`
+  from the repo file). Additive only: four `OrgSettings.telegram*` columns, the
+  `Announcement` table and the `announcement.send` permission. Checked first:
+  7 migrations, no table or columns. After: 8 migrations; 200 students, 1,498
+  invoices and 818 payments kept.
+- Production deployment `dpl_a8g9KpG6AHzikojhiBQAjmqQ9fQN`
+  (`bright-home-m3qehnuz8-…vercel.app`) from a clean `git archive` of commit
+  `87b4765`. `bright-home-seven.vercel.app` serves it.
+- Previous production deployment for rollback: `dpl_2V4srnsN48zBXYaK2QPyDRQTejrC` (`9ad84f4`).
+  The new columns and table are additive, so the older build runs against them unchanged.
+- Anonymous checks: `/login` and `/parents` 200; `/announcements`,
+  `/settings/telegram`, `/counter` redirect to sign-in (307).
+- `TELEGRAM_BOT_TOKEN` is not set on Vercel yet, so Settings → Telegram shows
+  "No bot yet" and posting is disabled. Add it (Production), then redeploy.
+
+## Update, 8 November 2026 (Accounting)
+
+- Database (`leo-production`, `bright_home_dev2`): applied `20261108200000_accounting_ledger`
+  through the Neon SQL editor in one transaction with its `_prisma_migrations` row (checksum
+  `78e598c2…`). Additive: `Account` (11 fixed accounts seeded), `JournalEntry`, `JournalLine`,
+  `AccountingPeriod`, permission `accounts.view`. Before: 8 migrations, no ledger. After: 9
+  migrations, 0 entries; 200 students, 1,498 invoices, 818 payments kept.
+- Production deployment `dpl_Dw4xZc4Yk1Xfn99pygJ1ePYENPj9` (`bright-home-1bdxvkfiz-…vercel.app`)
+  from a clean `git archive` of commit `ab656e1` (accounting phases 1–3 plus the owner rebuild
+  button). `bright-home-seven.vercel.app` serves it. Rollback: `dpl_a8g9KpG6AHzikojhiBQAjmqQ9fQN`
+  (`87b4765`) — the ledger tables are additive, so the older build runs against them unchanged.
+- Anonymous checks: `/login`, `/parents` 200; `/reports/accounts`, `/settings/accounts` 307 to
+  sign-in; `/api/reports/accounts/export` 401.
+- Backfill done 8 Nov 2026 (22:49 MYT) with the owner's "Rebuild the books" button: 3,407 journal
+  entries in 114 s (1,473 invoices, 818 payments, 846 credit applications, 103 statements, 6
+  corrections, 97 payouts, 28 handovers, 36 expenses). All 9 reconciliation checks agree.
+  Reports → Accounts, 1 Jan–8 Nov 2026: income RM 591,460, expenses RM 194,947.75.
+- Opening balances (bank balance, owner capital) still to enter once Leo provides them.
+- Same evening: `TELEGRAM_BOT_TOKEN` (a test bot, Production scope) added on Vercel by the user;
+  redeployed the same commit `ab656e1` as `dpl_CmPi2LwX4fRwMN2q2xzxoTTLH6EC` so it is picked up.
+  Settings → Telegram shows "Bot token set". Swap in Leo's own bot token before real use.
+
+## Update, 9 November 2026 (review fixes)
+
+- Production deployment `dpl_CTmAEMdFCTDW1EEMC4qmtcyWWfjz` (`bright-home-88dhco1bw-…vercel.app`)
+  from a clean `git archive` of commit `089f4dd`: resumable "Rebuild the books" (≈45 s steps, no
+  up-front wipe), advisory lock for new expense-category accounts, monthly Telegram post no longer
+  blocked by students needing a fix. No database change. Rollback: `dpl_CmPi2LwX4fRwMN2q2xzxoTTLH6EC`.
+- Checks: `/login`, `/parents` 200; signed-in pages 307 to sign-in; Settings → Accounts (owner)
+  shows "Books agree", all 9 checks.
