@@ -4,7 +4,7 @@ import { loadTeacherEarnings } from "@/lib/teacher-earnings-query";
 import { EarningsReadError } from "@/lib/teacher-earnings-access";
 import { earningsExportTables } from "@/lib/teacher-earnings-export";
 import { spreadsheetText } from "@/lib/spreadsheet";
-import { appIdentity, getOrgSettings } from "@/lib/org";
+import { appIdentity, getOrgSettingsWithoutLogo } from "@/lib/org";
 import { renderPdfReport } from "@/lib/pdf-report";
 
 export async function GET(request: Request) {
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   catch (error) { if (!(error instanceof EarningsReadError)) throw error; return new NextResponse(error.message, { status: error.status, headers: { "Cache-Control": "private, no-store" } }); }
   const format = params.get("format") ?? "xlsx";
   if (params.getAll("format").length > 1 || !["xlsx", "csv", "pdf"].includes(format)) return new NextResponse("Choose Excel, CSV or PDF.", { status: 400 });
-  const org = await getOrgSettings(), tables = earningsExportTables(read.overview);
+  const org = await getOrgSettingsWithoutLogo(), tables = earningsExportTables(read.overview);
   tables.context.unshift(["Organisation", org.name], ["Teacher filter", read.access.ownId ? "Own teacher profile" : read.query.teacherId || "All matching teachers"], ["Teacher search", read.query.q], ["Generated at (UTC)", read.generatedAt]);
   const safe = (rows: (string | number | null)[][]) => rows.map(row => row.map(value => typeof value === "string" ? spreadsheetText(value) : value));
   const period = read.overview.input.view === "year" ? String(read.overview.input.year) : read.overview.input.month;

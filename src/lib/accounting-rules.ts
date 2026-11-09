@@ -1,3 +1,4 @@
+import { myMonth } from "./malaysia-date";
 /**
  * Posting rules for the double-entry ledger: which accounts each money record
  * debits and credits, on which date. Pure and dependency-free so every rule is
@@ -174,7 +175,7 @@ export function expenseEntry(e: { amount: number; date: Date; category: string; 
 // ── Closed months ────────────────────────────────────────────────────────────
 
 /** YYYY-MM of a moment, in Malaysia. */
-export const monthOf = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit" }).format(d).slice(0, 7);
+export const monthOf = (d: Date) => myMonth(d);
 export const nextMonth = (month: string) => { const [y, m] = month.split("-").map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`; };
 export const monthStart = (month: string) => new Date(`${month}-01T00:00:00+08:00`);
 export const monthLast = (month: string) => new Date(monthStart(nextMonth(month)).getTime() - 1);

@@ -1,3 +1,4 @@
+import { myDay } from "./malaysia-date";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { round2 } from "./accounting-rules";
 
@@ -26,7 +27,7 @@ export type Metric = { label: string; value: number; tone?: "good" | "warning" }
 export type AccountsReport = { title: string; subtitle: string; metrics: Metric[]; sections: Section[]; notes: string[] };
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
-export const todayMY = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+export const todayMY = () => myDay();
 export const dayStart = (day: string) => new Date(`${day}T00:00:00+08:00`);
 export const dayEnd = (day: string) => new Date(`${day}T23:59:59.999+08:00`);
 const realDay = (day: string) => ISO.test(day) && new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) === day;

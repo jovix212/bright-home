@@ -1,3 +1,4 @@
+import { myDay } from "@/lib/malaysia-date";
 import { prisma } from "@/lib/db";
 import { requirePermission, hasPermission } from "@/lib/auth";
 import { requireFeature } from "@/config/feature-guards";
@@ -39,7 +40,7 @@ export default async function MonthlyInvoicesPage({ searchParams }: { searchPara
   requireFeature("tuitionBilling");
   const user = await requirePermission("invoice.monthly.create");
   const scope = await studentBillingScope(user);
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const today = myDay();
   const month = validMonth(params.month ?? "") ? params.month! : today.slice(0, 7);
 
   const students = await prisma.student.findMany({ where: { active: true, ...scope }, orderBy: { name: "asc" }, select: {

@@ -3,11 +3,12 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
+import * as malaysiaDate from '../src/lib/malaysia-date.ts';
 
 function load(file, dependencies = {}) {
   const mod = { exports: {} };
   const code = ts.transpileModule(readFileSync(new URL(`../src/lib/${file}.ts`, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  runInNewContext(code, { module: mod, exports: mod.exports, Date, Math, Number, String, JSON, require: key => {
+  runInNewContext(code, { module: mod, exports: mod.exports, Date, Math, Number, String, JSON, require: key => { if (/malaysia-date$/.test(key)) return malaysiaDate;
     assert.ok(key in dependencies, `Unexpected dependency: ${key}`); return dependencies[key];
   } });
   return mod.exports;

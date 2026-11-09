@@ -1,10 +1,11 @@
 "use client";
+import { myDay } from "@/lib/malaysia-date";
+import { submitKeepingInput } from "@/components/form/useSavedAction";
 import { DatePicker } from "@/components/form/DatePicker";
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useActionState } from "react";
-import { useFormStatus } from "react-dom";
 import { formatRM } from "@/lib/format";
 import { ActionState, idleState } from "@/lib/forms";
 import { FormError } from "@/components/form/FormError";
@@ -13,10 +14,9 @@ interface StudentLite { id: string; name: string; parentName: string; }
 interface PresetLite   { id: string; description: string; defaultPrice: number; priceLabel: string | null; }
 interface Item         { description: string; unitPrice: number; quantity: number; unitPriceLabel: string; }
 
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const today = () => myDay();
 
-function CreateButton({ count, disabled }: { count: number; disabled: boolean }) {
-  const { pending } = useFormStatus();
+function CreateButton({ count, disabled, pending }: { count: number; disabled: boolean; pending: boolean }) {
   return (
     <button
       type="submit"
@@ -38,7 +38,7 @@ export function NewInvoiceForm({
   students: StudentLite[];
   presets: PresetLite[];
 }) {
-  const [state, formAction] = useActionState(action, idleState);
+  const [state, formAction, pending] = useActionState(action, idleState);
   const [selected, setSelected] = useState<string[]>([]);
   const [studentQuery, setStudentQuery] = useState("");
   const [items, setItems] = useState<Item[]>([]);
@@ -73,7 +73,7 @@ export function NewInvoiceForm({
   const cellInputCls = "w-full px-2.5 py-1.5 rounded-lg border border-border focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 text-sm transition";
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form action={formAction} onSubmit={submitKeepingInput(formAction, pending)} className="space-y-5">
       <FormError message={state.status === "error" ? state.message : undefined} />
       {/* Hidden inputs */}
       {selected.map((id) => (
@@ -261,6 +261,7 @@ export function NewInvoiceForm({
       {/* ── Submit ── */}
       <div className="flex items-center gap-3">
         <CreateButton
+          pending={pending}
           count={selected.length}
           disabled={selected.length === 0 || items.length === 0}
         />

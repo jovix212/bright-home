@@ -1,6 +1,6 @@
 "use client";
 
-import { useSavedAction } from "@/components/form/useSavedAction";
+import { submitKeepingInput, useSavedAction } from "@/components/form/useSavedAction";
 import { updateUser } from "@/app/actions/users";
 import { SubmitButton } from "@/components/form/SubmitButton";
 import { FieldError } from "@/components/form/FieldError";
@@ -12,14 +12,17 @@ const inputCls =
 
 export function UserEditForm({
   user,
+  self = false,
 }: {
   user: { id: string; name: string; role: string; active: boolean };
+  /** Your own account: role and status are fixed, so you can't lock yourself out. */
+  self?: boolean;
 }) {
-  const [state, formAction] = useSavedAction(updateUser);
+  const [state, formAction, pending] = useSavedAction(updateUser);
   const errors = state.status === "error" ? state.fieldErrors ?? {} : {};
 
   return (
-    <form key={state.saves} action={formAction} className="space-y-3">
+    <form key={state.saves} action={formAction} onSubmit={submitKeepingInput(formAction, pending)} className="space-y-3">
       <input type="hidden" name="id" value={user.id} />
       <FormError message={state.status === "error" ? state.message : undefined} />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -30,7 +33,8 @@ export function UserEditForm({
         </div>
         <div>
           <label className="block text-xs text-[var(--muted)] mb-1">Role</label>
-          <select name="role" defaultValue={user.role} className={inputCls}>
+          {self && <input type="hidden" name="role" value={user.role} />}
+          <select name={self ? undefined : "role"} defaultValue={user.role} disabled={self} className={inputCls}>
             <option value="OWNER">Super Admin</option>
             <option value="STAFF">Staff</option>
             {!FEATURES.teachers && <option value="TEACHER">Teacher</option>}
@@ -48,15 +52,18 @@ export function UserEditForm({
         </div>
         <div>
           <label className="block text-xs text-[var(--muted)] mb-1">Status</label>
-          <select name="active" defaultValue={String(user.active)} className={inputCls}>
+          {self && <input type="hidden" name="active" value={String(user.active)} />}
+          <select name={self ? undefined : "active"} defaultValue={String(user.active)} disabled={self} className={inputCls}>
             <option value="true">Active</option>
             <option value="false">Inactive</option>
           </select>
           <FieldError error={errors.active} />
+          {self && <p className="text-xs text-[var(--muted)] mt-1">This is your account: another owner changes its role or status.</p>}
         </div>
       </div>
       <div className="flex items-center gap-2">
         <SubmitButton
+          pending={pending}
           pendingLabel="Saving…"
           className="ops-button-primary"
         >

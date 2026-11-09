@@ -1,3 +1,4 @@
+import { myDay, myMonth } from "./malaysia-date";
 import { prisma } from "./db";
 import { teacherInclude, teacherMonth } from "./teacher-service";
 import { currentDate, currentMonth, shiftMonth, invoiceBalance, roundMoney, delta, fundMovementOut } from "./teacher-calculation";
@@ -25,8 +26,8 @@ export function parseReport(params: URLSearchParams): ReportInput {
 const monthShort = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-MY", { month: "short", year: "numeric", timeZone: "UTC" });
 const monthLong = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-MY", { month: "long", year: "numeric", timeZone: "UTC" });
 function sum(rows: { amount: number }[]) { return roundMoney(rows.reduce((s, r) => s + r.amount, 0)); }
-function dateMonth(date: Date) { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit" }).format(date).slice(0, 7); }
-function dateLabel(date: Date) { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(date); }
+function dateMonth(date: Date) { return myMonth(date); }
+function dateLabel(date: Date) { return myDay(date); }
 export async function buildTuitionReport(input: ReportInput): Promise<TuitionReport> {
   const { month, kind } = input;
   if (!validMonth(month)) throw new Error("Choose a valid month.");

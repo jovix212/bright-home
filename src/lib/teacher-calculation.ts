@@ -1,3 +1,4 @@
+import { myDay, myMonth } from "./malaysia-date";
 import { eligibleMonth, effectiveRate, validMonth } from "./tuition-calculation";
 
 export const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -11,10 +12,10 @@ export function shiftMonth(month: string, offset: number) {
   return date.toISOString().slice(0, 7);
 }
 export function currentMonth() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit" }).format(new Date()).slice(0, 7);
+  return myMonth();
 }
 export function currentDate() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  return myDay();
 }
 type Dated = { effectiveMonth: string };
 export function effective<T extends Dated>(rows: T[], month: string): T | undefined {

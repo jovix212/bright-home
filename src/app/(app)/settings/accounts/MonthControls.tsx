@@ -34,35 +34,48 @@ export function MonthControls({ month, label, closed, canClose }: { month: strin
 }
 
 /** Shown only while the books disagree with the records (including straight after the module is switched on). */
+type RebuildPhase =
+  | { kind: "idle" }
+  | { kind: "confirm" }
+  | { kind: "running"; progress: string }
+  | { kind: "done"; message: string }
+  | { kind: "failed"; error: string };
+const MAX_REBUILD_STEPS = 200;
+
 export function RebuildBooks() {
   const router = useRouter();
-  const [confirming, setConfirming] = useState(false);
-  const [message, setMessage] = useState(""), [error, setError] = useState(""), [progress, setProgress] = useState("");
-  const [pending, start] = useTransition();
+  const [phase, setPhase] = useState<RebuildPhase>({ kind: "idle" });
+  const run = async () => {
+    setPhase({ kind: "running", progress: "" });
+    // A step at a time: each request stays short, and a stopped run can be started again.
+    let cursor: RebuildCursor | null = null;
+    let next: RebuildPhase = { kind: "failed", error: "The rebuild stopped before it finished. Press Rebuild again to carry on from the start; nothing is lost." };
+    try {
+      for (let steps = 0; steps < MAX_REBUILD_STEPS; steps++) {
+        const result = await rebuildBooksStep(cursor);
+        if (!result.ok) { next = { kind: "failed", error: result.error }; break; }
+        if (result.done) { next = { kind: "done", message: result.message }; break; }
+        cursor = result.next; setPhase({ kind: "running", progress: result.progress });
+      }
+    } catch {
+      next = { kind: "failed", error: "The connection dropped during the rebuild. Press Rebuild again; it carries on safely." };
+    }
+    setPhase(next);
+    router.refresh();
+  };
+  const running = phase.kind === "running";
   return <section className="ops-card p-5 space-y-3">
     <div><h2 className="text-base font-semibold">Rebuild the books from the records</h2>
       <p className="ops-note mt-1">Posts every invoice, payment, teacher payout and expense into the books again. Your records are not changed, and closed months stay as they are. It runs in short steps and can take a few minutes; keep this page open. If it stops, press it again.</p></div>
     <div className="flex flex-wrap items-center gap-2">
-      {confirming ? <>
+      {phase.kind === "confirm" || running ? <>
         <span className="text-sm">Rebuild now?</span>
-        <button type="button" className="ops-button-secondary" onClick={() => setConfirming(false)} disabled={pending}>Cancel</button>
-        <button type="button" className="ops-button-primary" disabled={pending} onClick={() => start(async () => {
-          setError(""); setMessage("");
-          // A step at a time: each request stays short, and a stopped run can be started again.
-          let cursor: RebuildCursor | null = null;
-          for (let steps = 0; steps < 200; steps++) {
-            const result = await rebuildBooksStep(cursor);
-            if (!result.ok) { setError(result.error); break; }
-            if (result.done) { setMessage(result.message); break; }
-            cursor = result.next; setProgress(result.progress);
-          }
-          setProgress(""); setConfirming(false);
-          router.refresh();
-        })}>{pending ? "Rebuilding… keep this page open" : "Yes, rebuild"}</button>
-        {pending && progress && <span className="ops-note">{progress}</span>}
-      </> : <button type="button" className="ops-button-primary" onClick={() => setConfirming(true)}>Rebuild the books</button>}
+        <button type="button" className="ops-button-secondary" onClick={() => setPhase({ kind: "idle" })} disabled={running}>Cancel</button>
+        <button type="button" className="ops-button-primary" disabled={running} onClick={run}>{running ? "Rebuilding… keep this page open" : "Yes, rebuild"}</button>
+        {running && phase.progress && <span className="ops-note">{phase.progress}</span>}
+      </> : <button type="button" className="ops-button-primary" onClick={() => setPhase({ kind: "confirm" })}>Rebuild the books</button>}
     </div>
-    {error && <p role="alert" className="ops-error">{error}</p>}
-    {message && <p role="status" className="text-sm text-[var(--success)]">{message}</p>}
+    {phase.kind === "failed" && <p role="alert" className="ops-error">{phase.error}</p>}
+    {phase.kind === "done" && <p role="status" className="text-sm text-[var(--success)]">{phase.message}</p>}
   </section>;
 }

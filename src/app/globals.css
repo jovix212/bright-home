@@ -428,7 +428,8 @@ textarea.ops-field { resize: vertical; line-height: 1.5; }
 .ops-table-numeric.ops-text-2 td:nth-child(2), .ops-table-numeric.ops-text-2 th:nth-child(2) { text-align: left; }
 
 /* Attendance marking: name, four-way status control, note — one aligned row per student. */
-.ops-attendance-list { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+/* The list sits beside a side panel, so rows are sized by the list width (container), not the page. */
+.ops-attendance-list { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; container-type: inline-size; }
 .ops-attendance-list > li + li { border-top: 1px solid var(--border); }
 .ops-attendance-row { display: grid; gap: 10px 16px; padding: 12px 14px; align-items: center; }
 @container (min-width: 760px) { .ops-attendance-row { grid-template-columns: minmax(140px, 1fr) auto minmax(140px, 0.8fr); } }

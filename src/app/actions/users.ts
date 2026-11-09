@@ -74,17 +74,12 @@ export async function updateUser(
   if (!target) return actionError("User not found.");
   if (FEATURES.teachers && (target.role === "TEACHER" || role === "TEACHER" || await prisma.teacher.findUnique({ where: { userId: id }, select: { id: true } }))) return actionError("Manage this teacher from Teachers. Teacher roles and identities cannot be changed separately in Users.");
 
-  // Prevent demoting or deactivating the last active owner
-  if (target.role === "OWNER" && (role !== "OWNER" || !active)) {
-    const ownerCount = await prisma.user.count({
-      where: { role: "OWNER", active: true, id: { not: id } },
-    });
-    if (ownerCount === 0) return actionError("Cannot remove the last active owner.");
-  }
-
-  // Prevent self-demotion
+  // Prevent self-demotion and self-blocking: either would lock you out of this page.
   if (currentUser.id === id && role !== "OWNER") {
     return actionError("You cannot change your own role.");
+  }
+  if (currentUser.id === id && !active) {
+    return actionError("You cannot block your own account. Ask another owner to do it.");
   }
 
   const data: Record<string, unknown> = { name, role, active };
@@ -99,16 +94,26 @@ export async function updateUser(
     data.password = await hashPassword(password);
   }
 
-  await prisma.$transaction(async (tx) => {
-    await tx.user.update({ where: { id }, data });
-    await writeAudit(tx, { entity: "User", entityId: id, action: "UPDATE", actor: currentUser, summary: `Updated account ${target.email}${password ? " (password reset)" : ""}`,
-      changes: changed({ name: "Name", role: "Role", active: "Active" }, target, { name, role, active }) });
-    // Role changes revoke old individual billing access, including a later return to TEACHER.
-    if (target.role !== role) {
-      await tx.userPermission.deleteMany({ where: { userId: id } });
-      await tx.studentBillingAccess.deleteMany({ where: { userId: id } });
-    }
-  });
+  const LAST_OWNER = "Cannot remove the last active owner.";
+  try {
+    // Serializable, so two owners demoting or blocking each other at the same moment can't leave no active owner.
+    await prisma.$transaction(async (tx) => {
+      if (target.role === "OWNER" && (role !== "OWNER" || !active)
+        && await tx.user.count({ where: { role: "OWNER", active: true, id: { not: id } } }) === 0) throw new Error(LAST_OWNER);
+      await tx.user.update({ where: { id }, data });
+      await writeAudit(tx, { entity: "User", entityId: id, action: "UPDATE", actor: currentUser, summary: `Updated account ${target.email}${password ? " (password reset)" : ""}`,
+        changes: changed({ name: "Name", role: "Role", active: "Active" }, target, { name, role, active }) });
+      // Role changes revoke old individual billing access, including a later return to TEACHER.
+      if (target.role !== role) {
+        await tx.userPermission.deleteMany({ where: { userId: id } });
+        await tx.studentBillingAccess.deleteMany({ where: { userId: id } });
+      }
+    }, { isolationLevel: "Serializable" });
+  } catch (error) {
+    if (error instanceof Error && error.message === LAST_OWNER) return actionError(LAST_OWNER);
+    if ((error as { code?: string }).code === "P2034") return actionError("Someone else changed accounts at the same moment. Reload and try again.");
+    throw error;
+  }
   revalidatePath("/admin/users");
   return { status: "idle" };
 }
@@ -124,15 +129,12 @@ export async function deleteUser(formData: FormData) {
   if (!target) throw new Error("User not found.");
   if (FEATURES.teachers && (target.role === "TEACHER" || await prisma.teacher.findUnique({ where: { userId: id }, select: { id: true } }))) throw new Error("Manage sign-in access from Teachers. Teacher records are retained for teaching and payroll history.");
 
-  if (target.role === "OWNER") {
-    const ownerCount = await prisma.user.count({ where: { role: "OWNER", active: true } });
-    if (ownerCount <= 1) throw new Error("Cannot delete the last owner.");
-  }
-
+  // Serializable, so two deletions at the same moment can't remove every active owner.
   await prisma.$transaction(async tx => {
+    if (target.role === "OWNER" && await tx.user.count({ where: { role: "OWNER", active: true, id: { not: id } } }) === 0) throw new Error("Cannot delete the last owner.");
     await tx.user.delete({ where: { id } });
     await writeAudit(tx, { entity: "User", entityId: id, action: "DELETE", actor: currentUser, summary: `Deleted account ${target.email} (${target.role.toLowerCase()})` });
-  });
+  }, { isolationLevel: "Serializable" });
   revalidatePath("/admin/users");
   revalidatePath("/", "layout");
 }

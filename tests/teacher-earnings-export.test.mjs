@@ -30,7 +30,7 @@ function routeFixture({ status } = {}) {
     '@/lib/teacher-earnings-query': { loadTeacherEarnings: async (params, entry) => { calls.push({ entry, suppliedEntry: params.get('entry') }); if (status) throw new ReadError('Denied', status); return { overview, query: { q: '', teacherId: '' }, access: { ownId: 'own' }, generatedAt: '2026-11-03T00:00:00Z' }; } },
     '@/lib/teacher-earnings-export': { earningsExportTables },
     '@/lib/spreadsheet': { spreadsheetText: value => /^[=+\-@]/.test(value) ? `'${value}` : value },
-    '@/lib/org': { getOrgSettings: async () => ({ name: 'Fictional QA' }), appIdentity: () => ({ appName: 'QA' }) },
+    '@/lib/org': { getOrgSettingsWithoutLogo: async () => ({ name: 'Fictional QA' }), appIdentity: () => ({ appName: 'QA' }) },
     '@/lib/pdf-report': { renderPdfReport: () => new Uint8Array([37, 80, 68, 70]) },
   });
   return { GET, calls };

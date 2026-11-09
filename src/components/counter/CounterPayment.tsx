@@ -1,5 +1,6 @@
 "use client";
 
+import { submitKeepingInput } from "@/components/form/useSavedAction";
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { takeFamilyPayment, type CounterPaymentResult } from "@/app/actions/counter";
@@ -59,7 +60,7 @@ export function CounterPayment({ familyKey, owes, open, teachers, today, centreN
 
   // Stays mounted after a payment clears the family, so the receipt step above survives the refresh.
   if (owes <= 0) return null;
-  return <form action={action} className="ctr-pay" aria-labelledby="ctr-pay-title">
+  return <form action={action} onSubmit={submitKeepingInput(action, pending)} className="ctr-pay" aria-labelledby="ctr-pay-title">
     <h2 id="ctr-pay-title">Take payment</h2>
     <input type="hidden" name="requestKey" value={requestKey} />
     <input type="hidden" name="familyKey" value={familyKey} />

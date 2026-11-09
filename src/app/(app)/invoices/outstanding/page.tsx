@@ -1,3 +1,4 @@
+import { myMonth } from "@/lib/malaysia-date";
 import { Fragment } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,7 +16,7 @@ import { PhoneFilters } from "@/components/PhoneFilters";
 import { phoneKey } from "@/lib/student-lifecycle";
 
 function dateMonth(d: Date) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit" }).format(d).slice(0, 7);
+  return myMonth(d);
 }
 
 export default async function OutstandingPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

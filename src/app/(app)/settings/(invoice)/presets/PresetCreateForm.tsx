@@ -1,19 +1,19 @@
 "use client";
 
-import { useActionState } from "react";
+import { submitKeepingInput, useSavedAction } from "@/components/form/useSavedAction";
 import { createPreset } from "@/app/actions/presets";
-import { idleState } from "@/lib/forms";
 import { SubmitButton } from "@/components/form/SubmitButton";
 import { FieldError } from "@/components/form/FieldError";
 import { FormError } from "@/components/form/FormError";
 
 export function PresetCreateForm() {
-  const [state, formAction] = useActionState(createPreset, idleState);
+  const [state, formAction, pending] = useSavedAction(createPreset);
   const errors = state.status === "error" ? state.fieldErrors ?? {} : {};
 
   return (
     <form
-      action={formAction}
+      key={state.saves}
+      action={formAction} onSubmit={submitKeepingInput(formAction, pending)}
       className="grid grid-cols-1 sm:grid-cols-[1fr_140px_160px_auto] gap-3 sm:items-end rounded-2xl border border-border bg-[var(--surface)] p-5"
     >
       <div>
@@ -51,7 +51,7 @@ export function PresetCreateForm() {
         />
         <FieldError error={errors.priceLabel} />
       </div>
-      <SubmitButton>+ Add preset</SubmitButton>
+      <SubmitButton pending={pending}>+ Add preset</SubmitButton>
     </form>
   );
 }

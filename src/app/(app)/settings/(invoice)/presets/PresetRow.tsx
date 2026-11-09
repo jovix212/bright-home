@@ -1,5 +1,6 @@
 "use client";
 
+import { submitKeepingInput } from "@/components/form/useSavedAction";
 import { useActionState } from "react";
 import { updatePreset, deletePreset } from "@/app/actions/presets";
 import { idleState } from "@/lib/forms";
@@ -20,13 +21,13 @@ export function PresetRow({
   priceLabel: string | null;
   active: boolean;
 }) {
-  const [state, formAction] = useActionState(updatePreset, idleState);
+  const [state, formAction, pending] = useActionState(updatePreset, idleState);
   const errors = state.status === "error" ? state.fieldErrors ?? {} : {};
 
   return (
     <tr className="border-t border-border hover:bg-[var(--surface-soft)] transition-colors">
       <td className="px-5 py-2.5">
-        <form action={formAction} id={`u-${id}`} className="contents">
+        <form action={formAction} onSubmit={submitKeepingInput(formAction, pending)} id={`u-${id}`} className="contents">
           <input type="hidden" name="id" value={id} />
           <input
             name="description"

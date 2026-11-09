@@ -14,6 +14,7 @@ import { FEATURES } from "@/config/features";
 import { applyAvailableStudentCredit } from "@/lib/student-accounts";
 import { serializable, assertFinanceAccess } from "@/lib/teacher-service";
 import { postInvoice } from "@/lib/accounting";
+import { INVOICE, INVOICE_START } from "@/lib/lifecycles";
 
 interface ItemInput {
   description: string;
@@ -89,6 +90,7 @@ export async function createInvoice(
           dueDate,
           notes,
           createdById: user.id,
+          status: INVOICE_START.manual,
           items: {
             create: items.map((it, idx) => ({
               description: it.description,
@@ -124,7 +126,7 @@ export async function markInvoiceSent(formData: FormData) {
   if (!id) throw new Error("Invoice id required.");
   const { studentId, applied } = await serializable(async tx => {
     await assertFinanceAccess(tx, user.id, "invoice.status");
-    const result = await tx.invoice.updateMany({ where: { id, status: "DRAFT" }, data: { status: "SENT" } });
+    const result = await tx.invoice.updateMany({ where: { id, status: { in: [...INVOICE.issue.from] } }, data: { status: INVOICE.issue.to } });
     if (result.count !== 1) throw new Error("Only draft invoices can be marked as sent.");
     const invoice = await tx.invoice.findUniqueOrThrow({ where: { id }, select: { studentId: true, number: true } });
     await postInvoice(tx, id);
@@ -151,9 +153,9 @@ export async function markInvoicePaid(formData: FormData) {
   if (!id) throw new Error("Invoice id required.");
   const result = await prisma.$transaction(async tx => {
     const updated = await tx.invoice.updateMany({
-      where: { id, status: { in: ["DRAFT", "SENT"] } },
+      where: { id, status: { in: [...INVOICE.markPaidByHand.from] } },
       data: {
-        status: "PAID",
+        status: INVOICE.markPaidByHand.to,
         paidAt: new Date(),
         paymentMethod,
         paymentProofUrl,
@@ -176,16 +178,16 @@ export async function reopenInvoice(formData: FormData) {
   const actor = await requirePermission("invoice.status");
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Invoice id required.");
-  if (await prisma.paymentAllocation.findFirst({ where: { invoiceId: id } })) throw new Error("This invoice has recorded payments. It cannot be reopened without a separate payment correction.");
-  const reopened = await prisma.$transaction(async tx => {
-    const invoice = await tx.invoice.update({
-      where: { id },
-      data: { status: "DRAFT", paidAt: null, paymentMethod: null, paymentProofUrl: null },
-    });
+  // Only an invoice marked paid by hand comes back as a draft; one with recorded payments needs a payment correction.
+  // Checked and moved in one serializable transaction, so a payment recorded meanwhile can't slip past.
+  const reopened = await serializable(async tx => {
+    if (await tx.paymentAllocation.findFirst({ where: { invoiceId: id }, select: { id: true } })) throw new Error("This invoice has recorded payments. It cannot be reopened without a separate payment correction.");
+    const moved = await tx.invoice.updateMany({ where: { id, status: { in: [...INVOICE.reopenToDraft.from] } }, data: { status: INVOICE.reopenToDraft.to, paidAt: null, paymentMethod: null, paymentProofUrl: null } });
+    if (moved.count !== 1) throw new Error("Only an invoice marked paid by hand can be re-opened. Reload the page.");
     await postInvoice(tx, id); // a draft carries no ledger entry
-    return invoice;
+    return tx.invoice.findUniqueOrThrow({ where: { id }, select: { number: true, studentId: true } });
   });
-  await auditAfterCommit(prisma, { entity: "Invoice", entityId: id, studentId: reopened.studentId, action: "STATUS", actor, summary: `Re-opened invoice #${reopened.number} as a draft`, changes: [{ field: "status", label: "Status", from: null, to: "Draft" }] });
+  await auditAfterCommit(prisma, { entity: "Invoice", entityId: id, studentId: reopened.studentId, action: "STATUS", actor, summary: `Re-opened invoice #${reopened.number} as a draft`, changes: [{ field: "status", label: "Status", from: "Paid", to: "Draft" }] });
   await setFlash("Invoice re-opened", "info");
   revalidatePath(`/invoices/${id}`);
   revalidatePath("/invoices");
@@ -196,13 +198,15 @@ export async function deleteInvoice(formData: FormData) {
   const actor = await requirePermission("invoice.delete");
   const id = String(formData.get("id") ?? "");
   if (!id) throw new Error("Invoice id required.");
-  const invoice = await prisma.invoice.findUnique({ where: { id }, select: { billingMonth: true, number: true, studentId: true, items: { select: { amount: true } } } });
-  if (invoice?.billingMonth) throw new Error("Monthly invoices cannot be deleted or reissued. Ask owner to review the existing document.");
-  if (await prisma.paymentAllocation.findFirst({ where: { invoiceId: id } })) throw new Error("Invoices with recorded payments cannot be deleted.");
-  await prisma.$transaction(async tx => {
+  // The rules are checked inside the same serializable transaction as the delete, so a payment recorded meanwhile can't slip past.
+  await serializable(async tx => {
+    const invoice = await tx.invoice.findUnique({ where: { id }, select: { billingMonth: true, number: true, studentId: true, items: { select: { amount: true } } } });
+    if (!invoice) throw new Error("This invoice has already been deleted. Reload the page.");
+    if (invoice.billingMonth) throw new Error("Monthly invoices cannot be deleted or reissued. Ask owner to review the existing document.");
+    if (await tx.paymentAllocation.findFirst({ where: { invoiceId: id }, select: { id: true } })) throw new Error("Invoices with recorded payments cannot be deleted.");
     await tx.invoice.delete({ where: { id } });
     await postInvoice(tx, id); // removes any entry left for this invoice
-    if (invoice) await writeAudit(tx, { entity: "Invoice", entityId: id, studentId: invoice.studentId, action: "DELETE", actor, summary: `Deleted draft invoice #${invoice.number} (${auditMoney(invoice.items.reduce((s, i) => s + i.amount, 0))})` });
+    await writeAudit(tx, { entity: "Invoice", entityId: id, studentId: invoice.studentId, action: "DELETE", actor, summary: `Deleted invoice #${invoice.number} (${auditMoney(invoice.items.reduce((s, i) => s + i.amount, 0))})` });
   });
   await setFlash("Invoice deleted", "info");
   revalidatePath("/invoices");

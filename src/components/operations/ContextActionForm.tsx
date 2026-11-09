@@ -29,7 +29,7 @@ export function ContextActionForm<T>({ action, children, onSuccess, onPendingCha
 
   // Dispatch explicitly so React's automatic successful-form reset cannot
   // clear an uncontrolled draft when the server returns validation errors.
-  return <form onSubmit={event => {
+  return <form action={dispatch} onSubmit={event => {
     event.preventDefault();
     if (pending || submitDisabled) return;
     const data = new FormData(event.currentTarget);

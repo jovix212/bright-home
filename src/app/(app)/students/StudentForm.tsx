@@ -1,5 +1,6 @@
 "use client";
 
+import { submitKeepingInput } from "@/components/form/useSavedAction";
 import Link from "next/link";
 import { useActionState, useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -41,16 +42,16 @@ export function StudentForm({ action, submitLabel, initial }: {
   submitLabel: string;
   initial?: StudentInitial;
 }) {
-  const [state, formAction] = useActionState(action, idleState);
+  const [state, formAction, pending] = useActionState(action, idleState);
   const errors = state.status === "error" ? state.fieldErrors ?? {} : {};
   return (
-    <form action={formAction} className="ops-card p-6 space-y-6">
+    <form action={formAction} onSubmit={submitKeepingInput(formAction, pending)} className="ops-card p-6 space-y-6">
       {initial?.id && <input type="hidden" name="id" value={initial.id} />}
       <FormError message={state.status === "error" ? state.message : undefined} />
       <StudentFields initial={initial} errors={errors} isNew={!initial?.id} />
       <div className="flex items-center justify-end gap-2 border-t border-border pt-5">
         <Link href="/students" className="ops-button-secondary">Cancel</Link>
-        <SubmitButton>{submitLabel}</SubmitButton>
+        <SubmitButton pending={pending}>{submitLabel}</SubmitButton>
       </div>
     </form>
   );

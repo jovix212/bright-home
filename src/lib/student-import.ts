@@ -25,9 +25,26 @@ const lookup = <T extends string>(labels: Record<T, string>, extra: Record<strin
 const statusOf = lookup<StudentStatus>(STATUS_LABELS, { "never attended": "NEVER_ATTENDED", "temporary stop": "TEMPORARY_STOP", stopped: "TEMPORARY_STOP", "temporary_stop": "TEMPORARY_STOP", "never_attended": "NEVER_ATTENDED" });
 const marketingOf = lookup<MarketingStatus>(MARKETING_LABELS, { allowed: "ALLOWED", yes: "ALLOWED", "not allowed": "NOT_ALLOWED", no: "NOT_ALLOWED", "opted out": "OPTED_OUT", invalid: "INVALID_CONTACT", "do not contact": "DO_NOT_CONTACT" });
 
+/** Excel date cells arrive as local midnight: shift to noon before reading the UTC date, so any server time zone gives the same day. */
+export const excelDate = (d: Date) => new Date(d.getTime() + 12 * 3600_000).toISOString().slice(0, 10);
+
+/**
+ * Reads the uploaded file. CSV is decoded as UTF-8 so Chinese text survives (SheetJS would read the bytes as
+ * Latin-1) and kept as plain text, so mobiles keep their leading 0 and 09/11/2026 stays day/month.
+ */
+export function readSpreadsheet(buffer: Buffer, read: (data: Buffer | string, opts: { type: "buffer" | "string"; cellDates: true; raw?: true }) => unknown) {
+  const binary = buffer.length > 1 && ((buffer[0] === 0x50 && buffer[1] === 0x4b) || (buffer[0] === 0xd0 && buffer[1] === 0xcf));
+  return binary ? read(buffer, { type: "buffer", cellDates: true }) : read(buffer.toString("utf8").replace(/^\uFEFF/, ""), { type: "string", cellDates: true, raw: true });
+}
+
+/** A mobile typed into a number-formatted Excel cell loses its leading 0 (0123456789 → 123456789); put it back. */
+export function mobileCell(v: unknown): string {
+  return typeof v === "number" && /^1\d{7,9}$/.test(String(v)) ? `0${v}` : cell(v);
+}
+
 function cell(v: unknown): string {
   if (v === null || v === undefined) return "";
-  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (v instanceof Date) return excelDate(v);
   return String(v).trim();
 }
 /** Excel may store dates as serial numbers; convert 1900-system serials. */
@@ -45,7 +62,7 @@ export function validateImport(records: Record<string, unknown>[], thisYear: num
   const get = (r: Record<string, unknown>, k: string) => { const key = Object.keys(r).find(x => x.trim() === k); return key ? r[key] : undefined; };
   const rows = records.slice(0, MAX_IMPORT_ROWS).map((r, i) => {
     const errors: string[] = [], warnings: string[] = [];
-    const name = cell(get(r, "Student name")), parentName = cell(get(r, "Parent name")), parentPhone = cell(get(r, "Parent mobile"));
+    const name = cell(get(r, "Student name")), parentName = cell(get(r, "Parent name")), parentPhone = mobileCell(get(r, "Parent mobile"));
     if (!name) errors.push("Student name is missing");
     if (!parentName) errors.push("Parent name is missing");
     const key = phoneKey(parentPhone);
@@ -57,10 +74,10 @@ export function validateImport(records: Record<string, unknown>[], thisYear: num
     if (reg && !validIsoDate(reg)) errors.push("Registration date must be a real date");
     const statusText = cell(get(r, "Status"));
     const status = statusText ? statusOf(statusText) : "ACTIVE";
-    if (!status) errors.push(`Unknown status “${statusText}”`);
+    if (!status) errors.push(`Unknown status “${statusText}” (use ${Object.values(STATUS_LABELS).join(", ")})`);
     const marketingText = cell(get(r, "Marketing permission"));
     const marketing = marketingText ? marketingOf(marketingText) : "NOT_ALLOWED";
-    if (!marketing) errors.push(`Unknown marketing permission “${marketingText}”`);
+    if (!marketing) errors.push(`Unknown marketing permission “${marketingText}” (use Yes or No)`);
     const genderText = cell(get(r, "Gender")).toLowerCase();
     const gender = !genderText ? null : ["m", "male", "lelaki"].includes(genderText) ? "MALE" : ["f", "female", "perempuan"].includes(genderText) ? "FEMALE" : null;
     if (genderText && !gender) warnings.push("Gender not recognised; left blank");

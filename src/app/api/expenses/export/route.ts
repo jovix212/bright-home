@@ -3,7 +3,7 @@ import * as XLSX from "xlsx";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { getCurrentUser, hasPermission } from "@/lib/auth";
-import { getOrgSettings, appIdentity } from "@/lib/org";
+import { getOrgSettingsWithoutLogo, appIdentity } from "@/lib/org";
 import { featureDisabledResponse } from "@/config/feature-guards";
 import { isValidDateInput, parseDateRange } from "@/lib/date-range";
 import { spreadsheetText } from "@/lib/spreadsheet";
@@ -96,7 +96,7 @@ export async function GET(req: NextRequest) {
   // Sanitize: the label lands in the Content-Disposition header.
   const label = (searchParams.get("label") || "All").replace(/[^\w.-]+/g, "_");
   // Filename follows this instance's own branding, not a hardcoded client name.
-  const org = await getOrgSettings();
+  const org = await getOrgSettingsWithoutLogo();
   const prefix = (appIdentity(org).appName.replace(/[^\w.-]+/g, "_") || "Expenses").slice(0, 40);
   const filename = `${prefix}_Expenses_${label}.xlsx`;
 

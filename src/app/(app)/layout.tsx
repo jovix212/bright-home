@@ -3,7 +3,7 @@ import { logout } from "@/app/actions/auth";
 import { Sidebar } from "@/components/Sidebar";
 import { Toast } from "@/components/Toast";
 import { readFlash } from "@/lib/flash";
-import { getOrgSettings, appIdentity } from "@/lib/org";
+import { getOrgSettingsWithoutLogo, appIdentity } from "@/lib/org";
 import { prisma } from "@/lib/db";
 import { FEATURES } from "@/config/features";
 import { Suspense } from "react";
@@ -27,7 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const canRecordPayments = FEATURES.studentAccounts && user.role !== "TEACHER" && await hasPermission(user, "account.manage");
   const canSendAnnouncements = FEATURES.announcements && user.role !== "TEACHER" && await hasPermission(user, "announcement.send");
   const flash = await readFlash();
-  const org = await getOrgSettings();
+  const org = await getOrgSettingsWithoutLogo();
   const { appName, appInitials } = appIdentity(org);
   return (
     <div className="bh-app-shell flex h-screen overflow-hidden bg-[var(--background)]">

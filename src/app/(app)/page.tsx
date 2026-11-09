@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getPermissionsForUser, requireUser } from "@/lib/auth";
 import { formatRM, formatDateShort, formatBillingMonth, statusLabel } from "@/lib/format";
-import { getOrgSettings } from "@/lib/org";
+import { getOrgSettingsWithoutLogo } from "@/lib/org";
 import { parseDateRange } from "@/lib/date-range";
 import { FEATURES } from "@/config/features";
 import { PageHeader } from "@/components/PageHeader";
@@ -41,7 +41,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const visible = { invoicing: FEATURES.invoicing, students: FEATURES.students, expenses: FEATURES.expenses, outreach: FEATURES.outreach && allowed("outreach.view") };
   const tasks = todayWorkspaceLinks({ role: user.role, keys, features: FEATURES, month });
   const range = todayMonthRange(month), monthDates = parseDateRange(range.from, range.to);
-  const org = await getOrgSettings();
+  const org = await getOrgSettingsWithoutLogo();
   const now = new Date();
   const windowEnd = new Date(+now + org.attentionDays * 86_400_000);
   const outreachDates = parseDateRange(ofrom, oto);

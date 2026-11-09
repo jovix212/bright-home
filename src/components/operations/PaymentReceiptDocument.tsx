@@ -1,13 +1,17 @@
 import { formatBillingMonth, formatRM, formatDateShort } from "@/lib/format";
 import type { PaymentReceipt } from "@/lib/payment-receipt";
 
-type Org = { name: string; address: string; phone: string; email: string };
+type Org = { name: string; address: string; phone: string; email: string; logoUrl?: string | null };
 
 /** The payment receipt, shared by the staff page and the parent link. Layout unchanged from the original staff receipt. */
 export function PaymentReceiptDocument({ receipt, org }: { receipt: PaymentReceipt; org: Org }) {
   const several = receipt.students.length > 1;
   return <article className="bh-print-area bh-paper ops-report ops-card p-6 sm:p-10 space-y-6 max-w-3xl mx-auto">
-    <header><p className="text-lg font-semibold">{org.name}</p><p className="ops-note whitespace-pre-line">{org.address}</p><p className="ops-note">{org.phone} · {org.email}</p></header>
+    <header className="flex items-start gap-4">
+      {/* eslint-disable-next-line @next/next/no-img-element -- a data: URL logo, printed as uploaded */}
+      {org.logoUrl ? <img src={org.logoUrl} alt="" style={{ width: 110, height: 80, objectFit: "contain", objectPosition: "left center", flexShrink: 0 }} /> : null}
+      <div className="min-w-0"><p className="text-lg font-semibold">{org.name}</p><p className="ops-note whitespace-pre-line">{org.address}</p><p className="ops-note">{[org.phone, org.email].filter(Boolean).join(" · ")}</p></div>
+    </header>
     <div className="flex flex-wrap justify-between gap-4 border-y border-border py-5">
       <div><h1 className="text-2xl font-semibold">Payment receipt</h1><p className="ops-note mt-2">Receipt no. {receipt.number}</p></div>
       <div className="text-sm"><p>{formatDateShort(receipt.receivedAt)}</p><p className="mt-1">Paid by {receipt.paidBy}</p></div>

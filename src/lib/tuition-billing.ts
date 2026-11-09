@@ -6,6 +6,7 @@ import { FEATURES } from "@/config/features";
 import { applyAvailableStudentCredit } from "./student-accounts";
 import { postInvoice } from "./accounting";
 import { writeAudit, auditMoney } from "./audit-log";
+import { INVOICE_START } from "./lifecycles";
 
 export type SubjectLine = {
   description: string; unitPrice: number; quantity: number; amount: number;
@@ -95,7 +96,7 @@ export async function issueMonthly(input: {
         const invoice = await tx.invoice.create({ data: {
           studentId: input.studentId, billingMonth: input.month, number: invoiceCounter,
           issueDate: input.issueDate, dueDate: input.dueDate, notes: input.notes,
-          createdById: input.userId, status: "SENT",
+          createdById: input.userId, status: INVOICE_START.monthly,
           items: { create: [
             ...preview.lines.map((line, sortOrder) => ({ ...line, kind: "SUBJECT", sortOrder })),
             ...extras.map((line, i) => ({ ...line, kind: "MISC", sortOrder: preview.lines.length + i })),

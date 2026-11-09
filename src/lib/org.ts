@@ -15,6 +15,19 @@ export async function getOrgSettings() {
 }
 
 /**
+ * The same settings without the logo. The logo is stored inline and can be a few MB, so pages that never
+ * print it (the app frame on every page, exports, the Counter) skip reading it.
+ */
+export async function getOrgSettingsWithoutLogo() {
+  return prisma.orgSettings.upsert({
+    where: { id: 1 },
+    update: {},
+    create: { id: 1 },
+    omit: { logoUrl: true },
+  });
+}
+
+/**
  * Branding for the app chrome (sidebar), as opposed to the branding that prints
  * on documents.
  *

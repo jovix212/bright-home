@@ -1,3 +1,4 @@
+import { myDay } from "./malaysia-date";
 import { validMonth } from "./tuition-calculation";
 import type { NavigationFeatures } from "./workspace-navigation";
 
@@ -49,7 +50,7 @@ export function todayMonthRange(month: string) {
 
 /** Due labels compare Malaysia calendar days, not elapsed hours or server timezone. */
 export function todayDueLabel(due: Date, today: string) {
-  const dueDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(due);
+  const dueDay = myDay(due);
   const days = Math.round((Date.parse(`${dueDay}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
   return { overdue: days < 0, text: days < 0 ? `${Math.abs(days)}d overdue` : days === 0 ? "Due today" : `Due in ${days}d` };
 }

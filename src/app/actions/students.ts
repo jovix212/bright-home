@@ -19,8 +19,9 @@ import { assertTeacherEditable } from "@/lib/teacher-service";
 import { nextStudentCodeNumber, formatStudentCode } from "@/lib/student-code";
 import {
   STUDENT_FIELD_LABELS, diffFields, findDuplicateStudents, isCurrentStatus, isMarketingStatus, isStudentStatus,
-  phoneKey, resolveBirthYear, statusLabel, transitionLabel, validIsoDate, GENDERS,
+  phoneKey, resolveBirthYear, statusLabel, studentMoveProblem, transitionLabel, validIsoDate, GENDERS,
 } from "@/lib/student-lifecycle";
+import { ATTENDED_STATUSES } from "@/lib/attendance";
 
 const optional = z.string().optional().default("").transform((v) => v.trim() || null);
 const studentSchema = z.object({
@@ -199,7 +200,9 @@ export async function changeStudentStatus(
       const locked = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Student" WHERE "id" = ${id} FOR UPDATE`;
       if (!locked.length) throw new Error("Student not found.");
       const student = await tx.student.findUniqueOrThrow({ where: { id } });
-      if (student.status === to) throw new Error(`This student is already ${statusLabel(to).toLowerCase()}.`);
+      const attended = await tx.attendanceRecord.count({ where: { studentId: id, status: { in: [...ATTENDED_STATUSES] }, session: { status: "HELD" } } }) > 0;
+      const problem = studentMoveProblem(student.status, to, attended);
+      if (problem) throw new Error(problem);
       let ended = 0;
       if (endSubjects && !isCurrentStatus(to)) {
         const enrollments = await tx.studentEnrollment.findMany({ where: { studentId: id, startMonth: { lt: stopMonth }, OR: [{ endMonth: null }, { endMonth: { gt: stopMonth } }] }, include: { teachingAssignments: true } });

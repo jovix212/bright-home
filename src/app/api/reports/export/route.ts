@@ -6,14 +6,14 @@ import { NextResponse } from "next/server";
 import { parseReport, buildTuitionReport } from "@/lib/tuition-reports";
 import { reportAccess } from "@/lib/report-access";
 import { spreadsheetText } from "@/lib/spreadsheet";
-import { getOrgSettings, appIdentity } from "@/lib/org";
+import { getOrgSettingsWithoutLogo, appIdentity } from "@/lib/org";
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   let input; try { input = parseReport(params); } catch (error) { return new NextResponse(error instanceof Error ? error.message : "Invalid report", { status: 400 }); }
   const denied = await reportAccess(input, true); if (denied) return new NextResponse(denied === 401 ? "Unauthorized" : "Forbidden", { status: denied });
   const format = params.get("format") || "xlsx";
   if (!["xlsx", "csv", "pdf"].includes(format)) return new NextResponse("Choose Excel, CSV or PDF.", { status: 400 });
-  const [report, org] = await Promise.all([buildTuitionReport(input), getOrgSettings()]);
+  const [report, org] = await Promise.all([buildTuitionReport(input), getOrgSettingsWithoutLogo()]);
   const trend = reportTrend(report, input);
   const metadata = [["Organisation", org.name], ["Report", report.title], ["Service month", report.month], ["Scope", report.scope], ["Comparison", report.comparison], ["Generated at (UTC)", report.generatedAt], ...report.basis.map((b, i) => [`Basis ${i + 1}`, b])];
   const metrics = [["Measure", "Value", "Unit", "Change", "Change (%)"], ...report.metrics.map(m => [m.label, m.value, m.money ? "RM" : "Count", m.change ?? null, m.percent ?? null])];

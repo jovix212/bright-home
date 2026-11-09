@@ -54,6 +54,7 @@ async function main() {
   const { reconcileLedger } = await import("../src/lib/accounting-check");
   const { writeAudit } = await import("../src/lib/audit-log");
   const { monthLabel } = await import("../src/lib/telegram");
+  const { INVOICE_START } = await import("../src/lib/lifecycles");
 
   try {
     const [students, teachers, invoices] = await Promise.all([prisma.student.count(), prisma.teacher.count(), prisma.invoice.count()]);
@@ -178,7 +179,7 @@ async function main() {
       let counter = (await tx.orgSettings.findUniqueOrThrow({ where: { id: 1 } })).invoiceCounter;
       for (const u of plan.unpaid) {
         counter += 1;
-        const invoice = await tx.invoice.create({ data: { number: counter, studentId: studentIds.get(u.studentKey)!, billingMonth: u.month, issueDate: opening, status: "SENT",
+        const invoice = await tx.invoice.create({ data: { number: counter, studentId: studentIds.get(u.studentKey)!, billingMonth: u.month, issueDate: opening, status: INVOICE_START.opening,
           notes: ["Brought forward from the old records", u.note].filter(Boolean).join(" · "), createdById: actor.id,
           items: { create: [{ description: `Fees for ${monthLabel(u.month)} (brought forward)`, unitPrice: u.amount, quantity: 1, amount: u.amount, kind: OPENING_KIND, sortOrder: 0 }] } } });
         await postInvoice(tx, invoice.id);

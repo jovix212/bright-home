@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { requireAdmin } from "@/lib/auth";
 import { updateOrgSettings } from "@/app/actions/settings";
+import { OrgSettingsForm } from "./OrgSettingsForm";
 import { getOrgSettings, appIdentity } from "@/lib/org";
 
 export default async function OrgSettingsPage() {
@@ -10,7 +11,7 @@ export default async function OrgSettingsPage() {
   const hasLogo = org.logoUrl && org.logoUrl.length > 0;
 
   return (
-    <form action={updateOrgSettings} className="space-y-5">
+    <OrgSettingsForm action={updateOrgSettings}>
 
       {/* ── Logo upload ── */}
       <Section title="Business logo">
@@ -151,13 +152,7 @@ export default async function OrgSettingsPage() {
         </div>
       </Section>
 
-      <button
-        type="submit"
-        className="px-5 py-2.5 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white text-sm font-medium transition"
-      >
-        Save all settings
-      </button>
-    </form>
+    </OrgSettingsForm>
   );
 }
 

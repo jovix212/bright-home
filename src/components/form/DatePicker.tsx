@@ -1,5 +1,6 @@
 "use client";
 
+import { myDay } from "@/lib/malaysia-date";
 import { useState, type SelectHTMLAttributes } from "react";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -17,7 +18,7 @@ type Props = {
 };
 
 function PeriodPicker({ label, name, value, defaultValue = "", onChange, required = false, disabled, className = "", date, past = false }: Props & { date: boolean }) {
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const today = myDay();
   const [internal, setInternal] = useState(defaultValue);
   const [draftYear, setDraftYear] = useState(today.slice(0, 4));
   const [draftMonth, setDraftMonth] = useState(past ? "" : today.slice(5, 7));

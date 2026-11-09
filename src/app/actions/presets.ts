@@ -43,7 +43,7 @@ export async function createPreset(
 
   await setFlash(`Preset "${d.description}" added`);
   revalidatePath("/settings/presets");
-  redirect("/settings/presets");
+  return { status: "idle" };
 }
 
 export async function updatePreset(

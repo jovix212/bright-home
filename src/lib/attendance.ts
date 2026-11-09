@@ -3,6 +3,8 @@
 export const ATTENDANCE_STATUSES = ["PRESENT", "LATE", "ABSENT", "EXCUSED"] as const;
 export type AttendanceStatus = typeof ATTENDANCE_STATUSES[number];
 export const ATTENDANCE_LABELS: Record<AttendanceStatus, string> = { PRESENT: "Present", LATE: "Late", ABSENT: "Absent", EXCUSED: "Excused" };
+/** Marks that mean the student came to the class. */
+export const ATTENDED_STATUSES: readonly AttendanceStatus[] = ["PRESENT", "LATE"];
 
 export const SESSION_KINDS = ["REGULAR", "REPLACEMENT", "RESCHEDULED", "SPECIAL"] as const;
 export type SessionKind = typeof SESSION_KINDS[number];
@@ -23,6 +25,6 @@ export function attendanceSummary(records: { status: string; date: string }[]) {
   const count = (s: AttendanceStatus) => records.filter(r => r.status === s).length;
   const present = count("PRESENT"), late = count("LATE"), absent = count("ABSENT"), excused = count("EXCUSED");
   const attended = present + late, counted = attended + absent;
-  const lastAttended = records.filter(r => r.status === "PRESENT" || r.status === "LATE").map(r => r.date).sort().at(-1) ?? null;
+  const lastAttended = records.filter(r => (ATTENDED_STATUSES as readonly string[]).includes(r.status)).map(r => r.date).sort().at(-1) ?? null;
   return { total: records.length, present, late, absent, excused, attended, rate: counted ? Math.round(attended / counted * 1000) / 10 : null, lastAttended };
 }

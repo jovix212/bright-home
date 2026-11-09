@@ -4,11 +4,12 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import ts from "typescript";
 import { runInNewContext } from "node:vm";
+import * as malaysiaDate from '../src/lib/malaysia-date.ts';
 const nativeRequire = createRequire(import.meta.url);
 function load(path, mocks = {}) {
   const m = { exports: {} };
   const js = ts.transpileModule(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
-  runInNewContext(js, { module: m, exports: m.exports, URLSearchParams, FormData, Date, Error, require: key => key === "@/lib/accounting" ? { postInvoice: async () => {}, postPayment: async () => {}, postAllocation: async () => {}, postStatement: async () => {}, postAdjustment: async () => {}, postSettlement: async () => {}, postHandover: async () => {}, postExpense: async () => {}, removeSource: async () => {}, SOURCES: {} } : key === "@/lib/password-policy" ? load("src/lib/password-policy.ts") : key === "@/lib/audit-log" && !(key in mocks) ? load("src/lib/audit-log.ts") : key === "@/lib/db" && !(key in mocks) ? { prisma: {} } : ["@/lib/teacher-commission", "@/lib/teacher-pay-arrangement"].includes(key) ? load(key.replace("@/", "src/") + ".ts", { "./teacher-service": mocks["@/lib/teacher-service"], "./tuition-calculation": tuition }) : key in mocks ? mocks[key] : nativeRequire(key) });
+  runInNewContext(js, { module: m, exports: m.exports, URLSearchParams, FormData, Date, Error, require: key => /malaysia-date$/.test(key) ? malaysiaDate : key === "@/lib/accounting" ? { postInvoice: async () => {}, postPayment: async () => {}, postAllocation: async () => {}, postStatement: async () => {}, postAdjustment: async () => {}, postSettlement: async () => {}, postHandover: async () => {}, postExpense: async () => {}, removeSource: async () => {}, SOURCES: {} } : key === "@/lib/password-policy" ? load("src/lib/password-policy.ts") : key === "@/lib/audit-log" && !(key in mocks) ? load("src/lib/audit-log.ts") : key === "@/lib/db" && !(key in mocks) ? { prisma: {} } : ["@/lib/teacher-commission", "@/lib/teacher-pay-arrangement"].includes(key) ? load(key.replace("@/", "src/") + ".ts", { "./teacher-service": mocks["@/lib/teacher-service"], "./tuition-calculation": tuition }) : key in mocks ? mocks[key] : nativeRequire(key) });
   return m.exports;
 }
 const tuition = load("src/lib/tuition-calculation.ts");

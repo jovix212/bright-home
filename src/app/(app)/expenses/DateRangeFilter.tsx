@@ -1,4 +1,5 @@
 "use client";
+import { myDay } from "@/lib/malaysia-date";
 import { DatePicker } from "@/components/form/DatePicker";
 
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
@@ -31,7 +32,7 @@ export function DateRangeFilter({
 
   // One-click ranges for the questions staff usually ask.
   function quickRange(offset: number) {
-    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const today = myDay();
     const d = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 + offset, 1);
     const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0");
     const last = new Date(y, d.getMonth() + 1, 0).getDate();

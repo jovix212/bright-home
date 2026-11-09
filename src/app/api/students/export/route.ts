@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { prisma } from "@/lib/db";
 import { getCurrentUser, hasPermission } from "@/lib/auth";
-import { getOrgSettings, appIdentity } from "@/lib/org";
+import { getOrgSettingsWithoutLogo, appIdentity } from "@/lib/org";
 import { featureDisabledResponse } from "@/config/feature-guards";
 import { spreadsheetText } from "@/lib/spreadsheet";
 import { parseStudentFilters, studentWhere } from "@/lib/student-filters";
@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
     XLSX.utils.book_append_sheet(wb, ws, "Students");
   }
   const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
-  const org = await getOrgSettings();
+  const org = await getOrgSettingsWithoutLogo();
   const prefix = (appIdentity(org).appName.replace(/[^\w.-]+/g, "_") || "Students").slice(0, 40);
   const label = [filters.status, filters.birthYear, filters.level].filter(Boolean).join("_").replace(/[^\w.-]+/g, "_") || "All";
   return new NextResponse(buf, { headers: {

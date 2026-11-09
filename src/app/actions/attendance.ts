@@ -9,6 +9,7 @@ import { ATTENDANCE_LABELS, isAttendanceStatus, isSessionKind, validTime } from 
 import { validIsoDate } from "@/lib/student-lifecycle";
 import { writeAudit } from "@/lib/audit";
 import { setFlash } from "@/lib/flash";
+import { CLASS, canMove } from "@/lib/lifecycles";
 
 type State = ContextMutationState<{ sessionId: string }>;
 
@@ -64,7 +65,8 @@ export async function saveAttendance(_prev: State, form: FormData): Promise<Stat
   let ctx;
   try { ctx = await loadSessionFor(sessionId); } catch (e) { return { status: "error", message: (e as Error).message }; }
   const { actor, session } = ctx;
-  if (session.status === "CANCELLED") return { status: "error", message: "This class was cancelled. Restore it before marking attendance." };
+  const cancelledMessage = "This class was cancelled. Restore it before marking attendance.";
+  if (!canMove(CLASS.cancel, session.status)) return { status: "error", message: cancelledMessage };
   const roster = await sessionRoster(session.teacherId, session.feePlanId, session.date);
   const existing = await prisma.attendanceRecord.findMany({ where: { sessionId } });
   const allowed = new Map(roster.map(r => [r.studentId, r.enrollmentId as string | null]));
@@ -82,7 +84,10 @@ export async function saveAttendance(_prev: State, form: FormData): Promise<Stat
   const changed = marks.filter(m => before.has(m.studentId) && before.get(m.studentId) !== m.status);
   const reason = String(form.get("changeReason") ?? "").trim().slice(0, 300) || null;
   const label = (v: string | undefined) => (v && isAttendanceStatus(v) ? ATTENDANCE_LABELS[v] : v ?? "");
-  await prisma.$transaction(async tx => {
+  const saved = await prisma.$transaction(async tx => {
+    // Checked again here: the class may have been cancelled since the page loaded.
+    const [live] = await tx.$queryRaw<{ status: string }[]>`SELECT "status" FROM "ClassSession" WHERE "id" = ${sessionId} FOR UPDATE`;
+    if (!live || !canMove(CLASS.cancel, live.status)) return false;
     for (const m of marks) await tx.attendanceRecord.upsert({
       where: { sessionId_studentId: { sessionId, studentId: m.studentId } },
       create: { sessionId, studentId: m.studentId, enrollmentId: allowed.get(m.studentId) ?? null, status: m.status, note: m.note, markedById: actor.user.id },
@@ -91,7 +96,9 @@ export async function saveAttendance(_prev: State, form: FormData): Promise<Stat
     for (const m of changed) await writeAudit(tx, { entity: "Attendance", entityId: sessionId, studentId: m.studentId, action: "UPDATE",
       summary: `Changed attendance for ${session.date}`,
       changes: [{ field: "status", label: "Attendance", from: label(before.get(m.studentId)), to: label(m.status) }], reason, actor: actor.user });
+    return true;
   });
+  if (!saved) return { status: "error", message: cancelledMessage };
   revalidatePath(`/attendance/${sessionId}`);
   revalidatePath("/attendance");
   return { status: "success", result: { sessionId } };
@@ -102,11 +109,14 @@ export async function setSessionCancelled(form: FormData) {
   const cancel = form.get("cancel") === "yes";
   const reason = String(form.get("reason") ?? "").trim().slice(0, 300);
   const { actor, session } = await loadSessionFor(sessionId);
-  await prisma.$transaction(async tx => {
-    await tx.classSession.update({ where: { id: session.id }, data: { status: cancel ? "CANCELLED" : "HELD", note: cancel && reason ? reason : session.note } });
-    await writeAudit(tx, { entity: "ClassSession", entityId: session.id, action: cancel ? "CANCEL" : "RESTORE", summary: `${cancel ? "Cancelled" : "Restored"} class on ${session.date}`, reason: reason || null, actor: actor.user });
+  const move = cancel ? CLASS.cancel : CLASS.restore;
+  // A page opened before someone else cancelled or restored the class must not log the same change twice.
+  const moved = await prisma.$transaction(async tx => {
+    const { count } = await tx.classSession.updateMany({ where: { id: session.id, status: { in: [...move.from] } }, data: { status: move.to, note: cancel && reason ? reason : session.note } });
+    if (count) await writeAudit(tx, { entity: "ClassSession", entityId: session.id, action: cancel ? "CANCEL" : "RESTORE", summary: `${cancel ? "Cancelled" : "Restored"} class on ${session.date}`, reason: reason || null, actor: actor.user });
+    return count > 0;
   });
-  await setFlash(cancel ? "Class marked as cancelled" : "Class restored", "info");
+  await setFlash(!moved ? (cancel ? "This class was already cancelled" : "This class was already restored") : cancel ? "Class marked as cancelled" : "Class restored", "info");
   revalidatePath("/attendance");
   redirect(`/attendance/${session.id}`);
 }

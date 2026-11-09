@@ -1,14 +1,14 @@
 import { prisma } from "./db";
-import { getOrgSettings, appIdentity } from "./org";
+import { getOrgSettingsWithoutLogo, appIdentity } from "./org";
 import { auditAfterCommit, type AuditActor } from "./audit-log";
 import { eligibleMonth } from "./tuition-calculation";
 import { previewMonthlyBatch } from "./tuition-billing";
 import { sendTelegram, renderMonthlyMessage, joinUrl, type TelegramResult } from "./telegram";
+import { ANNOUNCEMENT, ANNOUNCEMENT_START, ANNOUNCEMENT_STUCK_MS } from "./lifecycles";
 
 export const MONTHLY = "MONTHLY_INVOICES";
 export const GENERAL = "GENERAL";
 /** A post still "sending" after this long was interrupted and may be retried. */
-const STUCK_MS = 5 * 60 * 1000;
 
 export function telegramToken() {
   return process.env.TELEGRAM_BOT_TOKEN?.trim() ?? "";
@@ -16,7 +16,7 @@ export function telegramToken() {
 
 /** What the screens need to know. Never includes the token itself. */
 export async function telegramSetup() {
-  const org = await getOrgSettings();
+  const org = await getOrgSettingsWithoutLogo();
   const hasToken = Boolean(telegramToken());
   return {
     hasToken, channel: org.telegramChannel, inviteLink: org.telegramInviteLink,
@@ -54,13 +54,14 @@ export async function monthlyMessage(month: string, origin: string) {
 /** Sends a claimed row and records the outcome on it. Always settles the row. */
 async function deliver(id: string, actor: AuditActor): Promise<TelegramResult> {
   const row = await prisma.announcement.findUniqueOrThrow({ where: { id } });
-  const org = await getOrgSettings();
+  const org = await getOrgSettingsWithoutLogo();
   let result: TelegramResult;
   try { result = await sendTelegram({ token: telegramToken(), channel: org.telegramChannel, text: row.text }); }
   catch { result = { ok: false, error: "Could not reach Telegram. Try again in a few minutes." }; }
-  await prisma.announcement.update({ where: { id }, data: result.ok
-    ? { status: "SENT", messageId: result.messageId, error: null, sentAt: new Date() }
-    : { status: "FAILED", error: result.error } });
+  // Settles only a row still SENDING, so a late result can't overwrite a later outcome.
+  await prisma.announcement.updateMany({ where: { id, status: { in: [...(result.ok ? ANNOUNCEMENT.delivered : ANNOUNCEMENT.failed).from] } }, data: result.ok
+    ? { status: ANNOUNCEMENT.delivered.to, messageId: result.messageId, error: null, sentAt: new Date() }
+    : { status: ANNOUNCEMENT.failed.to, error: result.error } });
   await auditAfterCommit(prisma, { entity: "Announcement", entityId: id, action: result.ok ? "POST" : "POST_FAILED", actor,
     summary: `${row.kind === MONTHLY ? `Monthly invoices announcement${row.billingMonth ? ` (${row.billingMonth})` : ""}` : "Announcement"} ${result.ok ? "posted to Telegram" : "could not be posted"}` });
   return result;
@@ -75,7 +76,7 @@ export async function postAnnouncement(input: { kind: typeof MONTHLY | typeof GE
   try {
     ({ id } = await prisma.announcement.create({ data: {
       kind: input.kind, billingMonth: input.kind === MONTHLY ? input.billingMonth : null, text: input.text,
-      status: "SENDING", sentAt: new Date(), sentById: input.actor?.id ?? null, sentByName: input.byName,
+      status: ANNOUNCEMENT_START, sentAt: new Date(), sentById: input.actor?.id ?? null, sentByName: input.byName,
     } }));
   } catch (error) {
     if ((error as { code?: string }).code === "P2002") return { ok: false, error: "This month has already been announced." };
@@ -86,10 +87,10 @@ export async function postAnnouncement(input: { kind: typeof MONTHLY | typeof GE
 
 /** Re-sends a failed post, or one interrupted mid-send, keeping its wording. */
 export async function retryAnnouncement(id: string, actor: AuditActor): Promise<TelegramResult> {
-  const cutoff = new Date(Date.now() - STUCK_MS);
+  const cutoff = new Date(Date.now() - ANNOUNCEMENT_STUCK_MS);
   const { count } = await prisma.announcement.updateMany({
     where: { id, OR: [{ status: "FAILED" }, { status: "SENDING", sentAt: { lt: cutoff } }] },
-    data: { status: "SENDING", error: null, sentAt: new Date() },
+    data: { status: ANNOUNCEMENT.retry.to, error: null, sentAt: new Date() },
   });
   if (!count) return { ok: false, error: "This post is already sent or being sent." };
   return deliver(id, actor);

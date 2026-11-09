@@ -7,7 +7,7 @@ import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
 import { writeAudit } from "@/lib/audit";
 import { currentDate } from "@/lib/teacher-calculation";
-import { validateImport, type ImportRow } from "@/lib/student-import";
+import { readSpreadsheet, validateImport, type ImportRow } from "@/lib/student-import";
 import { findDuplicateStudents, isCurrentStatus } from "@/lib/student-lifecycle";
 import { nextStudentCodeNumber, formatStudentCode } from "@/lib/student-code";
 
@@ -25,7 +25,7 @@ async function readRows(form: FormData) {
   if (!(file instanceof File) || !file.size) throw new Error("Choose the filled-in Excel template.");
   if (file.size > 2.5 * 1024 * 1024) throw new Error("The file is larger than 2.5 MB. Split it into smaller files.");
   const buffer = Buffer.from(await file.arrayBuffer());
-  const wb = XLSX.read(buffer, { type: "buffer", cellDates: true });
+  const wb = readSpreadsheet(buffer, XLSX.read) as XLSX.WorkBook;
   const sheet = wb.Sheets["Students"] ?? wb.Sheets[wb.SheetNames[0]];
   const records = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "", raw: true });
   const result = validateImport(records, Number(currentDate().slice(0, 4)));
@@ -74,6 +74,6 @@ export async function commitStudentImport(_prev: ImportPreview, form: FormData):
       return ready.length;
     }, { timeout: 120000, maxWait: 15000 });
     revalidatePath("/students");
-    return { status: "done", imported, message: `${imported} students imported. ${rows.length - imported} rows were skipped.` };
+    return { status: "done", imported, message: `${imported} student${imported === 1 ? "" : "s"} imported. ${rows.length - imported === 1 ? "1 row was" : `${rows.length - imported} rows were`} skipped.` };
   } catch (e) { return { status: "error", message: e instanceof Error ? e.message : "Import failed. Nothing was saved." }; }
 }

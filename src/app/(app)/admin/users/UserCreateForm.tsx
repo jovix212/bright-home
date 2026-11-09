@@ -1,8 +1,7 @@
 "use client";
 
-import { useActionState } from "react";
+import { submitKeepingInput, useSavedAction } from "@/components/form/useSavedAction";
 import { createUser } from "@/app/actions/users";
-import { idleState } from "@/lib/forms";
 import { SubmitButton } from "@/components/form/SubmitButton";
 import { FieldError } from "@/components/form/FieldError";
 import { FormError } from "@/components/form/FormError";
@@ -13,11 +12,11 @@ const inputCls =
   "ops-field";
 
 export function UserCreateForm() {
-  const [state, formAction] = useActionState(createUser, idleState);
+  const [state, formAction, pending] = useSavedAction(createUser);
   const errors = state.status === "error" ? state.fieldErrors ?? {} : {};
 
   return (
-    <form action={formAction} className="rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
+    <form key={state.saves} action={formAction} onSubmit={submitKeepingInput(formAction, pending)} className="rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] p-5 space-y-3">
       <FormError message={state.status === "error" ? state.message : undefined} />
       {FEATURES.teachers && <p className="text-sm text-muted">Adding a teacher? <Link className="ops-link" href="/teachers?add=1#add-teacher">Set up the teacher and optional sign-in together</Link>.</p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -49,6 +48,7 @@ export function UserCreateForm() {
         </div>
       </div>
       <SubmitButton
+        pending={pending}
         pendingLabel="Creating…"
         className="ops-button-primary"
       >

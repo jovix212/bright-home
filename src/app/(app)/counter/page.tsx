@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { requireUser, hasPermission } from "@/lib/auth";
 import { FEATURES } from "@/config/features";
 import { prisma } from "@/lib/db";
-import { getOrgSettings } from "@/lib/org";
+import { getOrgSettingsWithoutLogo } from "@/lib/org";
 import { PageHeader } from "@/components/PageHeader";
 import { CounterPayment } from "@/components/counter/CounterPayment";
 import { findFamilies, familySlip, weekTakings, familiesTwoMonthsBehind, serviceMonth } from "@/lib/counter";
@@ -28,7 +28,7 @@ export default async function CounterPage({ searchParams }: { searchParams: Prom
   const familyKey = sp.family || (results.length === 1 ? results[0].key : null);
   const [slip, week, behind, teachers, org] = await Promise.all([
     familyKey ? familySlip(familyKey) : null, weekTakings(), familiesTwoMonthsBehind(),
-    prisma.teacher.findMany({ where: { OR: [{ endMonth: null }, { endMonth: { gt: currentMonth() } }] }, select: { id: true, name: true }, orderBy: { name: "asc" } }), getOrgSettings(),
+    prisma.teacher.findMany({ where: { OR: [{ endMonth: null }, { endMonth: { gt: currentMonth() } }] }, select: { id: true, name: true }, orderBy: { name: "asc" } }), getOrgSettingsWithoutLogo(),
   ]);
   const open = slip ? (await prisma.invoice.findMany({ where: { studentId: { in: slip.children.map(c => c.id) }, status: { notIn: ["DRAFT", "PAID"] } }, include: { items: true, allocations: true, student: { select: { name: true } } } }))
     .map(i => ({ id: i.id, studentId: i.studentId, studentName: i.student.name, month: serviceMonth(i.billingMonth, i.issueDate), issueDate: i.issueDate.toISOString(), due: invoiceBalance(i).due })).filter(i => i.due > 0) : [];

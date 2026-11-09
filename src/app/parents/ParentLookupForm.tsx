@@ -1,5 +1,6 @@
 "use client";
 
+import { submitKeepingInput } from "@/components/form/useSavedAction";
 import { useActionState, useState } from "react";
 import { startParentLookup, type ParentLookupState } from "@/app/actions/parent-lookup";
 
@@ -7,7 +8,7 @@ export function ParentLookupForm() {
   const [state, action, pending] = useActionState<ParentLookupState, FormData>(startParentLookup, {});
   // Kept in state so a failed try doesn't wipe what the parent typed.
   const [phone, setPhone] = useState(""), [studentId, setStudentId] = useState("");
-  return <form action={action} className="parent-lookup-form">
+  return <form action={action} onSubmit={submitKeepingInput(action, pending)} className="parent-lookup-form">
     <label className="ops-label">Mobile number
       <input className="ops-field" name="phone" value={phone} onChange={e => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel" placeholder="e.g. 012-345 6789" maxLength={40} required />
     </label>

@@ -3,6 +3,7 @@
  * Every item is computed from saved records; nothing here writes. Each item is
  * shown only to staff who hold the permission for the page it links to.
  */
+import { myMonth } from "./malaysia-date";
 import { prisma } from "./db";
 import { hasPermission } from "./auth";
 import { formatRM as rm } from "./format";
@@ -18,7 +19,7 @@ import { BEHIND_FILTER, familiesBehind, familyKey } from "./outstanding";
 
 /** Service month of a manual invoice: its issue month in Malaysian time. */
 export function serviceMonthOf(d: Date) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit" }).format(d).slice(0, 7);
+  return myMonth(d);
 }
 
 export type SettleTone = "danger" | "warning" | "brand" | "info";

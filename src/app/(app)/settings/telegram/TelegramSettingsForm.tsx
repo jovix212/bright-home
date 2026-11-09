@@ -1,5 +1,6 @@
 "use client";
 
+import { myMonth } from "@/lib/malaysia-date";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveTelegramSettings, checkTelegramConnection } from "@/app/actions/announcements";
@@ -17,7 +18,7 @@ export function TelegramSettingsForm({ initial, hasToken, centre, parentsLink, d
   const [saving, startSave] = useTransition();
   const [checking, startCheck] = useTransition();
   const set = <K extends keyof Values>(key: K, value: Values[K]) => { setValues(v => ({ ...v, [key]: value })); setSaved(""); };
-  const thisMonth = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit" }).format(new Date()).slice(0, 7);
+  const thisMonth = myMonth();
   const preview = renderMonthlyMessage(values.template, { centre, month: thisMonth, link: parentsLink });
 
   function save(event: React.FormEvent) {
@@ -37,7 +38,7 @@ export function TelegramSettingsForm({ initial, hasToken, centre, parentsLink, d
     });
   }
 
-  return <form onSubmit={save} className="space-y-5">
+  return <form method="post" onSubmit={save} className="space-y-5">
     <section className="ops-card p-6">
       <div className="ops-form-section">
         <div className="ops-form-section-head"><h3>Channel</h3><p className="ops-note">Where announcements are posted, and the link parents use to join.</p></div>

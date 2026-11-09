@@ -117,7 +117,7 @@ export default async function StudentPage({ params, searchParams }: {
     <PageHeader wide title={student.name}
       subtitle={[student.studentCode, student.chineseName, student.birthYear ? `Born ${student.birthYear}` : null, student.schoolLevel].filter(Boolean).join(" · ") || "Student record"}
       actions={<div className="flex flex-wrap items-center gap-2"><StatusPill status={student.status} />
-        {canLifecycle && staff && <ChangeStatusButton studentId={id} status={student.status} today={currentDate()} nextMonth={shiftMonth(month, 1)} currentSubjects={currentSubjects} action={changeStudentStatus} />}</div>} />
+        {canLifecycle && staff && <ChangeStatusButton studentId={id} status={student.status} today={currentDate()} nextMonth={shiftMonth(month, 1)} currentSubjects={currentSubjects} attended={attendanceStats.attended > 0} action={changeStudentStatus} />}</div>} />
     <div className="ops-page space-y-5">
       {recentChange && <div className="ops-banner" data-tone="info">
         <span className="ops-pill" data-tone="info">Updated</span>

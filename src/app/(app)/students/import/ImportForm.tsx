@@ -11,7 +11,10 @@ export function ImportForm({ preview, commit }: { preview: Action; commit: Actio
   const [previewState, runPreview, previewing] = useActionState(preview, { status: "idle" });
   const [commitState, runCommit, committing] = useActionState(commit, { status: "idle" });
   const [filter, setFilter] = useState<"all" | "issues">("issues");
-  const state = commitState.status !== "idle" ? commitState : previewState;
+  // Which button ran last decides the message shown, so a second file can be previewed and imported after an import.
+  const [lastRun, setLastRun] = useState<"preview" | "commit">("preview");
+  const state = lastRun === "commit" ? commitState : previewState;
+  const imported = lastRun === "commit" && commitState.status === "done";
   const rows = previewState.rows ?? [];
   const shown = filter === "issues" ? rows.filter(r => r.errors.length || r.duplicate || r.warnings.length) : rows;
   const busy = previewing || committing;
@@ -22,13 +25,13 @@ export function ImportForm({ preview, commit }: { preview: Action; commit: Actio
         <div><span className="ops-step-number">2</span><div><p className="font-medium">Choose the filled file</p><p className="ops-note">Up to 2,000 rows per file.</p><input type="file" name="file" accept=".xlsx,.xls,.csv" required className="mt-2 block w-full text-sm" onChange={() => setFilter("issues")} /></div></div>
         <div><span className="ops-step-number">3</span><div><p className="font-medium">Preview, then import</p><p className="ops-note">Nothing is saved until you press Import. Rows with problems or likely duplicates are skipped.</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" className="ops-button-secondary" disabled={busy} onClick={e => { const f = new FormData(e.currentTarget.form!); startTransition(() => runPreview(f)); }}>{previewing ? "Checking…" : "Preview file"}</button>
-            {previewState.status === "preview" && (previewState.counts?.ready ?? 0) > 0 && commitState.status !== "done" &&
-              <button type="button" className="ops-button-primary" disabled={busy} onClick={e => { const f = new FormData(e.currentTarget.form!); f.set("fingerprint", previewState.fingerprint ?? ""); startTransition(() => runCommit(f)); }}>{committing ? "Importing…" : `Import ${previewState.counts!.ready} students`}</button>}
+            <button type="button" className="ops-button-secondary" disabled={busy} onClick={e => { const f = new FormData(e.currentTarget.form!); setLastRun("preview"); startTransition(() => runPreview(f)); }}>{previewing ? "Checking…" : "Preview file"}</button>
+            {previewState.status === "preview" && (previewState.counts?.ready ?? 0) > 0 && !imported &&
+              <button type="button" className="ops-button-primary" disabled={busy} onClick={e => { const f = new FormData(e.currentTarget.form!); f.set("fingerprint", previewState.fingerprint ?? ""); setLastRun("commit"); startTransition(() => runCommit(f)); }}>{committing ? "Importing…" : `Import ${previewState.counts!.ready} student${previewState.counts!.ready === 1 ? "" : "s"}`}</button>}
           </div></div></div>
       </div>
       {state.status === "error" && <p role="alert" className="ops-error">{state.message}</p>}
-      {commitState.status === "done" && <div className="ops-banner" data-tone="info"><span className="ops-pill" data-tone="success">Done</span><span className="flex-1">{commitState.message}</span><Link className="ops-link" href="/students?status=current">Open students</Link></div>}
+      {imported && <div className="ops-banner" data-tone="info"><span className="ops-pill" data-tone="success">Done</span><span className="flex-1">{commitState.message}</span><Link className="ops-link" href="/students?status=current">Open students</Link></div>}
     </section>
     {previewState.status === "preview" && <section className="ops-card overflow-hidden">
       <div className="ops-card-title"><span>Preview · {rows.length} rows</span>

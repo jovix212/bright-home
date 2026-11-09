@@ -4,7 +4,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { getCurrentUser, hasPermission } from "@/lib/auth";
 import { isValidDateInput, parseDateRange } from "@/lib/date-range";
-import { getOrgSettings, appIdentity } from "@/lib/org";
+import { getOrgSettingsWithoutLogo, appIdentity } from "@/lib/org";
 import { outreachStatusLabel, OUTREACH_STATUSES, type OutreachStatus } from "@/lib/outreach";
 import { featureDisabledResponse } from "@/config/feature-guards";
 import { spreadsheetText } from "@/lib/spreadsheet";
@@ -98,7 +98,7 @@ export async function GET(request: NextRequest) {
 
   const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
   const label = (searchParams.get("label") || "All").replace(/[^\w.-]+/g, "_");
-  const org = await getOrgSettings();
+  const org = await getOrgSettingsWithoutLogo();
   const prefix = (appIdentity(org).appName.replace(/[^\w.-]+/g, "_") || "Outreach").slice(0, 40);
 
   return new NextResponse(buffer, {

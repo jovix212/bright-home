@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { getOrgSettings, appIdentity } from "@/lib/org";
+import { getOrgSettingsWithoutLogo, appIdentity } from "@/lib/org";
 import { APP_DESCRIPTOR } from "@/config/app";
 import { LoginForm } from "./LoginForm";
 
@@ -8,7 +8,7 @@ export default async function LoginPage() {
   const user = await getCurrentUser();
   if (user) redirect("/");
 
-  const { appName, appInitials } = appIdentity(await getOrgSettings());
+  const { appName, appInitials } = appIdentity(await getOrgSettingsWithoutLogo());
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 bg-[var(--background)]">

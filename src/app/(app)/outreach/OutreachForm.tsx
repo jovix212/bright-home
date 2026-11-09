@@ -1,4 +1,5 @@
 "use client";
+import { submitKeepingInput } from "@/components/form/useSavedAction";
 import { DatePicker } from "@/components/form/DatePicker";
 
 import Link from "next/link";
@@ -41,7 +42,7 @@ export function OutreachForm({
   initial?: InitialOutreach;
   submitLabel?: string;
 }) {
-  const [state, formAction] = useActionState(action, idleState);
+  const [state, formAction, pending] = useActionState(action, idleState);
   const errors = state.status === "error" ? state.fieldErrors ?? {} : {};
   const inputClass =
     "w-full px-3 py-2 rounded-xl ring-1 ring-[var(--border)] bg-[var(--surface)] focus:ring-2 focus:ring-[var(--brand)] outline-none text-sm text-[var(--foreground)] transition";
@@ -58,7 +59,7 @@ export function OutreachForm({
       : contactMethods;
 
   return (
-    <form action={formAction} className="rounded-2xl border border-border bg-[var(--surface)] p-5 space-y-4">
+    <form action={formAction} onSubmit={submitKeepingInput(formAction, pending)} className="rounded-2xl border border-border bg-[var(--surface)] p-5 space-y-4">
       {initial?.id && <input type="hidden" name="id" value={initial.id} />}
       <FormError message={state.status === "error" ? state.message : undefined} />
 
@@ -169,7 +170,7 @@ export function OutreachForm({
       </div>
 
       <div className="flex items-center gap-2 pt-1">
-        <SubmitButton>{submitLabel}</SubmitButton>
+        <SubmitButton pending={pending}>{submitLabel}</SubmitButton>
         <Link href="/outreach" className="px-4 py-2 text-sm text-[var(--muted)] hover:text-[var(--foreground)] transition">
           Cancel
         </Link>

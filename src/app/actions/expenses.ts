@@ -104,8 +104,16 @@ export async function createExpenseCategory(formData: FormData) {
   requireFeature("expenses");
   await requirePermission("preset.manage");
 
-  const name = String(formData.get("name") ?? "").trim();
-  if (!name) throw new Error("Category name is required.");
+  const name = String(formData.get("name") ?? "").trim().slice(0, 80);
+  if (!name) { await setFlash("Type a category name.", "error"); return; }
+  // One category per name: a second "Rent" would split the expense list and the books.
+  const existing = await prisma.expenseCategory.findFirst({ where: { name: { equals: name, mode: "insensitive" } } });
+  if (existing) {
+    if (!existing.active) await prisma.expenseCategory.update({ where: { id: existing.id }, data: { active: true } });
+    await setFlash(existing.active ? `“${existing.name}” is already a category.` : `“${existing.name}” was switched off; it is switched on again.`, "info");
+    revalidatePath("/settings/expense-categories");
+    return;
+  }
 
   const last = await prisma.expenseCategory.findFirst({ orderBy: { sortOrder: "desc" } });
   await prisma.expenseCategory.create({
@@ -127,7 +135,11 @@ export async function updateExpenseCategory(formData: FormData) {
   if (!id) throw new Error("Missing category ID.");
 
   const data: Record<string, unknown> = {};
-  if (name) data.name = name;
+  if (name) {
+    const clash = await prisma.expenseCategory.findFirst({ where: { id: { not: id }, name: { equals: name, mode: "insensitive" } }, select: { name: true } });
+    if (clash) { await setFlash(`“${clash.name}” is already a category. Choose another name.`, "error"); revalidatePath("/settings/expense-categories"); return; }
+    data.name = name.slice(0, 80);
+  }
   if (active !== undefined) data.active = active;
 
   await prisma.expenseCategory.update({ where: { id }, data });

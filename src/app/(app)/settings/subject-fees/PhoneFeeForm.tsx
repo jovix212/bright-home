@@ -32,7 +32,7 @@ export function PhoneFeeForm({ subjects, initialMonth }: { subjects: { id: strin
       setAmount(""); setReason(""); router.refresh();
     });
   }
-  return <form onSubmit={save} className="ops-card p-5 space-y-4">
+  return <form method="post" onSubmit={save} className="ops-card p-5 space-y-4">
     <div><h2 className="text-base font-semibold">Set one fee</h2><p className="ops-note mt-1">Choose the subject and level, then the monthly fee. It applies from the month you pick; earlier months keep their old fee.</p></div>
     <label className="ops-label">Subject<select className="ops-field" value={subjectId} onChange={e => setSubjectId(e.target.value)} required>{subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
     <label className="ops-label">Level<select className="ops-field" value={level} onChange={e => setLevel(e.target.value)} required><option value="" disabled>Choose a level</option>{LEVELS.map(l => <option key={l}>{l}</option>)}</select></label>

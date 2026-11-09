@@ -1,16 +1,17 @@
 "use client";
 
+import { submitKeepingInput } from "@/components/form/useSavedAction";
 import { useActionState } from "react";
 import { login } from "@/app/actions/auth";
 import { idleState } from "@/lib/forms";
 import { SubmitButton } from "@/components/form/SubmitButton";
 
 export function LoginForm() {
-  const [state, formAction] = useActionState(login, idleState);
+  const [state, formAction, pending] = useActionState(login, idleState);
 
   return (
     <form
-      action={formAction}
+      action={formAction} onSubmit={submitKeepingInput(formAction, pending)}
       className="bg-[var(--surface)] rounded-xl shadow-sm ring-1 ring-[var(--border)] p-6 space-y-4"
     >
       {state.status === "error" && (
@@ -39,6 +40,7 @@ export function LoginForm() {
         />
       </div>
       <SubmitButton
+        pending={pending}
         pendingLabel="Signing in…"
         className="w-full py-2 rounded-md bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white text-sm font-medium transition disabled:opacity-60 disabled:cursor-not-allowed"
       >

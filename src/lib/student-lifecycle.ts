@@ -41,6 +41,22 @@ export function isCurrentStatus(status: string): boolean {
   return (CURRENT_STATUSES as readonly string[]).includes(status);
 }
 
+/** Statuses that say the student has never come to a class. */
+export const NOT_YET_ATTENDED_STATUSES: readonly StudentStatus[] = ["NEW", "NEVER_ATTENDED"];
+
+/**
+ * Why a student can't move from `from` to `to`, or null when the move is allowed.
+ * Any status may follow any other (students stop, leave and come back), except: no move to the same status,
+ * and once a class is marked Present or Late, "New" and "Registered, never attended" would contradict the
+ * attendance record. See docs/STATE_MACHINES.md.
+ */
+export function studentMoveProblem(from: string, to: string, attended: boolean): string | null {
+  if (!isStudentStatus(to)) return "Choose a status.";
+  if (from === to) return `This student is already ${statusLabel(to).toLowerCase()}.`;
+  if (attended && NOT_YET_ATTENDED_STATUSES.includes(to)) return `This student has attended classes, so the status can't be “${statusLabel(to)}”.`;
+  return null;
+}
+
 /** Describe a status change the way staff talk about it. */
 export function transitionLabel(from: string | null, to: string): string {
   if (!from) return `Registered as ${statusLabel(to).toLowerCase()}`;

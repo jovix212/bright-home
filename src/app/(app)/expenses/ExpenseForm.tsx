@@ -1,5 +1,6 @@
 "use client";
 
+import { myDay } from "@/lib/malaysia-date";
 import { startTransition, useActionState, useEffect, useId, useRef, type ReactNode } from "react";
 import { DatePicker } from "@/components/form/DatePicker";
 import { type ActionState, idleState } from "@/lib/forms";
@@ -38,7 +39,7 @@ function DirectExpenseForm({ action, categories, expense, submitLabel = "Save", 
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
 }) {
   const [state, dispatch, pending] = useActionState(action, idleState);
-  return <form className="space-y-5" onSubmit={event => {
+  return <form className="space-y-5" action={dispatch} onSubmit={event => {
     event.preventDefault();
     if (pending) return;
     const data = new FormData(event.currentTarget);
@@ -78,7 +79,7 @@ function ExpenseFields({ categories, expense, errors }: { categories: ExpenseCat
     control?.focus();
   }, [errors]);
   const dateValue = expense?.date ? typeof expense.date === "string" ? new Date(expense.date) : expense.date : new Date();
-  const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(dateValue);
+  const date = myDay(dateValue);
   const shared = { prefix, errors };
   return <div ref={fields} className="space-y-5">
     {expense?.id && <input type="hidden" name="id" value={expense.id} />}

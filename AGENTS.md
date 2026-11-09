@@ -100,6 +100,12 @@ data, not client data.
   manifest: files, models, permissions, env vars, fork divergences).
 <!-- END:3r-working-rules -->
 
+## Status changes (state machines)
+
+Before changing how any status is written (invoice, student, class, Telegram post, accounting month,
+sign-in account), read `docs/STATE_MACHINES.md`. Write moves through `src/lib/lifecycles.ts` as conditional
+updates; `tests/lifecycles.test.mjs` fails on a bare status string.
+
 ## Shared layout regression gate
 
 When changing sidebar sizing/hover, shared form controls or operations CSS:

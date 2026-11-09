@@ -1,3 +1,4 @@
+import { myDay } from "./malaysia-date";
 import crypto from "node:crypto";
 import { prisma } from "./db";
 import type { Prisma } from "@/generated/prisma/client";
@@ -53,6 +54,6 @@ export async function retainedAvailableOn(tx: Prisma.TransactionClient, teacherI
     tx.studentPayment.findMany({ where: { teacherId, holder: "TEACHER" }, select: { amount: true, receivedAt: true } }),
     tx.teacherFundMovement.findMany({ where: { teacherId }, select: { kind: true, amount: true, date: true } }),
   ]);
-  const day = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+  const day = (date: Date) => myDay(date);
   return retainedAllowance([...payments.map(p => ({ date: day(p.receivedAt), amount: p.amount })), ...movements.map(m => ({ date: day(m.date), amount: -fundMovementOut(m) }))], date);
 }

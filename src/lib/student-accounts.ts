@@ -1,3 +1,4 @@
+import { myDay } from "./malaysia-date";
 import { prisma } from "./db";
 import crypto from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
@@ -8,11 +9,18 @@ import { receiptNo } from "./receipt-number";
 import { isValidDateInput } from "./date-range";
 import { writeAudit, auditMoney } from "./audit-log";
 import { postPayment, postAllocation, postInvoice, removeSource, SOURCES } from "./accounting";
+import { invoiceStatusFor } from "./lifecycles";
 
 export type AllocationInput = { invoiceId: string; amount: number };
-/** Next printed receipt number. Runs inside the caller's serializable transaction, so two payments can't take the same number. */
+/**
+ * Next printed receipt number. Runs inside the caller's serializable transaction, so two payments can't take the same number.
+ * A cancelled payment is deleted, but its receipt may already be printed or sent, so its number is never reused: the
+ * cancellation's activity-log line ("Cancelled payment receipt R-00120: …", written by cancelPayment) still counts.
+ */
 async function nextReceiptNumber(tx: Prisma.TransactionClient) {
-  return ((await tx.studentPayment.aggregate({ _max: { receiptNumber: true } }))._max.receiptNumber ?? 0) + 1;
+  const live = (await tx.studentPayment.aggregate({ _max: { receiptNumber: true } }))._max.receiptNumber ?? 0;
+  const [cancelled] = await tx.$queryRaw<{ n: number | null }[]>`SELECT max(substring(summary from 'receipt R-([0-9]+)')::int) AS n FROM "AuditLog" WHERE entity = 'Payment' AND action = 'DELETE'`;
+  return Math.max(live, Number(cancelled?.n ?? 0)) + 1;
 }
 async function allocate(tx: Prisma.TransactionClient, paymentId: string, studentId: string, entries: AllocationInput[], actorId: string, requestKey?: string) {
   if (new Set(entries.map(e => e.invoiceId)).size !== entries.length) throw new Error("An invoice is listed twice.");
@@ -28,10 +36,10 @@ async function allocate(tx: Prisma.TransactionClient, paymentId: string, student
     const balance = invoiceBalance(invoice);
     if (entry.amount > balance.due) throw new Error(`Allocation exceeds the outstanding amount on invoice #${invoice.number}. Reload the balances.`);
     const allocation = await tx.paymentAllocation.create({ data: { id: requestKey ? `credit:${requestKey}:${index}` : undefined, paymentId, invoiceId: invoice.id, amount: money(entry.amount), createdById: actorId } });
-    const paid = roundMoney(balance.due - entry.amount) === 0;
+    const status = invoiceStatusFor(roundMoney(balance.due - entry.amount)), paid = status === "PAID";
     // Paid on the day the money was received, not the day it was recorded (credit received before the invoice was issued counts from the issue date).
     const paidOn = payment.receivedAt > invoice.issueDate ? payment.receivedAt : invoice.issueDate;
-    await tx.invoice.update({ where: { id: invoice.id }, data: { status: paid ? "PAID" : "SENT", paidAt: paid ? paidOn : null, paymentMethod: paid ? payment.method : null } });
+    await tx.invoice.update({ where: { id: invoice.id }, data: { status, paidAt: paid ? paidOn : null, paymentMethod: paid ? payment.method : null } });
     await postAllocation(tx, allocation.id);
     await postInvoice(tx, invoice.id);
     applied.push(`${auditMoney(entry.amount)} to #${invoice.number}${paid ? " (now paid)" : ""}`);
@@ -40,7 +48,7 @@ async function allocate(tx: Prisma.TransactionClient, paymentId: string, student
 }
 export async function recordPayment(input: { requestKey: string; studentId: string; amount: number; receivedAt: string; method: string; reference: string; holder: string; teacherId: string | null; allocations: AllocationInput[]; actorId: string }) {
   money(input.amount);
-  if (!input.requestKey || input.amount <= 0 || !isValidDateInput(input.receivedAt) || input.receivedAt > new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()) || !input.method.trim() || !["CENTRE", "TEACHER"].includes(input.holder)) throw new Error("Check the payment amount, date, method and destination.");
+  if (!input.requestKey || input.amount <= 0 || !isValidDateInput(input.receivedAt) || input.receivedAt > myDay() || !input.method.trim() || !["CENTRE", "TEACHER"].includes(input.holder)) throw new Error("Check the payment amount, date, method and destination.");
   if (input.holder === "TEACHER" && !input.teacherId) throw new Error("Choose the teacher who still holds these funds.");
   return serializable(async tx => {
     await assertFinanceAccess(tx, input.actorId, "account.manage");
@@ -139,14 +147,15 @@ export async function cancelPayment(input: { paymentId: string; reason: string; 
       const invoice = await tx.invoice.findUniqueOrThrow({ where: { id: invoiceId }, include: { items: true, allocations: true } });
       const total = roundMoney(invoice.items.reduce((s, i) => s + i.amount, 0));
       const paid = roundMoney(invoice.allocations.reduce((s, a) => s + a.amount, 0));
-      if (invoice.status === "PAID" && paid < total) {
-        await tx.invoice.update({ where: { id: invoiceId }, data: { status: "SENT", paidAt: null, paymentMethod: null } });
+      const status = invoiceStatusFor(roundMoney(total - paid));
+      if (invoice.status === "PAID" && status === "SENT") {
+        await tx.invoice.update({ where: { id: invoiceId }, data: { status, paidAt: null, paymentMethod: null } });
         reopened.push(invoice.number);
       }
       await postInvoice(tx, invoiceId);
     }
     await tx.studentPayment.deleteMany({ where: { id: { in: ids } } });
-    const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+    const day = (d: Date) => myDay(d);
     for (const p of payments) {
       const applied = p.allocations.map(a => `${auditMoney(a.amount)} from #${a.invoice.number}${reopened.includes(a.invoice.number) ? " (now unpaid)" : ""}`);
       await writeAudit(tx, { entity: "Payment", entityId: p.id, studentId: p.studentId, action: "DELETE", actor: { id: actor.id, name: actor.name }, reason,
@@ -179,7 +188,7 @@ export async function studentAccount(studentId: string) {
  */
 export async function recordFamilyPayment(input: { requestKey: string; familyKey: string; amount: number; receivedAt: string; method: string; reference: string; holder: string; teacherId: string | null; actorId: string }) {
   money(input.amount);
-  if (!input.requestKey || input.requestKey.length > 100 || !input.familyKey || input.amount <= 0 || !isValidDateInput(input.receivedAt) || input.receivedAt > new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()) || !input.method.trim() || !["CENTRE", "TEACHER"].includes(input.holder)) throw new Error("Check the payment amount, date and method.");
+  if (!input.requestKey || input.requestKey.length > 100 || !input.familyKey || input.amount <= 0 || !isValidDateInput(input.receivedAt) || input.receivedAt > myDay() || !input.method.trim() || !["CENTRE", "TEACHER"].includes(input.holder)) throw new Error("Check the payment amount, date and method.");
   if (input.holder === "TEACHER" && !input.teacherId) throw new Error("Choose the teacher who still has this money.");
   return serializable(async tx => {
     await assertFinanceAccess(tx, input.actorId, "account.manage");

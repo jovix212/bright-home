@@ -6,13 +6,14 @@ import ts from 'typescript';
 import * as React from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
+import * as malaysiaDate from '../src/lib/malaysia-date.ts';
 
 function compile(path, imports = {}) {
   const mod = { exports: {} };
   runInNewContext(ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText, { module: mod, exports: mod.exports, Date, Intl, URL, URLSearchParams,
-    require: name => { if (name in imports) return imports[name]; if (name === '@/lib/audit-log') return { writeAudit: async () => {}, auditAfterCommit: async () => {}, auditMoney: v => String(v), changed: () => [] }; throw Error(`Unmocked ${name}`); } });
+    require: name => { if (/malaysia-date$/.test(name)) return malaysiaDate; if (name in imports) return imports[name]; if (name === '@/lib/audit-log') return { writeAudit: async () => {}, auditAfterCommit: async () => {}, auditMoney: v => String(v), changed: () => [] }; throw Error(`Unmocked ${name}`); } });
   return mod.exports;
 }
 const tuition = compile('../src/lib/tuition-calculation.ts');
@@ -114,7 +115,7 @@ function pageFixture({ role = 'OWNER', keys = [], flags = features, profile = { 
   const page = compile('../src/app/(app)/page.tsx', {
     react: React, 'react/jsx-runtime': jsxRuntime, 'next/navigation': { redirect: url => { throw Error(`REDIRECT:${url}`); } }, 'next/link': { default: ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children) },
     '@/lib/db': { prisma: db }, '@/lib/auth': { requireUser: async () => ({ id: 'actor', role }), getPermissionsForUser: async () => keys },
-    '@/lib/org': { getOrgSettings: role === 'TEACHER' ? denied('org') : async () => ({ attentionDays: 7 }) },
+    '@/lib/org': { getOrgSettingsWithoutLogo: role === 'TEACHER' ? denied('org') : async () => ({ attentionDays: 7 }) },
     '@/lib/format': formats, '@/lib/date-range': dates, '@/config/features': { FEATURES: flags },
     '@/components/PageHeader': { PageHeader: ({ title }) => React.createElement('h1', null, title) }, './OutreachStatsFilter': { OutreachStatsFilter: stub },
     '@/lib/teacher-calculation': { ...calculation, currentMonth: () => '2026-11', currentDate: () => '2026-11-04' }, '@/lib/today-navigation': nav, '@/lib/remarks': { unreadRemarks: async () => ({ total: 0, students: 0, latest: [] }) }, '@/components/students/NewRemarksCard': { NewRemarksCard: () => null },

@@ -59,7 +59,7 @@ export default async function UsersPage() {
 
                 <div className="px-4 pb-4 pt-3 border-t border-[var(--border)] space-y-3">
                   {FEATURES.teachers && (u.role === "TEACHER" || u.teacherProfile) ? <div className="space-y-3"><p className="text-sm text-muted">Teacher details, sign-in and billing access are managed in one place.</p><Link className="ops-button-secondary" href={u.teacherProfile ? `/teachers/${u.teacherProfile.id}?tab=access` : `/teachers?account=${u.id}#add-teacher`}>{u.teacherProfile ? "Manage teacher" : "Complete teacher setup"}</Link></div> : <>
-                  <UserEditForm user={{ id: u.id, name: u.name, role: u.role, active: u.active }} />
+                  <UserEditForm user={{ id: u.id, name: u.name, role: u.role, active: u.active }} self={u.id === currentUser.id} />
                   {FEATURES.tuitionBilling && !FEATURES.teachers && u.role === "TEACHER" && <TeacherBillingAccessForm key={u.id} userId={u.id} keys={u.permissions.map(g => g.permission.key)} assignedIds={u.billingStudents.map(a => a.studentId)} students={billingStudents} />}
                   {u.id !== currentUser.id && <form action={deleteUser}><input type="hidden" name="id" value={u.id} /><ConfirmSubmit message={`Delete ${u.name}? This cannot be undone.`} confirmLabel="Delete user" className="px-3 py-1.5 text-xs font-medium rounded-lg text-red-600 hover:bg-red-50 ring-1 ring-red-200 transition">Delete user</ConfirmSubmit></form>}
                   </>}

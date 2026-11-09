@@ -1,5 +1,5 @@
 import { phoneKey } from "./student-lifecycle";
-import { validateImport, IMPORT_COLUMNS, type ImportRow } from "./student-import";
+import { validateImport, excelDate, mobileCell, IMPORT_COLUMNS, type ImportRow } from "./student-import";
 import { validChannel, validInviteLink, MAX_TEMPLATE_LENGTH } from "./telegram";
 
 /**
@@ -68,9 +68,8 @@ export type Plan = {
 };
 
 // ── Cell readers ────────────────────────────────────────────────────────────
-const isoParts = (d: Date) => new Date(d.getTime() + 12 * 3600_000).toISOString(); // Excel dates are local midnight; noon-shift then read UTC
 export function text(v: Cell): string {
-  if (v instanceof Date) return isoParts(v).slice(0, 10);
+  if (v instanceof Date) return excelDate(v);
   if (v === null || v === undefined) return "";
   return String(v).trim();
 }
@@ -82,7 +81,7 @@ export function money(v: Cell): number | null {
   return Math.round(Number(t) * 100) / 100;
 }
 export function month(v: Cell): string | null {
-  if (v instanceof Date) return isoParts(v).slice(0, 7);
+  if (v instanceof Date) return excelDate(v).slice(0, 7);
   const t = text(v).replace(/\//g, "-");
   if (!t) return null;
   const m = /^(\d{4})-(\d{1,2})$/.exec(t);
@@ -252,7 +251,7 @@ export function readWorkbook(sheets: Sheets, options: { acceptStandardFees?: boo
     if (!s.errors.length) students.push({ ...s, line: row, key });
   });
   const studentFor = (sheet: string, row: number, name: Cell, mobile: Cell) => {
-    const key = studentKey(text(name), text(mobile));
+    const key = studentKey(text(name), mobileCell(mobile));
     if (!students.some(s => s.key === key)) { err(sheet, row, `${text(name)} (${text(mobile)}) is not on the Students sheet with that exact name and mobile.`); return null; }
     return key;
   };

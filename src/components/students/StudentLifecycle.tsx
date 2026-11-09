@@ -7,15 +7,17 @@ import { ContextActionForm } from "@/components/operations/ContextActionForm";
 import { DatePicker, MonthYearPicker } from "@/components/form/DatePicker";
 import { FieldError } from "@/components/form/FieldError";
 import type { ContextAction } from "@/lib/context-forms";
-import { STUDENT_STATUSES, STATUS_LABELS, STATUS_TONES, isCurrentStatus, type StudentStatus } from "@/lib/student-lifecycle";
+import { NOT_YET_ATTENDED_STATUSES, STUDENT_STATUSES, STATUS_LABELS, STATUS_TONES, isCurrentStatus, studentMoveProblem, type StudentStatus } from "@/lib/student-lifecycle";
 
 export function StatusPill({ status }: { status: string }) {
   const known = (STUDENT_STATUSES as readonly string[]).includes(status);
   return <span className="ops-pill" data-tone={known ? STATUS_TONES[status as StudentStatus] : undefined}>{known ? STATUS_LABELS[status as StudentStatus] : status}</span>;
 }
 
-export function ChangeStatusButton({ studentId, status, today, nextMonth, currentSubjects, action }: {
+export function ChangeStatusButton({ studentId, status, today, nextMonth, currentSubjects, attended, action }: {
   studentId: string; status: string; today: string; nextMonth: string; currentSubjects: number;
+  /** Has a class marked Present or Late: "New" and "Registered, never attended" no longer fit. */
+  attended: boolean;
   action: ContextAction<{ studentId: string }>;
 }) {
   const [open, setOpen] = useState(false);
@@ -42,10 +44,11 @@ export function ChangeStatusButton({ studentId, status, today, nextMonth, curren
             <fieldset className="space-y-2">
               <legend className="ops-field-label">New status</legend>
               <div className="grid gap-2 sm:grid-cols-2">
-                {STUDENT_STATUSES.filter(s => s !== status).map(s => <label key={s} className="ops-choice">
+                {STUDENT_STATUSES.filter(s => !studentMoveProblem(status, s, attended)).map(s => <label key={s} className="ops-choice">
                   <input type="radio" name="toStatus" value={s} checked={to === s} onChange={() => setTo(s)} />{STATUS_LABELS[s]}
                 </label>)}
               </div>
+              {attended && <p className="ops-note">{NOT_YET_ATTENDED_STATUSES.filter(s => s !== status).map(s => `“${STATUS_LABELS[s]}”`).join(" and ")} {NOT_YET_ATTENDED_STATUSES.filter(s => s !== status).length === 1 ? "isn’t" : "aren’t"} offered: this student has attended classes.</p>}
               <FieldError error={errors.toStatus} />
             </fieldset>
             <div><span className="ops-field-label">Effective date</span><DatePicker label="Effective date" name="effectiveDate" defaultValue={today} required /><FieldError error={errors.effectiveDate} /></div>

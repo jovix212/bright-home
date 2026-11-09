@@ -1,3 +1,4 @@
+import { myDay } from "../malaysia-date";
 import type { TemplateDefinition, TemplateRenderProps } from "./types";
 import { formatRM, formatDate, formatBillingMonth } from "@/lib/format";
 
@@ -470,7 +471,7 @@ function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
 
 /** Calendar day in Kuala Lumpur, e.g. "2026-11-06", for due-date comparisons. */
 function klDay(date: Date): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(date));
+  return myDay(new Date(date));
 }
 
 // ─── Style helpers ────────────────────────────────────────────────────────────

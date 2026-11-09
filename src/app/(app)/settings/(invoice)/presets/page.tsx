@@ -1,8 +1,12 @@
 import { prisma } from "@/lib/db";
+import { requirePermission } from "@/lib/auth";
+import { requireFeature } from "@/config/feature-guards";
 import { PresetCreateForm } from "./PresetCreateForm";
 import { PresetRow } from "./PresetRow";
 
 export default async function PresetsPage() {
+  requireFeature("invoicing");
+  await requirePermission("preset.manage");
   const presets = await prisma.lineItemPreset.findMany({
     orderBy: [{ active: "desc" }, { sortOrder: "asc" }],
   });

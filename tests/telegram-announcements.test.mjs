@@ -14,6 +14,7 @@ function load(file, dependencies = {}, globals = {}) {
 }
 
 const telegram = load('telegram');
+const lifecycles = load('lifecycles', { './student-lifecycle': load('student-lifecycle') });
 const TOKEN = '123456:SECRET-token';
 
 /** Fake Telegram: answers by method name, records every call. */
@@ -127,7 +128,8 @@ function harness({ org = {}, students = [], token = TOKEN, telegramReply = { ok:
       findUniqueOrThrow: async ({ where }) => rows.find(r => r.id === where.id),
       update: async ({ where, data }) => Object.assign(rows.find(r => r.id === where.id), data),
       updateMany: async ({ where, data }) => {
-        const matches = rows.filter(r => r.id === where.id && where.OR.some(c => c.status === r.status && (!c.sentAt || r.sentAt < c.sentAt.lt)));
+        const allowed = r => where.OR ? where.OR.some(c => c.status === r.status && (!c.sentAt || r.sentAt < c.sentAt.lt)) : Array.from(where.status.in).includes(r.status);
+        const matches = rows.filter(r => r.id === where.id && allowed(r));
         matches.forEach(r => Object.assign(r, data)); return { count: matches.length };
       },
     },
@@ -135,11 +137,12 @@ function harness({ org = {}, students = [], token = TOKEN, telegramReply = { ok:
   const tuition = { eligibleMonth: (start, end, month) => start <= month && (!end || end >= month) };
   const lib = load('announcements', {
     './db': { prisma },
-    './org': { getOrgSettings: async () => settings, appIdentity: o => ({ appName: o.appName || o.name, appInitials: 'PI' }) },
+    './org': { getOrgSettingsWithoutLogo: async () => settings, appIdentity: o => ({ appName: o.appName || o.name, appInitials: 'PI' }) },
     './audit-log': { auditAfterCommit: async (_db, entry) => { audits.push(entry); } },
     './tuition-billing': { previewMonthlyBatch: async ids => ids.map(studentId => ({ studentId, error: needsFix.includes(studentId) ? 'No fee set' : undefined })) },
     './tuition-calculation': tuition,
     './telegram': { ...telegram, sendTelegram: async input => { sends.push(input); return telegramReply; } },
+    './lifecycles': lifecycles,
   }, { process: { env: { TELEGRAM_BOT_TOKEN: token } } });
   return { lib, rows, audits, sends, settings };
 }

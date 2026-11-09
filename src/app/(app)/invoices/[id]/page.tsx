@@ -5,6 +5,7 @@ import { loadRenderData } from "@/lib/render-invoice";
 import { getTemplate } from "@/lib/templates/registry";
 import { PageHeader } from "@/components/PageHeader";
 import { DocPreview } from "@/components/DocPreview";
+import { ConfirmSubmit } from "@/components/ConfirmDialog";
 import { formatRM, formatDateShort, statusLabel } from "@/lib/format";
 import { FEATURES } from "@/config/features";
 import { prisma } from "@/lib/db";
@@ -162,9 +163,10 @@ export default async function InvoiceDetailPage({
               </div>
               <form action={deleteInvoice}>
                 <input type="hidden" name="id" value={id} />
-                <button className="w-full px-3 py-2 rounded-lg text-sm text-red-600 border border-red-200 hover:bg-red-50 transition">
+                <ConfirmSubmit message={`Delete invoice #${data.invoice.number}? This cannot be undone.`} confirmLabel="Delete invoice"
+                  className="w-full px-3 py-2 rounded-lg text-sm text-red-600 border border-red-200 hover:bg-red-50 transition">
                   Delete invoice
-                </button>
+                </ConfirmSubmit>
               </form>
             </div>}
 

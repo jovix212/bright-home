@@ -299,7 +299,7 @@ test("duplicate students create one invoice inside one transaction", async () =>
 test("paid invoice cannot be moved back to sent", async () => {
   const actions = load("src/app/actions/invoices.ts", actionMocks({ invoice: {
     updateMany: async ({ where }) => {
-      assert.equal(where.status, "DRAFT");
+      assert.deepEqual(JSON.parse(JSON.stringify(where.status)), { in: ["DRAFT"] });
       return { count: 0 };
     },
   } }));
@@ -421,7 +421,7 @@ test("organisation settings clear optional fields and refresh app branding", asy
     "@/lib/auth": { requireAdmin: async () => ({ id: "owner" }) },
     "next/cache": { revalidatePath: (...args) => revalidated.push(args) },
   });
-  await actions.updateOrgSettings(form({
+  await actions.updateOrgSettings({ status: "idle" }, form({
     name: "Demo", primaryColor: "#2EBFA5", attentionDays: "7", appInitials: "ABCDE",
     tagline: "", bankAccountNumber: "",
   }));
@@ -438,5 +438,8 @@ test("organisation settings reject oversized logos before writing", async () => 
   });
   const data = form({ primaryColor: "#2EBFA5", attentionDays: "7" });
   data.append("logo", new Blob([new Uint8Array(2 * 1024 * 1024 + 1)], { type: "image/png" }), "logo.png");
-  await assert.rejects(actions.updateOrgSettings(data), /under 2 MB/);
+  // No orgSettings mock: reaching the database would throw instead of returning this message.
+  const result = await actions.updateOrgSettings({ status: "idle" }, data);
+  assert.equal(result.status, "error");
+  assert.match(result.message, /under 2 MB/);
 });

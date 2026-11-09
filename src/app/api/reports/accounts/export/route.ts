@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { formatRM, formatDateShort } from "@/lib/format";
 import { renderPdfReport } from "@/lib/pdf-report";
 import { spreadsheetText } from "@/lib/spreadsheet";
-import { getOrgSettings, appIdentity } from "@/lib/org";
+import { getOrgSettingsWithoutLogo, appIdentity } from "@/lib/org";
 import { buildAccountsReport, parseAccountsQuery, todayMY } from "@/lib/accounting-reports";
 
 /** Excel, CSV or PDF of one Accounts report, with the same period and account as the screen. */
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   if (!["xlsx", "csv", "pdf"].includes(format)) return new NextResponse("Choose Excel, CSV or PDF.", { status: 400 });
   let q; try { q = parseAccountsQuery(params, todayMY()); } catch (error) { return new NextResponse(error instanceof Error ? error.message : "Invalid report", { status: 400 }); }
   let report; try { report = await buildAccountsReport(prisma, q, formatDateShort); } catch (error) { return new NextResponse(error instanceof Error ? error.message : "Could not read the accounts.", { status: 400 }); }
-  const org = await getOrgSettings();
+  const org = await getOrgSettingsWithoutLogo();
   const generatedAt = new Date();
   const name = (appIdentity(org).appName.replace(/[^\w.-]+/g, "_") || "Tuition").slice(0, 40);
   const filename = `${name}_accounts_${q.view}${q.view === "ledger" ? `_${q.account}` : ""}_${q.view === "bs" ? q.to : `${q.from}_${q.to}`}.${format}`;
