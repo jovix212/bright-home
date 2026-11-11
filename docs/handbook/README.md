@@ -1,9 +1,9 @@
 # Staff guide
 
-- `USER_GUIDE.src.html`: the guide's source (version 3, 5 Nov 2026). Edit this file, not the built one. Numbered pointers are written as `<!--PINS:image-name-->` placeholders.
+- `USER_GUIDE.src.html`: the guide's source (version 4, 11 Nov 2026). Edit this file, not the built one. Numbered pointers are written as `<!--PINS:image-name-->` placeholders.
 - `USER_GUIDE.html`: the built guide. Pointers are filled in from `tools/pins.json`, and page numbers in the contents and "I want to…" tables come from the printed PDF.
 - `Staff_User_Guide.pdf`: the printable A4 copy, with "Page N" at the foot of each page.
-- `images/`: cropped screenshots at device pixel ratio 2, in the Wall Calendar look. Staff screens are cropped to the content area (the menu is shown only in the Part 2 tour). Teacher screens are 390x844 phone views.
+- `images/`: cropped screenshots at device pixel ratio 2, in the current teal look (re-captured 11 Nov 2026). Staff screens are cropped to the content area (the menu is shown only in the Part 2 tour). Teacher screens are 390x844 phone views.
 - `fonts/`: Archivo (SIL Open Font License), copied from the app's own build, so the PDF prints the right font without internet.
 - `tools/`: everything needed to rebuild the guide.
 
@@ -35,7 +35,8 @@
    ```
    swift docs/handbook/tools/findpages.swift Staff_User_Guide.pdf "pay=3.1 Take a payment" …
    ```
-6. `22-paid` records one demo payment, so reset the QA data afterwards.
+6. `22-paid` records one demo payment, so run the staff capture once per reset, and reset the QA data afterwards.
+7. `01-tour` switches animations off before the shot; otherwise headless Chrome catches the menu half-open.
 
 ## Archive
 

@@ -50,14 +50,14 @@ export default async function MonthPage({ searchParams }: { searchParams: Promis
   steps.push({ key: "bill", title: "Issue the invoices",
     state: billed ? "done" : "todo",
     figure: s.enrolled ? `${s.invoiced} of ${many(s.enrolled, "student")} invoiced · ${formatRM(s.billed)} in monthly invoices` : "No students have subjects this month",
-    detail: billed ? `Every student with subjects has a ${name} invoice.` : [s.ready && `${many(s.ready, "invoice")} ready to issue`, s.blocked && `${many(s.blocked, "student")} can’t be billed until fixed`].filter(Boolean).join(" · ") || "Add subjects to students, then issue.",
+    detail: billed ? `Every student with subjects has an invoice for ${name}.` : [s.ready && `${many(s.ready, "invoice")} ready to issue`, s.blocked && `${many(s.blocked, "student")} can’t be billed until fixed`].filter(Boolean).join(" · ") || "Add subjects to students, then issue.",
     action: students.can.monthly ? { href: `/invoices/monthly?month=${month}`, text: billed ? "Open billing" : "Issue invoices" } : undefined });
 
   const owed = s.owedThisMonth;
   steps.push({ key: "collect", title: "Collect the fees",
     state: s.billed > 0 && owed <= 0 ? "done" : s.billed > 0 ? "todo" : "later",
     figure: s.billed > 0 ? `${formatRM(s.collected)} collected of ${formatRM(s.billed)}` : "Nothing billed yet",
-    detail: s.billed <= 0 ? "Starts once the invoices are issued." : owed > 0 ? `${formatRM(owed)} of ${name} fees is still unpaid. Unpaid fees carry over; they don’t stop the month from closing.` : `Every ${name} invoice is paid.`,
+    detail: s.billed <= 0 ? "Starts once the invoices are issued." : owed > 0 ? `${formatRM(owed)} of ${name} fees is still unpaid. Unpaid fees carry over; they don’t stop the month from closing.` : `Every invoice for ${name} is paid.`,
     action: students.can.outstanding && owed > 0 ? { href: "/invoices/outstanding", text: "See who owes" } : undefined });
 
   if (t) {

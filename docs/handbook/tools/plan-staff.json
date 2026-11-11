@@ -43,7 +43,7 @@
     "sel": "#ctr-q"
    },
    {
-    "text": "Owe for 2 months",
+    "text": "Overdue by 2 months",
     "sel": "h2"
    },
    {
@@ -54,7 +54,9 @@
     "sel": "button[title='Sign out']",
     "side": "right"
    }
-  ]
+  ],
+  "wait": 800,
+  "before": "document.head.insertAdjacentHTML('beforeend','<style>*,*::before,*::after{transition:none!important;animation:none!important}</style>'); true"
  },
  {
   "name": "02-family",
@@ -156,7 +158,7 @@
     "sel": "span"
    },
    {
-    "text": "Record payment",
+    "text": "Take payment",
     "sel": "a",
     "side": "right"
    }
@@ -174,7 +176,7 @@
   },
   "pins": [
    {
-    "text": "Record payment",
+    "text": "Take payment",
     "sel": "a,button"
    },
    {
@@ -381,6 +383,38 @@
     "text": "Paid",
     "sel": "a",
     "side": "right"
+   }
+  ]
+ },
+ {
+  "name": "23-month",
+  "url": "/month",
+  "clip": {
+   "x": 236,
+   "y": 0,
+   "w": 1188,
+   "h": 800
+  },
+  "pins": [
+   {
+    "sel": "main form select"
+   },
+   {
+    "text": "Done",
+    "sel": ".ops-pill",
+    "side": "right"
+   },
+   {
+    "sel": ".settle-item a",
+    "side": "right"
+   },
+   {
+    "text": "Close month",
+    "sel": "button",
+    "side": "right"
+   },
+   {
+    "sel": "#month-result-title"
    }
   ]
  },

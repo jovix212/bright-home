@@ -8,16 +8,16 @@
   /* Archivo (SIL Open Font License), served from this folder so printing works offline. */
   @font-face { font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-stretch: 62% 125%; src: url("fonts/archivo-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
   @font-face { font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-stretch: 62% 125%; src: url("fonts/archivo-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-  /* Same world as the app: calendar paper, ink rules, calendar red, almanac blue. */
+  /* Same world as the app: teal for the brand, red only for money owed and warnings. */
   @page { size: A4; margin: 14mm 14mm 17mm; @bottom-center { content: "Page " counter(page); font: 600 9pt "Archivo", Arial, sans-serif; color: #555; } }
   @page :first { @bottom-center { content: none; } }
-  :root { --ink: #111; --muted: #555; --line: #e2e2e0; --soft: #f4f4f2; --red: #d71920; --blue: #1d4fa0; --green: #1f6f3a; }
+  :root { --ink: #111; --muted: #555; --line: #e2e2e0; --soft: #f4f4f2; --red: #c0392b; --brand: #147d72; --blue: #1d4fa0; --green: #1f6f3a; }
   * { box-sizing: border-box; }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { font-family: "Archivo", -apple-system, "Segoe UI", Arial, sans-serif; color: var(--ink); background: #fff; font-size: 11pt; line-height: 1.55; margin: 0 auto; max-width: 820px; padding: 0 20px 48px; }
   h1, h2, h3 { line-height: 1.15; break-after: avoid; break-inside: avoid; }
   h2 { font-size: 20pt; font-weight: 800; margin: 36px 0 6px; padding-top: 10px; border-top: 2px solid var(--ink); }
-  h2 .part { display: block; font-size: 10pt; font-weight: 700; letter-spacing: .08em; color: var(--red); margin-bottom: 4px; }
+  h2 .part { display: block; font-size: 10pt; font-weight: 700; letter-spacing: .08em; color: var(--brand); margin-bottom: 4px; }
   h3, h2.sub { font-size: 13.5pt; font-weight: 700; margin: 24px 0 6px; padding-top: 0; border-top: 0; }
   p { margin: 6px 0; }
   .lead { font-size: 12pt; color: var(--muted); }
@@ -30,7 +30,7 @@
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   .cover { margin: 0 -20px 22px; }
-  .cover .tab { background: var(--red); color: #fff; font-weight: 800; font-stretch: 75%; font-size: 30pt; letter-spacing: .05em; padding: 14px 24px 10px; line-height: 1; }
+  .cover .tab { background: var(--brand); color: #fff; font-weight: 800; font-stretch: 75%; font-size: 30pt; letter-spacing: .05em; padding: 14px 24px 10px; line-height: 1; }
   .cover .body { padding: 24px 24px 20px; border-bottom: 2px solid var(--ink); }
   .cover h1 { font-size: 38pt; font-weight: 800; margin: 0 0 8px; letter-spacing: -.01em; }
   .cover .meta { font-size: 9.5pt; color: var(--muted); margin-top: 12px; }
@@ -80,7 +80,7 @@
   <div class="body">
     <h1>How to use the centre system</h1>
     <p class="lead">Written for your first day. You don't need computer experience: every job is shown step by step, with pictures.</p>
-    <p class="meta">Pusat Tuisyen Integriti Jaya · Tuition centre system · Version 3, 5 November 2026<br>All names and amounts in the pictures are made-up demo data, not real families.</p>
+    <p class="meta">Pusat Tuisyen Integriti Jaya · Tuition centre system · Version 4, 11 November 2026<br>All names and amounts in the pictures are made-up demo data, not real families.</p>
   </div>
 </section>
 
@@ -105,6 +105,7 @@
   <tr><td>Make this month's invoices</td><td>Students → Monthly billing</td><td class="pg" data-pg="billing"></td></tr>
   <tr><td>Pay the teachers</td><td>Teachers → Teachers &amp; pay</td><td class="pg" data-pg="teachers"></td></tr>
   <tr><td>Record rent, bills or supplies</td><td>Expenses</td><td class="pg" data-pg="expenses"></td></tr>
+  <tr><td>Finish and close the month</td><td>Month-end</td><td class="pg" data-pg="monthend"></td></tr>
   <tr><td>Mark who came to class (teachers)</td><td>Today → Mark attendance for a class</td><td class="pg" data-pg="forteachers"></td></tr>
   <tr><td>Give a new staff member a sign-in</td><td>Settings → Users &amp; Permissions</td><td class="pg" data-pg="admin"></td></tr>
   <tr><td>Fix a mistake</td><td>See the help table</td><td class="pg" data-pg="help"></td></tr>
@@ -115,7 +116,7 @@
   <tr><td>1</td><td>Nine words to know, and why you can't break it</td><td class="pg" data-pg="words"></td></tr>
   <tr><td>2</td><td>Before you start: signing in and out · Your screen explained</td><td class="pg" data-pg="start"></td></tr>
   <tr><td>3</td><td>Every day: payments, who owes, students, receipts, remarks</td><td class="pg" data-pg="pay"></td></tr>
-  <tr><td>4</td><td>Once a month: invoices, teacher pay, expenses and reports</td><td class="pg" data-pg="billing"></td></tr>
+  <tr><td>4</td><td>Once a month: invoices, teacher pay, expenses and reports, month-end</td><td class="pg" data-pg="billing"></td></tr>
   <tr><td>5</td><td>For teachers, on your phone</td><td class="pg" data-pg="forteachers"></td></tr>
   <tr><td>6</td><td>For the owner: sign-ins, permissions, setting up</td><td class="pg" data-pg="admin"></td></tr>
   <tr><td>7</td><td>Help! Something went wrong · First-week checklist</td><td class="pg" data-pg="help"></td></tr>
@@ -176,11 +177,11 @@
 <figure>
   <div class="shot"><img src="images/01-tour.jpg" alt="The Counter page with the menu on the left"><!--PINS:01-tour--></div>
   <figcaption>
-    <span class="k">1</span> The red tab is <b>this month</b>, like the top of a wall calendar.
+    <span class="k">1</span> The green tab is <b>this month</b>.
     <span class="k">2</span> The <b>menu</b>. The page you're on is in bold.
-    <span class="k">3</span> <b>This week</b>: today has a box around it, and under each day is the money taken that day. Sundays are red.
+    <span class="k">3</span> <b>This week</b>: today has a box around it, and under each day is the money taken that day.
     <span class="k">4</span> <b>Search</b>: type who's at the counter.
-    <span class="k">5</span> Families who <b>owe for 2 months or more</b>.
+    <span class="k">5</span> Families who are <b>overdue by 2 months or more</b>: a month from two or more months ago is still unpaid.
     <span class="k">6</span> Money <b>taken today</b>.
     <span class="k">7</span> <b>Sign out</b>.
   </figcaption>
@@ -228,19 +229,19 @@
   <tr><td>They paid on another day (for example a bank transfer last night)</td><td>Click <b>Another day</b> next to "Received" and choose the date.</td></tr>
   <tr><td>A teacher collected the cash in class</td><td>Tick <b>A teacher took this money in class</b>. Choose the teacher, and say whether the teacher still has the money or gave it to the office.</td></tr>
   <tr><td>There's a bank or DuitNow reference</td><td>Open <b>Add a reference or note</b> and type it in.</td></tr>
-  <tr><td>A new student pays before their first invoice</td><td>The Counter shows nothing owed yet. Open the child's record and press <b>Record payment</b> on the Balance box. The money is kept as credit and used automatically when the month's invoice is issued.</td></tr>
-  <tr><td>The parent pays for only one of their children</td><td>The Counter shares family money across all the children, oldest month first. To pay for one child only, open that child's record and press <b>Record payment</b>.</td></tr>
-  <tr><td>The parent pays more than they owe</td><td>The Counter takes up to what the family owes. For the extra, open one child's record and press <b>Record payment</b> on the Balance box; the extra is kept as credit.</td></tr>
+  <tr><td>A new student pays before their first invoice</td><td>The Counter shows nothing owed yet. Open the child's record, go to the <b>Account</b> tab and press <b>Record payment</b>. The money is kept as credit and used automatically when the month's invoice is issued.</td></tr>
+  <tr><td>The parent pays for only one of their children</td><td>The Counter shares family money across all the children, oldest month first. To pay for one child only, open that child's record, go to the <b>Account</b> tab and press <b>Record payment</b>.</td></tr>
+  <tr><td>The parent pays more than they owe</td><td>The Counter takes up to what the family owes. For the extra, open one child's record, go to the <b>Account</b> tab and press <b>Record payment</b>; the extra is kept as credit.</td></tr>
   <tr><td>The parent asks for a discount or a refund</td><td>The system doesn't do discounts or refunds by itself. Take only what they pay and tell the owner.</td></tr>
   <tr><td>You pressed Take and nothing happened</td><td>Wait a few seconds. If you press it again, the payment is still recorded only once.</td></tr>
 </table>
 
 <h2 id="owe" class="pagebreak"><span class="part">EVERY DAY</span>3.2 See who hasn't paid</h2>
-<p>The Counter always shows families who owe for <b>2 months or more</b>. For everyone who owes, open <b>Students → Unpaid fees</b>.</p>
+<p>The Counter always shows families who are <b>overdue by 2 months or more</b>. For everyone who owes, open <b>Students → Unpaid fees</b>.</p>
 <figure><div class="shot"><img src="images/08-unpaid.jpg" alt="Unpaid fees, families two months or more behind"><!--PINS:08-unpaid--></div>
-  <figcaption><span class="k">1</span> Six boxes: <b>All unpaid</b>, then how old the debt is (current month, 1, 2, 3, over 3 months). Click one to show only those months.
+  <figcaption><span class="k">1</span> Six boxes: <b>All unpaid</b>, then how old the debt is (this month or later, then 1, 2, 3 and over 3 months overdue). Click one to show only those months.
   <span class="k">2</span> Brothers and sisters are listed together under their parent, with the family total.
-  <span class="k">3</span> <b>Record payment</b> for one child.</figcaption></figure>
+  <span class="k">3</span> <b>Take payment</b> opens that family at the Counter.</figcaption></figure>
 <p>Remind parents by phone or WhatsApp: the mobile number is on every row. When they come to pay, use the <b>Counter</b>.</p>
 
 <h2 id="add"><span class="part">EVERY DAY</span>3.3 Register a new student</h2>
@@ -259,7 +260,7 @@
 <h2 id="record" class="pagebreak"><span class="part">EVERY DAY</span>3.4 Look up a student and change their details</h2>
 <p>Click any student's name (on Students, the Counter or Unpaid fees) to open their record.</p>
 <figure><div class="shot"><img src="images/09-record.jpg" alt="Student record"><!--PINS:09-record--></div>
-  <figcaption><span class="k">1</span> What they owe, with <b>Record payment</b>.
+  <figcaption><span class="k">1</span> What they owe, with <b>Take payment</b> (opens the Counter).
   <span class="k">2</span> <b>Change status</b>: when a student stops or comes back.
   <span class="k">3</span> <b>Edit profile</b>: change name, school, parent mobile and so on.
   <span class="k">4</span> The tabs with the details.</figcaption></figure>
@@ -340,6 +341,21 @@
 <figure><div class="shot"><img src="images/17-reports.jpg" alt="Reports overview"></div>
   <figcaption>Reports → Overview for the chosen month. Use <b>Export</b> for Excel, CSV or PDF.</figcaption></figure>
 <div class="note"><b>Chinese names in PDF downloads</b>When you download a report as PDF, Chinese characters print as "?". Use the Excel download if you need them.</div>
+
+<h2 id="monthend" class="pagebreak"><span class="part">ONCE A MONTH</span>4.4 Month-end: finish and close the month</h2>
+<p><b>Month-end</b> (under Centre) shows the five jobs for a month in the order they are done. It opens on last month until that month is closed. The owner sees it, and so do staff who can view reports.</p>
+<figure><div class="shot"><img src="images/23-month.jpg" alt="Month-end: five steps and the month in plain numbers"><!--PINS:23-month--></div>
+  <figcaption><span class="k">1</span> Choose the month. <span class="k">2</span> Each step shows <b>Done</b>, <b>To do</b> or <b>Not yet</b>, with its figure. <span class="k">3</span> The button takes you to the page where that job is done. <span class="k">4</span> <b>Close month</b> (owner only). <span class="k">5</span> The month in plain numbers.</figcaption></figure>
+<table>
+  <tr><th>Step</th><th>What it means</th><th>Where it is done</th></tr>
+  <tr><td>1. Issue the invoices</td><td>Every student with subjects has this month's invoice.</td><td>Students → Monthly billing (4.1)</td></tr>
+  <tr><td>2. Collect the fees</td><td>How much of this month's fees has come in. Unpaid fees carry over to next month; they don't stop you closing.</td><td>Counter (3.1), Unpaid fees (3.2)</td></tr>
+  <tr><td>3. Approve teacher pay</td><td>Each teacher's statement is checked and approved. Only after the month ends.</td><td>Teachers → Teachers &amp; pay (4.2)</td></tr>
+  <tr><td>4. Pay the teachers</td><td>Each payout is recorded after you have paid the teacher.</td><td>Teachers → Teachers &amp; pay (4.2)</td></tr>
+  <tr><td>5. Close the month</td><td>Freezes the month's figures. Owner only.</td><td>The button on this page</td></tr>
+</table>
+<div class="note careful"><b>Closing is the last step</b>Close a month only when steps 1, 3 and 4 are done. After closing, the month's figures never change; anything corrected or approved later is counted in the next open month. The owner can reopen a month with a reason.</div>
+<p><b>In plain numbers:</b> fees billed, less teacher pay, less other expenses, gives the month's profit or loss. Fees are what was billed, paid or not. While a month is still running these figures keep changing.</p>
 
 <!-- ───────────── PART 5 ───────────── -->
 <h2 id="forteachers" class="pagebreak"><span class="part">PART 5</span>For teachers, on your phone</h2>
@@ -433,7 +449,7 @@
   <li>Look up one family on the Counter without taking money.</li>
   <li>Take one real payment with a colleague watching, and print the receipt.</li>
   <li>Open a student's record and look at each tab.</li>
-  <li>Open Unpaid fees and find the families who owe for 2 months or more.</li>
+  <li>Open Unpaid fees and find the families who are overdue by 2 months or more.</li>
 </ul>
 <p style="margin-top:12px;color:var(--muted);font-size:9.5pt">Problems with the system? Tell the owner, who contacts 3R Strategy Lab.</p>
 </body>
