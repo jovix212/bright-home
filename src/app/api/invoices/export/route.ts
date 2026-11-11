@@ -113,5 +113,5 @@ export async function GET(req: NextRequest) {
 }
 
 function fmt(d: Date) {
-  return new Date(d).toLocaleDateString("en-MY", { day: "2-digit", month: "short", year: "numeric" });
+  return new Date(d).toLocaleDateString("en-MY", { day: "2-digit", month: "short", year: "numeric" }).replace("Sept", "Sep");
 }

@@ -244,7 +244,7 @@ export function MonthlyBillingWorkspace({ rows: serverRows, month, today, focusS
           <div><dt>Families</dt><dd>{selectedFamilies}</dd></div>
           <div><dt>Total fees</dt><dd>{formatRM(selectedTotal)}</dd></div>
         </dl>
-        {showBalances && <p className="ops-note">Credit a family already has is used automatically, starting with the oldest unpaid invoice.</p>}
+        {showBalances && <p className="ops-note">Credit a student already has is used automatically, starting with the oldest unpaid invoice.</p>}
         <div className="ops-form-grid">
           <label className="ops-label">Issue date<DatePicker label="Issue date" value={issueDate} onChange={setIssueDate} required disabled={pending} /></label>
           <div className="ops-label">Due date (optional)<DatePicker label="Due date" value={dueDate} onChange={setDueDate} disabled={pending} />

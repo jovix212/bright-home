@@ -62,6 +62,7 @@ export function workspaceNavigation(access: NavigationAccess, features: Navigati
   }
   const shared: NavigationItem[] = teacher ? [{ href: "/", label: "Today", icon: "home" }] : [];
   // Centre reports are independent of both operational workspaces/profile access.
+  if (features.tuitionBilling && access.canViewReports && !teacher) shared.push({ href: "/month", label: "Month-end", icon: "month" });
   if (features.reports && access.canViewReports && !teacher) shared.push({ href: "/reports", label: "Reports", icon: "reports" });
   if (features.expenses && !teacher) shared.push({ href: "/expenses", label: "Expenses", icon: "wallet" });
   if (features.outreach && access.canViewOutreach && !teacher) shared.push({ href: "/outreach", label: "Outreach", icon: "outreach" });

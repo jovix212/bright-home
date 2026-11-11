@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { UnreadRemark } from "@/lib/remarks";
 
-const when = (d: Date) => d.toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const when = (d: Date) => d.toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace("Sept", "Sep");
 
 /** Newest unread remarks; opening one marks that student's remarks as read. */
 export function NewRemarksCard({ remarks, className = "", teacher = false }: { remarks: UnreadRemark[]; className?: string; teacher?: boolean }) {

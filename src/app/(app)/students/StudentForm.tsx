@@ -85,7 +85,7 @@ function StudentFields({ initial, errors, isNew, compact = false }: { initial?: 
       <Field label="Standard / form" name="schoolLevel" placeholder="e.g. Form 1" defaultValue={initial?.schoolLevel} error={errors.schoolLevel} />
       <Field label="School (optional)" name="school" defaultValue={initial?.school} error={errors.school} wide />
     </Section>
-    <Section title="Parent / guardian" hint="Children with the same parent mobile are grouped as one family for parent reports and document links.">
+    <Section title="Parent / guardian" hint="Children with the same parent mobile are grouped as one family at the Counter and on the parents page.">
       <Field label="Parent name" name="parentName" required defaultValue={initial?.parentName} error={errors.parentName} />
       <Field label="Parent mobile" name="parentPhone" type="tel" required placeholder="012-345 6789" defaultValue={initial?.parentPhone} error={errors.parentPhone} />
       <Field label="Email (optional)" name="parentEmail" type="email" defaultValue={initial?.parentEmail} error={errors.parentEmail} />
@@ -150,7 +150,7 @@ export function StudentContactEditor({ initial, action, compact = false }: {
 
 /** "2026-08-01" → "1 Aug 2026"; anything else is shown as typed. */
 function dayLabel(value: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00Z`).toLocaleDateString("en-MY", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : value;
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00Z`).toLocaleDateString("en-MY", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).replace("Sept", "Sep") : value;
 }
 
 export function StudentProfileFacts({ student, compact = false }: { student: StudentInitial; compact?: boolean }) {

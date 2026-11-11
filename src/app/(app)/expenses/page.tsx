@@ -16,7 +16,7 @@ import { PhoneFilters } from "@/components/PhoneFilters";
 const PER_PAGE = 25;
 
 function formatDate(d: Date) {
-  return new Date(d).toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric" });
+  return new Date(d).toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric" }).replace("Sept", "Sep");
 }
 
 // Show actual category summaries, without reserving empty cards when no data exists.

@@ -31,7 +31,7 @@ export async function EnrollmentPanel({ studentId, canManage, canProgress = fals
 }
 
 function shortMonth(month: string) {
-  return new Date(`${month}-01T12:00:00Z`).toLocaleDateString("en-MY", { month: "short", year: "numeric", timeZone: "UTC" });
+  return new Date(`${month}-01T12:00:00Z`).toLocaleDateString("en-MY", { month: "short", year: "numeric", timeZone: "UTC" }).replace("Sept", "Sep");
 }
 /** End months are stored as the first month not billed; show the last month taught. */
 function prevMonth(month: string) {

@@ -81,9 +81,9 @@ export default async function CounterPage({ searchParams }: { searchParams: Prom
           : <p className="ctr-empty">Type a child’s name, a parent, a mobile number or a student ID. The family’s months and balance appear here.</p>}
 
           <section className="ctr-behind" aria-labelledby="ctr-behind-title">
-            <h2 id="ctr-behind-title">Owe for 2 months or more</h2>
+            <h2 id="ctr-behind-title">Overdue by 2 months or more</h2>
             {behind.length ? <ul>{behind.map(f => <li key={f.key}><Link href={`/counter?family=${encodeURIComponent(f.key)}`}><span><strong>{f.parentName || f.children[0]}</strong> · {f.children.join(", ")}</span><span className="ctr-behind-months">{f.months.map(shortMonth).join(", ")}</span><b>{formatRM(f.owes)}</b></Link></li>)}</ul>
-              : <p className="ops-note">No family is two months behind.</p>}
+              : <p className="ops-note">No family is two months or more overdue.</p>}
           </section>
         </div>
 

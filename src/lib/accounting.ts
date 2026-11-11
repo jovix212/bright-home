@@ -65,7 +65,7 @@ export async function closedMonths(tx: Pick<Tx, "accountingPeriod">): Promise<Se
   return new Set(periods.map(p => p.label));
 }
 
-const dayLabel = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric" }).format(d);
+const dayLabel = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric" }).format(d).replace("Sept", "Sep");
 
 /**
  * Makes the ledger show what one source record should post now. Entries in

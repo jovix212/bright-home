@@ -124,7 +124,7 @@ export default async function OrgSettingsPage() {
       </Section>
 
       {/* ── Security & parent access ── */}
-      <Section title="Security & Parent Access" subtitle="Sign-out after inactivity and whether parent document links work.">
+      <Section title="Security & Parent Access" subtitle="Sign-out after inactivity and whether the parents page is open.">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="idleLogoutMinutes" className="block text-xs font-medium text-[var(--muted)] mb-1.5">Sign out after inactivity (minutes)</label>

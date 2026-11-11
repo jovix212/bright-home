@@ -129,7 +129,7 @@ function TeacherDetail({ all, events, scope, month, list, href }: {
 
     <section className="ops-card overflow-hidden">
       <h2 className="ops-card-title">{month.slice(0, 4)} month by month<span className="ops-note">Start + new − left = end. Click a figure to open that month’s list.</span></h2>
-      <div className="ops-scroll"><table className="ops-table ops-table-numeric ops-trend-table"><thead><tr><th>Month</th>{trend.map(t => <th key={t.month}><Link className="ops-link" href={href({ month: t.month })}>{new Date(`${t.month}-01T00:00:00Z`).toLocaleString("en", { month: "short", timeZone: "UTC" })}</Link></th>)}</tr></thead><tbody>
+      <div className="ops-scroll"><table className="ops-table ops-table-numeric ops-trend-table"><thead><tr><th>Month</th>{trend.map(t => <th key={t.month}><Link className="ops-link" href={href({ month: t.month })}>{new Date(`${t.month}-01T00:00:00Z`).toLocaleString("en", { month: "short", timeZone: "UTC" }).replace("Sept", "Sep")}</Link></th>)}</tr></thead><tbody>
         <tr><th scope="row">Start</th>{trend.map(t => <td key={t.month}><Num value={t.opening} href={href({ month: t.month, list: "opening" })} /></td>)}</tr>
         <tr><th scope="row">New</th>{trend.map(t => <td key={t.month}><Num value={t.joined} tone="up" href={href({ month: t.month, list: "joined" })} /></td>)}</tr>
         <tr><th scope="row">Left</th>{trend.map(t => <td key={t.month}><Num value={t.left} tone="down" href={href({ month: t.month, list: "left" })} /></td>)}</tr>

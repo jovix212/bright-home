@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
 
   // Build rows
   const rows = expenses.map((e) => ({
-    Date: new Date(e.date).toLocaleDateString("en-MY", { day: "2-digit", month: "short", year: "numeric" }),
+    Date: new Date(e.date).toLocaleDateString("en-MY", { day: "2-digit", month: "short", year: "numeric" }).replace("Sept", "Sep"),
     Vendor: spreadsheetText(e.vendor),
     Category: spreadsheetText(e.category),
     Description: spreadsheetText(e.description),

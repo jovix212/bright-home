@@ -122,7 +122,7 @@ export default async function StudentPage({ params, searchParams }: {
       {recentChange && <div className="ops-banner" data-tone="info">
         <span className="ops-pill" data-tone="info">Updated</span>
         <strong className="min-w-0 font-semibold" style={{ flex: "1 1 14rem" }}>{readableDates(bannerHeadline(recentChange.summary))}</strong>
-        <span className="basis-full ops-note">{recentChange.actorName} · {recentChange.createdAt.toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short" })}</span>
+        <span className="basis-full ops-note">{recentChange.actorName} · {recentChange.createdAt.toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short" }).replace("Sept", "Sep")}</span>
         {recentChange.reason && <span className="basis-full text-sm">Reason: “{recentChange.reason}”</span>}
         {showHistory && <Link className="ops-link text-sm" href={viewLink("history")}>View full change</Link>}
       </div>}
@@ -222,7 +222,7 @@ async function HistoryTab({ studentId, hiddenEntities }: { studentId: string; hi
     prisma.studentStatusEvent.findMany({ where: { studentId }, orderBy: [{ effectiveDate: "desc" }, { createdAt: "desc" }] }),
     prisma.auditLog.findMany({ where: { studentId, entity: { notIn: hiddenEntities } }, orderBy: { createdAt: "desc" }, take: 200 }),
   ]);
-  const when = (d: Date) => d.toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+  const when = (d: Date) => d.toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).replace("Sept", "Sep");
   return <div className="ops-split ops-split-even">
     <section className="ops-card overflow-hidden">
       <h2 className="ops-card-title">Status timeline<span className="ops-note">Join, stop, resume, leave</span></h2>

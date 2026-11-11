@@ -102,7 +102,7 @@ export default async function OutstandingPage({ searchParams }: { searchParams: 
       </div></AutoSubmitForm></PhoneFilters>
       <section className="ops-card overflow-hidden">
         <h2 className="ops-card-title">{behindOnly
-          ? <>{families.length} {families.length === 1 ? "family owes" : "families owe"} for 2 months or more · {formatRM(roundMoney(families.reduce((s, f) => s + f.total, 0)))}</>
+          ? <>{families.length} {families.length === 1 ? "family is" : "families are"} overdue by 2 months or more · {formatRM(roundMoney(families.reduce((s, f) => s + f.total, 0)))}</>
           : <>{rows.length} student{rows.length === 1 ? "" : "s"} with unpaid months</>}
           <span className="ops-note">{behindOnly ? <>Whole family balance, oldest first · <Link className="ops-link" href={link({ age: "" })}>Show everyone who owes</Link></> : "Oldest first · brothers and sisters together"}</span></h2>
         <div className="ops-scroll"><table className="ops-table ops-table-stack ops-table-rows"><thead><tr><th>Student</th><th>Parent</th>{!teacher && <th>Teacher</th>}<th>Unpaid months</th><th className="text-right">Owes</th>{canRecord && <th />}</tr></thead><tbody>

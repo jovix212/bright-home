@@ -14,7 +14,7 @@ import { telegramSetup, studentsLeftToInvoice } from "@/lib/announcements";
 import { monthLabel } from "@/lib/telegram";
 import { MonthAnnounce } from "./MonthAnnounce";
 
-const shortWhen = (d: Date) => new Intl.DateTimeFormat("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(d);
+const shortWhen = (d: Date) => new Intl.DateTimeFormat("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(d).replace("Sept", "Sep");
 
 /** Telegram line for this month, or nothing when Telegram is off, not set up, or not this user's job. */
 async function announceLine(user: { id: string; role: string }, month: string) {

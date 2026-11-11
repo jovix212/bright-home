@@ -23,7 +23,7 @@ export function parseReport(params: URLSearchParams): ReportInput {
   if (kind === "finance" && period !== "month") input.period = period as "day" | "year";
   return input;
 }
-const monthShort = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-MY", { month: "short", year: "numeric", timeZone: "UTC" });
+const monthShort = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-MY", { month: "short", year: "numeric", timeZone: "UTC" }).replace("Sept", "Sep");
 const monthLong = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-MY", { month: "long", year: "numeric", timeZone: "UTC" });
 function sum(rows: { amount: number }[]) { return roundMoney(rows.reduce((s, r) => s + r.amount, 0)); }
 function dateMonth(date: Date) { return myMonth(date); }

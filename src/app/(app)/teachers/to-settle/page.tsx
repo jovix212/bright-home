@@ -59,6 +59,6 @@ export default async function TeachersToSettlePage({ searchParams }: { searchPar
 
 function weekLabel(from: string, to: string) {
   const day = (d: string) => Number(d.slice(8, 10));
-  const mon = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-MY", { month: "short", timeZone: "UTC" });
+  const mon = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-MY", { month: "short", timeZone: "UTC" }).replace("Sept", "Sep");
   return from.slice(0, 7) === to.slice(0, 7) ? `${day(from)}–${day(to)} ${mon(to)}` : `${day(from)} ${mon(from)} – ${day(to)} ${mon(to)}`;
 }

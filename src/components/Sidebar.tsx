@@ -166,7 +166,7 @@ export function Sidebar({
   }
   // The calendar's month tab: the centre's current month in Malaysian time.
   const monthParts = new Intl.DateTimeFormat("en-MY", { timeZone: "Asia/Kuala_Lumpur", month: "short", year: "numeric" }).formatToParts(new Date());
-  const monthTab = { month: (monthParts.find(p => p.type === "month")?.value ?? "").toUpperCase(), year: monthParts.find(p => p.type === "year")?.value ?? "" };
+  const monthTab = { month: (monthParts.find(p => p.type === "month")?.value ?? "").replace("Sept", "Sep").toUpperCase(), year: monthParts.find(p => p.type === "year")?.value ?? "" };
   const section = (text: string) => <div className="bh-sidebar-section"><span>{text}</span></div>;
 
   return <div className="bh-sidebar-slot bh-no-print" data-pinned={desktopPinned} data-ready={ready || undefined}>
@@ -267,6 +267,8 @@ function NavIcon({ name, active }: { name: string; active: boolean }) {
     return <svg {...p}><rect x="4" y="5" width="16" height="16"/><path d="M4 10h16M9 3v4M15 3v4M9 15l2 2 4-4"/></svg>;
   if (name === "headcount")
     return <svg {...p}><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0112 0v1M18 8v6M15 11h6"/></svg>;
+  if (name === "month")
+    return <svg {...p}><rect x="4" y="5" width="16" height="16"/><path d="M4 10h16M9 3v4M15 3v4M8 14h3M8 17h6"/></svg>;
   if (name === "wallet")
     return <svg {...p}><path d="M3 7h16v13H3z"/><path d="M3 7l12-4v4M15 13h2"/></svg>;
   if (name === "expense")

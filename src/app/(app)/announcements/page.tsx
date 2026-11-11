@@ -6,7 +6,7 @@ import { telegramSetup, MONTHLY } from "@/lib/announcements";
 import { monthLabel } from "@/lib/telegram";
 import { ComposeAnnouncement, RetryAnnouncement } from "./AnnouncementControls";
 
-const when = (d: Date) => new Intl.DateTimeFormat("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(d);
+const when = (d: Date) => new Intl.DateTimeFormat("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(d).replace("Sept", "Sep");
 const STATUS: Record<string, { label: string; tone: string }> = {
   SENT: { label: "Posted", tone: "success" }, FAILED: { label: "Not posted", tone: "danger" }, SENDING: { label: "Sending", tone: "info" },
 };

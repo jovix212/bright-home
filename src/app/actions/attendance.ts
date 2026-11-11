@@ -10,6 +10,7 @@ import { validIsoDate } from "@/lib/student-lifecycle";
 import { writeAudit } from "@/lib/audit";
 import { setFlash } from "@/lib/flash";
 import { CLASS, canMove } from "@/lib/lifecycles";
+import { myDay } from "@/lib/malaysia-date";
 
 type State = ContextMutationState<{ sessionId: string }>;
 
@@ -27,6 +28,7 @@ export async function createClassSession(_prev: State, form: FormData): Promise<
   if (!teacherId) errors.teacherId = "Choose the class teacher.";
   if (!feePlanId) errors.feePlanId = "Choose the class.";
   if (!validIsoDate(date)) errors.date = "Choose the class date.";
+  else if (date > myDay()) errors.date = "That date is in the future. Choose today or an earlier date.";
   if (!validTime(startTime)) errors.startTime = "Use 24-hour time, e.g. 15:30.";
   if (!isSessionKind(kind)) errors.kind = "Choose a class type.";
   if (Object.keys(errors).length) return { status: "error", message: "Please fix the highlighted fields.", fieldErrors: errors };

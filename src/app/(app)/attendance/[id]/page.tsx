@@ -37,7 +37,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
           <dl className="ops-facts">
             <div><dt>Class teacher</dt><dd>{session.teacher.name}</dd></div>
             <div><dt>Taught by</dt><dd>{session.taughtBy.name}{session.taughtById !== session.teacherId && <span className="ops-pill ml-2" data-tone="info">Replacement</span>}</dd></div>
-            <div><dt>On roster</dt><dd>{roster.length} students</dd></div>
+            <div><dt>On roster</dt><dd>{roster.length} {roster.length === 1 ? "student" : "students"}</dd></div>
             {session.note && !cancelled && <div className="ops-facts-wide"><dt>Note</dt><dd>{session.note}</dd></div>}
           </dl>
           <form action={setSessionCancelled} className="space-y-3 border-t border-border pt-4">

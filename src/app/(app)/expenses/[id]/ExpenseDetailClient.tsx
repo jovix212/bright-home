@@ -32,7 +32,7 @@ function formatDateTime(d: Date) {
   return new Date(d).toLocaleDateString("en-MY", {
     day: "2-digit", month: "short", year: "numeric",
     hour: "2-digit", minute: "2-digit",
-  });
+  }).replace("Sept", "Sep");
 }
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
@@ -82,7 +82,7 @@ export function ExpenseDetailClient({
             {/* Fields */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--border)]">
               <Field label="Description" value={expense.description} />
-              <Field label="Payment Method" value={expense.paymentMethod} />
+              <Field label="Payment method" value={expense.paymentMethod} />
               <Field label="Type" value={expense.isOneTime ? "One-time" : "Recurring"} />
               {expense.receiptUrl && (
                 <div>

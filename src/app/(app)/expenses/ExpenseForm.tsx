@@ -97,16 +97,16 @@ function ExpenseFields({ categories, expense, errors }: { categories: ExpenseCat
         {expense?.category && !categories.some(category => category.name === expense.category) && <option value={expense.category}>{expense.category} (saved)</option>}
         {categories.map(category => <option key={category.id} value={category.name}>{category.name}</option>)}
       </select>}</ExpenseField>
-      <ExpenseField {...shared} name="vendor" label="Vendor / Payee">{attributes => <input {...attributes} name="vendor" required defaultValue={expense?.vendor ?? ""} placeholder="e.g. Tesco, TNB" className={fieldClass} />}</ExpenseField>
+      <ExpenseField {...shared} name="vendor" label="Paid to">{attributes => <input {...attributes} name="vendor" required defaultValue={expense?.vendor ?? ""} placeholder="e.g. Tesco, TNB" className={fieldClass} />}</ExpenseField>
     </div>
     <ExpenseField {...shared} name="description" label="Description">{attributes => <input {...attributes} name="description" defaultValue={expense?.description ?? ""} placeholder="Brief description (optional)" className={fieldClass} />}</ExpenseField>
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      <ExpenseField {...shared} name="paymentMethod" label="Payment Method">{attributes => <select {...attributes} name="paymentMethod" defaultValue={expense?.paymentMethod ?? ""} className={fieldClass}>
+      <ExpenseField {...shared} name="paymentMethod" label="Payment method">{attributes => <select {...attributes} name="paymentMethod" defaultValue={expense?.paymentMethod ?? ""} className={fieldClass}>
         <option value="">— select —</option>
         {expense?.paymentMethod && !methods.includes(expense.paymentMethod) && <option value={expense.paymentMethod}>{expense.paymentMethod} (saved)</option>}
         {methods.map(method => <option key={method} value={method}>{method}</option>)}
       </select>}</ExpenseField>
-      <ExpenseField {...shared} name="receiptUrl" label={<>Receipt URL <span className="text-[var(--muted-soft)]">(optional)</span></>}>{attributes => <input {...attributes} name="receiptUrl" type="url" defaultValue={expense?.receiptUrl ?? ""} placeholder="https://…" className={fieldClass} />}</ExpenseField>
+      <ExpenseField {...shared} name="receiptUrl" label={<>Receipt link <span className="text-[var(--muted-soft)]">(optional)</span></>}>{attributes => <input {...attributes} name="receiptUrl" type="url" defaultValue={expense?.receiptUrl ?? ""} placeholder="https://…" className={fieldClass} />}</ExpenseField>
     </div>
     <ExpenseField {...shared} name="notes" label={<>Notes <span className="text-[var(--muted-soft)]">(optional)</span></>}>{attributes => <textarea {...attributes} name="notes" rows={2} defaultValue={expense?.notes ?? ""} placeholder="Any additional notes…" className={`${fieldClass} resize-none`} />}</ExpenseField>
     <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="isOneTime" value="true" defaultChecked={expense?.isOneTime ?? false} className="accent-[var(--brand)]" /><span className="text-sm text-[var(--foreground)]">One-time expense <span className="text-[var(--muted)] text-xs">(not recurring)</span></span></label>

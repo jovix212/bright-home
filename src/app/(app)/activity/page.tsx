@@ -22,7 +22,7 @@ const AREAS: Record<string, string[]> = {
 };
 
 function when(d: Date) {
-  return d.toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+  return d.toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).replace("Sept", "Sep");
 }
 /** Sign-out rows are stored as "sign-out" (older) or "sign-out|<browser>". */
 const isSignOut = (ua: string | null) => ua === "sign-out" || Boolean(ua?.startsWith("sign-out|"));

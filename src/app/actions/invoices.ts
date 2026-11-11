@@ -202,7 +202,7 @@ export async function deleteInvoice(formData: FormData) {
   await serializable(async tx => {
     const invoice = await tx.invoice.findUnique({ where: { id }, select: { billingMonth: true, number: true, studentId: true, items: { select: { amount: true } } } });
     if (!invoice) throw new Error("This invoice has already been deleted. Reload the page.");
-    if (invoice.billingMonth) throw new Error("Monthly invoices cannot be deleted or reissued. Ask owner to review the existing document.");
+    if (invoice.billingMonth) throw new Error("Monthly invoices cannot be deleted or reissued. Ask the owner to review the existing document.");
     if (await tx.paymentAllocation.findFirst({ where: { invoiceId: id }, select: { id: true } })) throw new Error("Invoices with recorded payments cannot be deleted.");
     await tx.invoice.delete({ where: { id } });
     await postInvoice(tx, id); // removes any entry left for this invoice

@@ -2,7 +2,7 @@
 
 export const AGE_BUCKETS = ["current", "1", "2", "3", "long"] as const;
 export type AgeBucket = typeof AGE_BUCKETS[number];
-export const AGE_LABELS: Record<AgeBucket, string> = { current: "Current month", "1": "1 month overdue", "2": "2 months overdue", "3": "3 months overdue", long: "Over 3 months" };
+export const AGE_LABELS: Record<AgeBucket, string> = { current: "This month or later", "1": "1 month overdue", "2": "2 months overdue", "3": "3 months overdue", long: "Over 3 months" };
 // Money owed is always calendar red (DESIGN.md "Red Is Owed"); the label, not the colour, says how old it is.
 export const AGE_TONES: Record<AgeBucket, "info" | "warning" | "danger"> = { current: "danger", "1": "danger", "2": "danger", "3": "danger", long: "danger" };
 

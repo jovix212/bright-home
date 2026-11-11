@@ -88,5 +88,5 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
 }
 
 function dayLabel(date: string) {
-  return new Date(`${date}T12:00:00+08:00`).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kuala_Lumpur" });
+  return new Date(`${date}T12:00:00+08:00`).toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kuala_Lumpur" }).replace("Sept", "Sep");
 }
