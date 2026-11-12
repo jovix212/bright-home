@@ -43,7 +43,7 @@ export async function findFamilies(query: string): Promise<FamilyMatch[]> {
 }
 
 export type SlipMonth = { month: string; state: "owed" | "paid" | "part" | "none"; amount: number; due: number; paidOn: string | null };
-export type SlipChild = { id: string; name: string; code: string | null; level: string | null; status: string; owes: number; months: SlipMonth[] };
+export type SlipChild = { id: string; name: string; code: string | null; level: string | null; status: string; owes: number; credit: number; months: SlipMonth[] };
 
 /** One family's slip: every child, the months that matter, and what is owed. */
 export async function familySlip(key: string) {
@@ -51,6 +51,7 @@ export async function familySlip(key: string) {
   const students = await prisma.student.findMany({
     where: { OR: [{ phoneKey: key }, { id: key }] },
     select: { id: true, name: true, studentCode: true, schoolLevel: true, status: true, parentName: true, parentPhone: true, phoneKey: true,
+      payments: { select: { amount: true, allocations: { select: { amount: true } } } },
       invoices: { where: { status: { not: "DRAFT" } }, include: { items: true, allocations: { include: { payment: { select: { receivedAt: true } } } } }, orderBy: [{ issueDate: "asc" }, { number: "asc" }] } },
     orderBy: { name: "asc" },
   });
@@ -63,6 +64,8 @@ export async function familySlip(key: string) {
     const mine = lines.filter(l => l.studentId === k.id);
     return { id: k.id, name: k.name, code: k.studentCode, level: k.schoolLevel, status: k.status,
       owes: roundMoney(mine.reduce((s, l) => s + l.due, 0)),
+      // Money received and not yet used on an invoice.
+      credit: roundMoney(k.payments.reduce((s, p) => s + p.amount - p.allocations.reduce((t, a) => t + a.amount, 0), 0)),
       months: months.map(m => {
         const here = mine.filter(l => l.month === m);
         if (!here.length) return { month: m, state: "none" as const, amount: 0, due: 0, paidOn: null };
@@ -73,7 +76,7 @@ export async function familySlip(key: string) {
   });
   const open = lines.filter(l => l.due > 0);
   return { key, parentName: kids[0].parentName, parentPhone: kids[0].parentPhone, months, children,
-    owes: roundMoney(children.reduce((s, c) => s + c.owes, 0)), oldest: open.map(l => l.month).sort()[0] ?? null };
+    owes: roundMoney(children.reduce((s, c) => s + c.owes, 0)), credit: roundMoney(children.reduce((s, c) => s + c.credit, 0)), oldest: open.map(l => l.month).sort()[0] ?? null };
 }
 
 /** Monday to Sunday of the current week, with money taken on each day so far. */

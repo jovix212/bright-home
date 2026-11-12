@@ -62,7 +62,7 @@ export default async function CounterPage({ searchParams }: { searchParams: Prom
             <header>
               <div><h2 id="ctr-family">{slip.parentName || slip.children[0].name}</h2>
                 <p>{slip.parentPhone} · {slip.children.length} {slip.children.length === 1 ? "child" : "children"}{slip.oldest && <> · oldest unpaid {longMonth(slip.oldest)}</>}</p></div>
-              <div className="ctr-owes"><span>{slip.owes > 0 ? "Family owes" : "Nothing owed"}</span><strong data-owed={slip.owes > 0 || undefined}>{formatRM(slip.owes)}</strong></div>
+              <div className="ctr-owes"><span>{slip.owes > 0 ? "Family owes" : slip.credit > 0 ? "In credit" : "Nothing owed"}</span><strong data-owed={slip.owes > 0 || undefined}>{formatRM(slip.owes > 0 ? slip.owes : slip.credit)}</strong>{slip.owes > 0 && slip.credit > 0 && <small className="block text-xs text-muted">{formatRM(slip.credit)} credit held</small>}</div>
             </header>
             {slip.children.map(c => <div className="ctr-child" key={c.id}>
               <h3><Link href={`/students/${c.id}?tab=account`}>{c.name}</Link><span>{[c.code, c.level].filter(Boolean).join(" · ")}</span></h3>
@@ -70,7 +70,8 @@ export default async function CounterPage({ searchParams }: { searchParams: Prom
                 <span className="ctr-month">{shortMonth(m.month)}</span>
                 <span className="ctr-month-sum">{m.state === "none" ? "Not billed" : m.state === "paid" ? <>{formatRM(m.amount)} paid{m.paidOn && ` ${formatDateShort(m.paidOn).replace(/ \d{4}$/, "")}`}</> : <>{formatRM(m.due)} owed{m.state === "part" && ` of ${formatRM(m.amount)}`}</>}</span>
               </li>)}</ul>
-              <p className="ctr-child-owes"><span>Still owes</span><strong data-owed={c.owes > 0 || undefined}>{formatRM(c.owes)}</strong></p>
+              <p className="ctr-child-owes"><span>{c.owes > 0 || c.credit <= 0 ? "Still owes" : "Credit for the next invoice"}</span><strong data-owed={c.owes > 0 || undefined}>{formatRM(c.owes > 0 || c.credit <= 0 ? c.owes : c.credit)}</strong></p>
+              {c.owes > 0 && c.credit > 0 && <p className="ops-note">{formatRM(c.credit)} credit held, not yet used on an invoice.</p>}
             </div>)}
           </section>
           : q && !results.length ? <p className="ctr-empty">No child, parent or phone matches “{q}”. Check the spelling, or try the mobile number.</p>
