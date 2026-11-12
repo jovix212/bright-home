@@ -183,10 +183,13 @@ export async function studentAccount(studentId: string) {
  * that child's own invoices, so per-student accounts, receipts and credit rules
  * are unchanged. All of it commits together or not at all.
  *
- * The amount may not exceed what the family owes: extra money as credit belongs
- * on one named child's account, not split by guesswork.
+ * Money beyond what the family owes is kept as credit on one named child
+ * (`creditStudentId`, required once there is extra and more than one child), never
+ * split by guesswork. It rides on that child's payment as the unallocated part,
+ * exactly like credit from a single-child payment, and is used when their next
+ * invoice is issued.
  */
-export async function recordFamilyPayment(input: { requestKey: string; familyKey: string; amount: number; receivedAt: string; method: string; reference: string; holder: string; teacherId: string | null; actorId: string }) {
+export async function recordFamilyPayment(input: { requestKey: string; familyKey: string; amount: number; receivedAt: string; method: string; reference: string; holder: string; teacherId: string | null; actorId: string; creditStudentId?: string | null }) {
   money(input.amount);
   if (!input.requestKey || input.requestKey.length > 100 || !input.familyKey || input.amount <= 0 || !isValidDateInput(input.receivedAt) || input.receivedAt > myDay() || !input.method.trim() || !["CENTRE", "TEACHER"].includes(input.holder)) throw new Error("Check the payment amount, date and method.");
   if (input.holder === "TEACHER" && !input.teacherId) throw new Error("Choose the teacher who still has this money.");
@@ -196,7 +199,7 @@ export async function recordFamilyPayment(input: { requestKey: string; familyKey
     if (previous.length) {
       const total = roundMoney(previous.reduce((s, p) => s + p.amount, 0));
       if (total !== roundMoney(input.amount) || previous.some(p => p.method !== input.method.trim() || p.holder !== input.holder)) throw new Error("This payment was already saved with different details. Reload before taking another payment.");
-      return previous.map(p => ({ id: p.id, studentId: p.studentId, amount: p.amount, receiptNumber: p.receiptNumber }));
+      return previous.map(p => ({ id: p.id, studentId: p.studentId, amount: p.amount, receiptNumber: p.receiptNumber, credit: 0 }));
     }
     if (input.teacherId && !(await tx.teacher.findUnique({ where: { id: input.teacherId } }))) throw new Error("Teacher no longer exists.");
     const students = await tx.student.findMany({ where: { OR: [{ phoneKey: input.familyKey }, { id: input.familyKey }] }, select: { id: true } });
@@ -204,21 +207,25 @@ export async function recordFamilyPayment(input: { requestKey: string; familyKey
     const invoices = await tx.invoice.findMany({ where: { studentId: { in: students.map(s => s.id) }, status: { notIn: ["DRAFT", "PAID"] } }, include: { items: true, allocations: true } });
     const open = invoices.map(i => ({ id: i.id, studentId: i.studentId, month: i.billingMonth, issueDate: i.issueDate.toISOString(), due: invoiceBalance(i).due })).filter(i => i.due > 0);
     const owed = roundMoney(open.reduce((s, i) => s + i.due, 0));
-    if (roundMoney(input.amount) > owed) throw new Error(`That is more than the family owes (${auditMoney(owed)}). To keep extra money as credit, record it on one child’s account.`);
-    const plan = suggestOldest(input.amount, open).filter(e => e.amount > 0);
+    const extra = roundMoney(Math.max(0, input.amount - owed));
+    const creditStudentId = extra > 0 ? (students.length === 1 ? students[0].id : input.creditStudentId || null) : null;
+    if (extra > 0 && (!creditStudentId || !students.some(s => s.id === creditStudentId))) throw new Error(`That is ${auditMoney(extra)} more than the family owes. Choose which child keeps the extra as credit.`);
+    const plan = suggestOldest(roundMoney(input.amount - extra), open).filter(e => e.amount > 0);
     const byStudent = new Map<string, AllocationInput[]>();
     for (const entry of plan) { const sid = open.find(i => i.id === entry.invoiceId)!.studentId; byStudent.set(sid, [...(byStudent.get(sid) ?? []), entry]); }
-    const created: { id: string; studentId: string; amount: number; receiptNumber: number | null }[] = [];
+    if (creditStudentId && !byStudent.has(creditStudentId)) byStudent.set(creditStudentId, []);
+    const created: { id: string; studentId: string; amount: number; receiptNumber: number | null; credit: number }[] = [];
     const receiptNumber = await nextReceiptNumber(tx); // one family payment, one receipt
     for (const [studentId, entries] of byStudent) {
-      const amount = roundMoney(entries.reduce((s, e) => s + e.amount, 0));
+      const credit = studentId === creditStudentId ? extra : 0;
+      const amount = roundMoney(entries.reduce((s, e) => s + e.amount, 0) + credit);
       const payment = await tx.studentPayment.create({ data: { requestKey: `${input.requestKey}:${studentId}`, receiptNumber, studentId, amount, receivedAt: new Date(`${input.receivedAt}T00:00:00+08:00`), method: input.method.trim(), reference: input.reference.trim() || null, holder: input.holder, teacherId: input.teacherId, createdById: input.actorId } });
       await postPayment(tx, payment.id);
       const applied = await allocate(tx, payment.id, studentId, entries, input.actorId);
       await writeAudit(tx, { entity: "Payment", entityId: payment.id, studentId, action: "CREATE", actor: { id: input.actorId },
-        summary: `Recorded ${payment.method} payment of ${auditMoney(amount)} received ${input.receivedAt} at the counter (family payment of ${auditMoney(input.amount)})${payment.holder === "TEACHER" ? " (held by teacher)" : ""}; applied ${applied.join(", ")}`,
+        summary: `Recorded ${payment.method} payment of ${auditMoney(amount)} received ${input.receivedAt} at the counter (family payment of ${auditMoney(input.amount)})${payment.holder === "TEACHER" ? " (held by teacher)" : ""}${applied.length ? `; applied ${applied.join(", ")}` : ""}${credit > 0 ? `; ${auditMoney(credit)} kept as credit` : ""}`,
         reason: payment.reference });
-      created.push({ id: payment.id, studentId, amount, receiptNumber });
+      created.push({ id: payment.id, studentId, amount, receiptNumber, credit });
     }
     return created;
   });
