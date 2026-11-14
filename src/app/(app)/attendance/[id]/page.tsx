@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
 import { attendanceActor, sessionRoster } from "@/lib/attendance-server";
@@ -11,6 +11,8 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   let actor;
   try { actor = await attendanceActor(); } catch { notFound(); }
+  // The attendance-only sign-in has its own pages; it never opens the staff workspace.
+  if (actor.limited) redirect(`/teacher/class/${id}`);
   const session = await prisma.classSession.findUnique({ where: { id }, include: {
     feePlan: { include: { subject: true } }, teacher: { select: { name: true } }, taughtBy: { select: { name: true } },
     records: { include: { student: { select: { name: true, studentCode: true } } } },

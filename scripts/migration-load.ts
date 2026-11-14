@@ -48,7 +48,7 @@ async function main() {
   const { STAFF_PRESETS, normaliseStaffPermissions } = await import("../src/lib/permission-registry");
   const { TEACHER_BILLING_KEYS } = await import("../src/lib/tuition-calculation");
   const { nextStudentCodeNumber, formatStudentCode } = await import("../src/lib/student-code");
-  const { isCurrentStatus } = await import("../src/lib/student-lifecycle");
+  const { isCurrentStatus, phoneKey } = await import("../src/lib/student-lifecycle");
   const { postInvoice, postPayment, postStatement, postHandover, postOpeningBalances } = await import("../src/lib/accounting");
   const { OPENING_KIND, OPENING_METHOD, monthStart } = await import("../src/lib/accounting-rules");
   const { reconcileLedger } = await import("../src/lib/accounting-check");
@@ -131,8 +131,7 @@ async function main() {
       for (const [teacherIndex, t] of plan.teachers.entries()) {
         const user = t.email ? await tx.user.create({ data: { name: t.name, email: t.email, role: "TEACHER", password: await randomPassword() } }) : null;
         if (user) { teacherUsers.set(t.name, user.id); needsPassword.push(`${t.name} <${t.email}> (Teacher)`); }
-        const notes = [t.mobile && `Mobile: ${t.mobile}`, t.notes].filter(Boolean).join("\n") || null;
-        const teacher = await tx.teacher.create({ data: { name: t.name, teacherCode: `T${String(teacherIndex + 1).padStart(3, "0")}`, userId: user?.id ?? null, startMonth: t.startMonth, notes,
+        const teacher = await tx.teacher.create({ data: { name: t.name, teacherCode: `T${String(teacherIndex + 1).padStart(3, "0")}`, userId: user?.id ?? null, startMonth: t.startMonth, notes: t.notes || null, phone: t.mobile || null, phoneKey: t.mobile ? phoneKey(t.mobile) || null : null,
           payArrangements: { create: { effectiveMonth: t.startMonth, mode: t.mode, salary: t.salary } } } });
         teacherIds.set(t.name, teacher.id);
         const tags = new Set([...t.tags, ...plan.enrolments.filter(e => e.teacher === t.name).map(e => e.subject), ...plan.commission.filter(r => r.teacher === t.name).map(r => r.subject)]);

@@ -10,19 +10,21 @@ import { SESSION_KINDS, SESSION_KIND_LABELS } from "@/lib/attendance";
 
 type Option = { teacherId: string; feePlanId: string; label: string; students: number };
 
-export function NewSessionForm({ action, teachers, allTeachers = teachers, classes, ownTeacherId, today }: {
+export function NewSessionForm({ action, teachers, allTeachers = teachers, classes, ownTeacherId, today, sessionPath = "/attendance" }: {
   action: ContextAction<{ sessionId: string }>;
   teachers: { id: string; name: string }[];
   allTeachers?: { id: string; name: string }[];
   classes: Option[];
   ownTeacherId: string | null;
   today: string;
+  /** Where the new class opens: the staff workspace, or the attendance-only teacher page. */
+  sessionPath?: string;
 }) {
   const router = useRouter();
   const [teacherId, setTeacherId] = useState(ownTeacherId ?? teachers[0]?.id ?? "");
   const [replacement, setReplacement] = useState(false);
   const options = classes.filter(c => c.teacherId === teacherId);
-  return <ContextActionForm action={action} submit="Create class and mark attendance" onSuccess={({ sessionId }) => router.push(`/attendance/${sessionId}`)}>
+  return <ContextActionForm action={action} submit="Create class and mark attendance" onSuccess={({ sessionId }) => router.push(`${sessionPath}/${sessionId}`)}>
     {state => {
       const e = state.status === "error" ? state.fieldErrors ?? {} : {};
       return <>

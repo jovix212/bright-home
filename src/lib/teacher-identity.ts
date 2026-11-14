@@ -15,8 +15,16 @@ export async function addTeacherTeachingSubjects(tx: Prisma.TransactionClient, a
   return { teacherId: teacher.id, subjectIds };
 }
 
+/** The mobile number as typed plus its digits-only key; with the Teacher ID it opens the attendance-only page. Undefined leaves it untouched. */
+function teacherPhone(phone: string | undefined) {
+  if (phone === undefined) return {};
+  const digits = phone.replace(/\D/g, "");
+  const key = digits.startsWith("60") ? `0${digits.slice(2)}` : digits;
+  return { phone: phone.trim() || null, phoneKey: key || null };
+}
+
 type TeacherInput = {
-  id: string; name: string; startMonth: string; endMonth: string; notes: string;
+  id: string; name: string; startMonth: string; endMonth: string; notes: string; phone?: string;
   subjectIds?: string[]; existingAccountId?: string; mode?: "COMMISSION" | "SALARY"; salary?: number;
   login?: { email?: string; password: string };
 };
@@ -31,7 +39,7 @@ export async function saveTeacherIdentity(tx: Prisma.TransactionClient, actorId:
     if (old.startMonth !== input.startMonth || old.endMonth !== (input.endMonth || null)) {
       await assertTeacherEditable(tx, old.id, [old.startMonth, input.startMonth, old.endMonth || "9999-12", input.endMonth || "9999-12"].sort()[0]);
     }
-    await tx.teacher.update({ where: { id: old.id }, data: { name: input.name, startMonth: input.startMonth, endMonth: input.endMonth || null, notes: input.notes || null } });
+    await tx.teacher.update({ where: { id: old.id }, data: { name: input.name, startMonth: input.startMonth, endMonth: input.endMonth || null, notes: input.notes || null, ...teacherPhone(input.phone) } });
     if (input.subjectIds) await saveTeacherSubjects(tx, old.id, input.subjectIds);
     if (old.userId) await tx.user.update({ where: { id: old.userId }, data: { name: input.name } });
     return old.id;
@@ -54,7 +62,7 @@ export async function saveTeacherIdentity(tx: Prisma.TransactionClient, actorId:
     const account = await tx.user.create({ data: { name, email, password: input.login.password, role: "TEACHER" } });
     userId = account.id;
   }
-  const teacher = await tx.teacher.create({ data: { name, userId, teacherCode, startMonth: input.startMonth, endMonth: input.endMonth || null, notes: input.notes || null,
+  const teacher = await tx.teacher.create({ data: { name, userId, teacherCode, startMonth: input.startMonth, endMonth: input.endMonth || null, notes: input.notes || null, ...teacherPhone(input.phone),
     payArrangements: { create: { effectiveMonth: input.startMonth, mode: input.mode, salary: input.mode === "SALARY" ? input.salary ?? 0 : 0 } } } });
   if (input.subjectIds) await saveTeacherSubjects(tx, teacher.id, input.subjectIds);
   return teacher.id;

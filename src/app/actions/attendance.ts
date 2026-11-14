@@ -43,7 +43,7 @@ export async function createClassSession(_prev: State, form: FormData): Promise<
       if (taughtById !== teacherId) await writeAudit(tx, { entity: "ClassSession", entityId: s.id, action: "REPLACEMENT", summary: `${taughtBy.name} replaced ${teacher.name} on ${date}`, reason: note, actor: actor.user });
       return s;
     });
-    revalidatePath("/attendance");
+    revalidatePath("/attendance"); revalidatePath("/teacher");
     return { status: "success", result: { sessionId: session.id } };
   } catch (e) {
     if ((e as { code?: string }).code === "P2002") {
@@ -101,8 +101,8 @@ export async function saveAttendance(_prev: State, form: FormData): Promise<Stat
     return true;
   });
   if (!saved) return { status: "error", message: cancelledMessage };
-  revalidatePath(`/attendance/${sessionId}`);
-  revalidatePath("/attendance");
+  revalidatePath(`/attendance/${sessionId}`); revalidatePath(`/teacher/class/${sessionId}`);
+  revalidatePath("/attendance"); revalidatePath("/teacher");
   return { status: "success", result: { sessionId } };
 }
 
@@ -118,7 +118,9 @@ export async function setSessionCancelled(form: FormData) {
     if (count) await writeAudit(tx, { entity: "ClassSession", entityId: session.id, action: cancel ? "CANCEL" : "RESTORE", summary: `${cancel ? "Cancelled" : "Restored"} class on ${session.date}`, reason: reason || null, actor: actor.user });
     return count > 0;
   });
+  revalidatePath("/attendance"); revalidatePath("/teacher");
+  // The attendance-only page has no toast area; the class page itself shows the new state.
+  if (actor.limited) redirect(`/teacher/class/${session.id}`);
   await setFlash(!moved ? (cancel ? "This class was already cancelled" : "This class was already restored") : cancel ? "Class marked as cancelled" : "Class restored", "info");
-  revalidatePath("/attendance");
   redirect(`/attendance/${session.id}`);
 }

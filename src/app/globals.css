@@ -1098,3 +1098,13 @@ select.ops-field { appearance: none; -webkit-appearance: none; padding-right: 32
 .reg-reason { width: 240px; max-width: 100%; flex: 0 1 240px; }
 .reg-field-error { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; color: var(--danger); }
 [data-theme="dark"] .ops-new-tag { color: #102d26; }
+
+/* Attendance-only teacher pages (/teacher): Teacher ID + mobile number, own classes only. */
+.teacher-attend { max-width: 760px; align-content: start; padding-top: 32px; inline-size: 100%; }
+.teacher-attend-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 14px; }
+.teacher-attend-head { justify-content: space-between; flex-wrap: wrap; }
+.teacher-attend-body { padding: 16px; display: grid; gap: 14px; overflow: visible; }
+.teacher-attend-card { overflow: visible; }
+.teacher-attend-months { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--border); }
+.teacher-attend-months a { color: var(--brand-dark); font-weight: 600; }
+.teacher-attend .parent-card li a { align-items: center; }

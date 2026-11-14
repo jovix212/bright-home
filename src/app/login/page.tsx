@@ -3,6 +3,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { getOrgSettingsWithoutLogo, appIdentity } from "@/lib/org";
 import { APP_DESCRIPTOR } from "@/config/app";
 import { LoginForm } from "./LoginForm";
+import Link from "next/link";
+import { FEATURES } from "@/config/features";
 
 export default async function LoginPage() {
   const user = await getCurrentUser();
@@ -21,6 +23,7 @@ export default async function LoginPage() {
           <p className="text-sm text-[var(--muted)]">{APP_DESCRIPTOR}</p>
         </div>
         <LoginForm />
+        {FEATURES.teachers && <p className="mt-4 text-center text-sm text-[var(--muted)]">Teacher marking attendance? <Link className="font-medium text-[var(--brand-dark)] underline underline-offset-2" href="/teacher">Use your Teacher ID and mobile number</Link>.</p>}
       </div>
     </div>
   );

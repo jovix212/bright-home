@@ -39,7 +39,7 @@ async function main() {
     `/reports?section=earnings&view=month&month=${month}`, "/reports/print?kind=overview", `/reports/print?kind=finance&month=${month}`,
     "/month", `/month?month=${month}`, "/reports/accounts", "/reports/accounts?view=bs", "/reports/accounts?view=tb&from=2026-01-01&to=2026-11-09", "/reports/accounts?view=ledger&account=1100&from=2026-10-01&to=2026-10-31",
     "/announcements", "/settings", "/settings/org", "/settings/subject-fees", "/settings/presets", "/settings/expense-categories", "/settings/preview", "/settings/telegram", "/settings/accounts",
-    "/admin/users", "/activity", "/activity?view=signins", "/outreach", "/parents", "/register", "/students/registrations", "/students/registrations?show=decided", "/students?added=week", "/students?q=0162223333", "/counter?q=0162223333", "/login", "/p/" + "x".repeat(43)];
+    "/admin/users", "/activity", "/activity?view=signins", "/outreach", "/parents", "/register", "/teacher", "/students/registrations", "/students/registrations?show=decided", "/students?added=week", "/students?q=0162223333", "/counter?q=0162223333", "/login", "/p/" + "x".repeat(43)];
   const downloads = ["/api/students/export", "/api/students/export?view=families", "/api/invoices/export", "/api/expenses/export", "/api/students/import-template", "/api/teachers/earnings/export?format=xlsx", "/api/teachers/earnings/export?format=csv", "/api/teachers/earnings/export?format=pdf",
     ...["overview", "enrolment", "teachers", "billing", "finance"].flatMap(k => ["xlsx", "csv", "pdf"].map(f => `/api/reports/export?kind=${k}&month=${month}&format=${f}`)),
     `/api/reports/export?kind=finance&period=year&month=${month}&format=xlsx`, `/api/reports/export?kind=teacher&teacherId=${own!.id}&month=${month}&format=pdf`,

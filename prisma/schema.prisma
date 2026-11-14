@@ -554,6 +554,9 @@ model Teacher {
   // "T001"-style ID the teacher can sign in with instead of an email address.
   teacherCode     String?                 @unique
   name            String
+  // Mobile number. With the Teacher ID it opens the attendance-only page (/teacher); phoneKey is digits only.
+  phone           String?
+  phoneKey        String?
   userId          String?                 @unique
   user            User?                   @relation(fields: [userId], references: [id], onDelete: Restrict)
   startMonth      String
@@ -569,6 +572,8 @@ model Teacher {
   movements       TeacherFundMovement[]
   sessions        ClassSession[]          @relation("ScheduledSessions")
   taughtSessions  ClassSession[]          @relation("TaughtSessions")
+
+  @@index([phoneKey])
 }
 
 model TeacherPayArrangement {

@@ -64,7 +64,7 @@ export async function saveTeacher(_state: ActionState, form: FormData): Promise<
   try {
     if (form.has("userId")) throw new Error("This form has changed. Reload the teacher page before saving.");
     const data = z.object({ id: z.string(), name: z.string().trim().min(1).max(120), existingAccountId: z.string().optional(), reportMonth: month.optional(), startMonth: month,
-      endMonth: z.string().refine(v => !v || validMonth(v)), notes: z.string().trim().max(1000), subjectIds: z.array(id).max(100).optional(), mode: z.enum(["COMMISSION", "SALARY"]).optional(), salary: amount.optional() }).parse({ ...Object.fromEntries(form), ...(form.has("subjectsPresent") ? { subjectIds: form.getAll("subjectId").map(String) } : {}) });
+      endMonth: z.string().refine(v => !v || validMonth(v)), notes: z.string().trim().max(1000), phone: z.string().trim().max(40).refine(v => !v || /^\+?[\d\s()-]{9,}$/.test(v) && v.replace(/\D/g, "").length >= 9 && v.replace(/\D/g, "").length <= 13, "Enter a valid mobile number or leave it blank.").optional(), subjectIds: z.array(id).max(100).optional(), mode: z.enum(["COMMISSION", "SALARY"]).optional(), salary: amount.optional() }).parse({ ...Object.fromEntries(form), ...(form.has("subjectsPresent") ? { subjectIds: form.getAll("subjectId").map(String) } : {}) });
     if (data.endMonth && data.endMonth <= data.startMonth) throw new Error("End month must follow the first month. End month is not included.");
     viewMonth = data.id ? data.reportMonth ?? currentMonth() : data.startMonth;
     let login: { email?: string; password: string } | undefined;

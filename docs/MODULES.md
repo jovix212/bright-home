@@ -309,6 +309,15 @@ real client's database by accident.
   resolved in `actions/auth.ts`. The email is optional for a teacher: without one the
   account is stored as `<id>@teacher-id.invalid` (`teacherIdEmail`) and every screen
   shows it through `signInName()` as "Teacher ID T007". The schema is unchanged.
+- **Attendance-only teacher sign-in** (`teachers`, added 15 Nov 2026): public pages
+  `/teacher` and `/teacher/class/[id]`. Teacher ID + mobile number (`Teacher.phone`,
+  `Teacher.phoneKey`), no password, own classes only. It uses its own cookie
+  (`bh_attend`, `lib/teacher-attendance-access.ts`, 12 hours, signed with the mobile
+  number) that only `attendanceActor()` and the `/teacher` pages read; `lib/auth.ts`
+  never sees it, so pay, students and every other page still need the password
+  sign-in. `tests/teacher-attendance-access.test.mjs` pins that list of readers.
+  Tries are logged as `teacher-attendance:<ID>` sign-in events and paused after 5
+  failures per ID or 10 per device in 15 minutes.
 - **Several Telegram channels** (`announcements`): model `TelegramChannel`,
   `telegramDestinations()` in `lib/announcements.ts`, list editor
   `settings/telegram/TelegramChannels.tsx`. A destination is a channel or one
