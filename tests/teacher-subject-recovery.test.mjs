@@ -35,13 +35,13 @@ function fixture({ role = "STAFF", permitted = true, revokedInTransaction = fals
     assertFinanceAccess: async (_tx, actor, key) => { checks.push([actor, key]); if (revokedInTransaction) throw new Error("Your finance permission changed."); },
   };
   const subjects = load("src/lib/teacher-subjects.ts", { "./teacher-calculation": calculation });
-  const identity = load("src/lib/teacher-identity.ts", { "./teacher-subjects": subjects, "./teacher-service": service, "./tuition-calculation": tuition });
+  const identity = load("src/lib/teacher-identity.ts", { "./teacher-subjects": subjects, "./teacher-service": service, "./tuition-calculation": tuition, "./teacher-code": load("src/lib/teacher-code.ts", {}) });
   const actions = load("src/app/actions/teachers.ts", {
     "next/cache": { revalidatePath() {} }, "next/navigation": { redirect() { throw new Error("Unexpected redirect"); } },
     "@/lib/auth": { requireUser: async () => ({ id: "staff-a", role }), hasPermission: async (_user, key) => { checks.push(key); return permitted; } },
     "@/config/feature-guards": { requireFeature() {} }, "@/lib/forms": { actionError: message => ({ status: "error", message }) },
     "@/lib/tuition-calculation": tuition, "@/lib/teacher-calculation": calculation, "@/lib/teacher-service": service,
-    "@/lib/date-range": {}, "@/lib/flash": {}, "@/lib/teacher-identity": identity,
+    "@/lib/date-range": {}, "@/lib/flash": {}, "@/lib/teacher-code": { signInName: v => v }, "@/lib/teacher-identity": identity,
     "@/lib/teacher-pay-arrangement": {}, "@/lib/teacher-commission": {},
   });
   function form(subjectIds = ["math", "english"], overrides = {}) {

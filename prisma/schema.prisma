@@ -48,6 +48,8 @@ model OrgSettings {
   telegramInviteLink     String  @default("")
   telegramAutoMonthly    Boolean @default(false)
   telegramMonthlyMessage String  @default("")
+  // The public registration form (/register) stays closed until the centre switches it on.
+  registrationEnabled    Boolean @default(false)
   updatedAt           DateTime @updatedAt
 }
 
@@ -65,8 +67,26 @@ model Announcement {
   sentByName   String    @default("System")
   createdAt    DateTime  @default(now())
   sentAt       DateTime?
+  // Where the post went. Blank chat = the main channel in OrgSettings. Kept on
+  // the row so a retry goes to the same place even if the list is edited later.
+  channelName  String    @default("")
+  chat         String    @default("")
+  topicId      Int?
 
   @@index([createdAt])
+}
+
+// Extra places to post besides the main channel: another channel, or one topic
+// inside a Telegram group that has Topics switched on (topicId).
+model TelegramChannel {
+  id         String   @id @default(cuid())
+  name       String
+  chat       String // "@name" or "-100…" id
+  topicId    Int?
+  inviteLink String   @default("")
+  active     Boolean  @default(true)
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
 }
 
 model User {
@@ -214,10 +234,63 @@ model Student {
   statusEvents    StudentStatusEvent[]
   attendance      AttendanceRecord[]
   remarks         StudentRemark[]
+  contacts        StudentContact[]
 
   @@index([phoneKey])
   @@index([status])
   @@index([birthYear])
+}
+
+// Extra mobile numbers for a student (second parent, guardian, grandparent).
+// The family is still grouped by Student.phoneKey; these numbers only widen
+// who can be found by, and who may look up, this student.
+model StudentContact {
+  id        String   @id @default(cuid())
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  name      String   @default("")
+  relation  String   @default("")
+  phone     String
+  phoneKey  String
+  createdAt DateTime @default(now())
+
+  @@unique([studentId, phoneKey])
+  @@index([phoneKey])
+}
+
+// A parent's own registration from the public form. Staff approve it (which
+// creates the Student) or decline it. See REGISTRATION in lib/lifecycles.ts.
+model RegistrationRequest {
+  id               String    @id @default(cuid())
+  status           String // PENDING | APPROVED | DECLINED
+  name             String
+  chineseName      String?
+  birthYear        Int?
+  dateOfBirth      String?
+  gender           String?
+  school           String?
+  schoolLevel      String?
+  address          String?
+  parentName       String
+  parentPhone      String
+  phoneKey         String
+  parentEmail      String?
+  secondName       String?
+  secondRelation   String?
+  secondPhone      String?
+  subjects         String?
+  notes            String?
+  marketingConsent Boolean   @default(false)
+  ip               String?
+  createdAt        DateTime  @default(now())
+  decidedAt        DateTime?
+  decidedById      String?
+  decidedByName    String    @default("")
+  declineReason    String?
+  studentId        String?
+
+  @@index([status, createdAt])
+  @@index([ip, createdAt])
 }
 
 model StudentStatusEvent {
@@ -478,6 +551,8 @@ model StudentBillingAccess {
 // Teaching and billing permissions intentionally have separate relationships.
 model Teacher {
   id              String                  @id @default(cuid())
+  // "T001"-style ID the teacher can sign in with instead of an email address.
+  teacherCode     String?                 @unique
   name            String
   userId          String?                 @unique
   user            User?                   @relation(fields: [userId], references: [id], onDelete: Restrict)

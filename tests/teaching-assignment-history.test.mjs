@@ -34,7 +34,7 @@ function fixture({ role = "STAFF", permitted = true, revoked = false, active = t
     "@/lib/forms": { actionError: message => ({ status: "error", message }) },
     "@/lib/tuition-calculation": { validMonth: value => /^\d{4}-(0[1-9]|1[0-2])$/.test(value) }, "@/lib/teacher-calculation": {},
     "@/lib/teacher-service": service, "@/lib/date-range": {}, "@/lib/flash": {},
-    "@/lib/teacher-identity": {}, "@/lib/teacher-commission": {}, "@/lib/teacher-pay-arrangement": {},
+    "@/lib/teacher-code": { signInName: v => v }, "@/lib/teacher-identity": {}, "@/lib/teacher-commission": {}, "@/lib/teacher-pay-arrangement": {},
   });
   function form(overrides = {}) { const f = new FormData(); Object.entries({ id: record.id, endMonth: "2027-01", ...overrides }).forEach(([key, value]) => f.set(key, value)); return f; }
   return { actions, form, record, writes, checks };

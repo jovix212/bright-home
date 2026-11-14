@@ -29,7 +29,7 @@ test("teacher action permissions are split by responsibility, rather than profil
     "@/lib/auth": { requirePermission: async key => { seen.push(key); throw Error("denied"); } },
     "next/cache": {}, "next/navigation": {}, "@/config/feature-guards": { requireFeature() {} },
     "@/lib/forms": {}, "@/lib/tuition-calculation": tuition, "@/lib/teacher-calculation": calc,
-    "@/lib/teacher-service": {}, "@/lib/date-range": {}, "@/lib/flash": {}, "@/lib/teacher-identity": {},
+    "@/lib/teacher-service": {}, "@/lib/date-range": {}, "@/lib/flash": {}, "@/lib/teacher-code": { signInName: v => v }, "@/lib/teacher-identity": {},
   });
   for (const [name, key] of [["saveTeacher", "teacher.manage"], ["assignTeacher", "teacher.assign"], ["endTeachingAssignment", "teacher.assign"], ["savePayArrangement", "teacher.rules.manage"], ["saveTeacherRates", "teacher.rules.manage"], ["approveTeacherStatement", "teacher.statement.manage"], ["approveTeacherStatements", "teacher.statement.manage"], ["settleTeacherStatement", "teacher.statement.manage"], ["recordTeacherHandover", "teacher.collection.manage"]]) {
     await assert.rejects(actions[name]({}, new FormData()), /denied/); assert.equal(seen.at(-1), key);
@@ -63,7 +63,7 @@ test("forged pay-rule rows outside a teacher’s tagged subjects are rejected be
     "next/cache": { revalidatePath() {} }, "next/navigation": {}, "@/config/feature-guards": { requireFeature() {} },
     "@/lib/forms": { actionError: message => ({ status: "error", message }) }, "@/lib/tuition-calculation": tuition, "@/lib/teacher-calculation": calc,
     "@/lib/teacher-service": { assertFinanceAccess: async () => {}, assertTeacherEditable: async () => {}, serializable: async fn => fn({ feePlan: { findFirst: async ({ where }) => { subjectScope = where.subject.teachers.some.teacherId; return null; } }, teacherSubjectRate: { create: async () => { wrote = true; } } }) },
-    "@/lib/date-range": {}, "@/lib/flash": {}, "@/lib/teacher-identity": {},
+    "@/lib/date-range": {}, "@/lib/flash": {}, "@/lib/teacher-code": { signInName: v => v }, "@/lib/teacher-identity": {},
   });
   const form = new FormData(); form.set("teacherId", "bm-teacher"); form.set("effectiveMonth", "2026-10"); form.set("rates", JSON.stringify([{ feePlanId: "untagged-english", mode: "PERCENT", value: 80 }]));
   const result = await actions.saveTeacherRates({}, form);
@@ -76,7 +76,7 @@ test("tag mismatch blocks a forged teaching assignment before transfers are writ
     "next/cache": { revalidatePath() {} }, "next/navigation": {}, "@/config/feature-guards": { requireFeature() {} },
     "@/lib/forms": { actionError: message => ({ status: "error", message }) }, "@/lib/tuition-calculation": tuition, "@/lib/teacher-calculation": calc,
     "@/lib/teacher-service": { assertFinanceAccess: async () => {}, assertTeacherEditable: async () => {}, serializable: async fn => fn({ teacher: { findUniqueOrThrow: async () => ({ id: "teacher", startMonth: "2026-01", endMonth: null, subjectTags: [{ subjectId: "BM" }] }) }, studentEnrollment: { findMany: async () => [{ id: "english-enrolment", subjectId: "ENG", startMonth: "2026-01", endMonth: null, teachingAssignments: [] }] }, teachingAssignment: { create: async () => { wrote = true; } } }) },
-    "@/lib/date-range": {}, "@/lib/flash": {}, "@/lib/teacher-identity": {},
+    "@/lib/date-range": {}, "@/lib/flash": {}, "@/lib/teacher-code": { signInName: v => v }, "@/lib/teacher-identity": {},
   });
   const form = new FormData(); form.set("teacherId", "teacher"); form.set("month", "2026-10"); form.append("enrollmentId", "english-enrolment");
   const result = await actions.assignTeacher({}, form);

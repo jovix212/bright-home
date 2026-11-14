@@ -44,10 +44,10 @@ export function TelegramSettingsForm({ initial, hasToken, centre, parentsLink, d
         <div className="ops-form-section-head"><h3>Channel</h3><p className="ops-note">Where announcements are posted, and the link parents use to join.</p></div>
         <div className="min-w-0 space-y-4">
           <div className="ops-form-grid">
-            <label className="ops-label">Channel<input className="ops-field" value={values.channel} onChange={e => set("channel", e.target.value)} placeholder="@yourcentre or -100…" maxLength={40} autoComplete="off" spellCheck={false} /></label>
+            <label className="ops-label">Channel<input className="ops-field" value={values.channel} onChange={e => set("channel", e.target.value)} placeholder="@yourcentre or -100…" maxLength={80} autoComplete="off" spellCheck={false} /></label>
             <label className="ops-label">Invite link for parents<input className="ops-field" value={values.inviteLink} onChange={e => set("inviteLink", e.target.value)} placeholder="https://t.me/+…" maxLength={90} autoComplete="off" spellCheck={false} /></label>
           </div>
-          <p className="ops-note">The invite link appears on the parents page so families can join. A public @channel works without one.</p>
+          <p className="ops-note">This is the main channel: monthly invoice posts go here. The invite link appears on the parents page so families can join. A public @channel works without one. To use one topic inside a group, paste the topic&apos;s link.</p>
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" className="ops-button-secondary" onClick={test} disabled={checking || !hasToken || !values.channel.trim()}>{checking ? "Checking…" : "Check connection"}</button>
             {!hasToken && <span className="ops-note">Available once the bot token is on the server.</span>}

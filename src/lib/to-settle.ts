@@ -52,6 +52,7 @@ export async function studentPermissions(user: SessionUser) {
 
 export async function studentsToSettle(user: SessionUser, month: string) {
   const can = await studentPermissions(user);
+  const staffCanRegister = can.staff && await hasPermission(user, "student.create");
   const students = await prisma.student.findMany({ where: { active: true }, select: {
     id: true, phoneKey: true, status: true, registeredOn: true, createdAt: true,
     enrollments: { select: { startMonth: true, endMonth: true } },
@@ -59,6 +60,7 @@ export async function studentsToSettle(user: SessionUser, month: string) {
   } });
   const monthStudents = studentsForBillingMonth(students.map(s => ({ ...s, invoicedMonths: s.invoices.flatMap(i => i.billingMonth ? [i.billingMonth] : []) })), month);
   const [previews, remarks] = await Promise.all([can.monthly ? previewMonthlyBatch(monthStudents.map(s => s.id), month) : [], unreadRemarks(user)]);
+  const registrations = staffCanRegister ? await prisma.registrationRequest.count({ where: { status: "PENDING" } }) : 0;
   const blocked = previews.filter(p => p.error), ready = previews.filter(p => !p.error && !p.existingId), invoiced = previews.filter(p => p.existingId);
   const readyTotal = roundMoney(ready.reduce((s, p) => s + p.total, 0));
   const noPrice = blocked.filter(p => /No fee set|switched off/.test(p.error ?? "")).length, twice = blocked.filter(p => /same subject twice/i.test(p.error ?? "")).length;
@@ -87,8 +89,9 @@ export async function studentsToSettle(user: SessionUser, month: string) {
     detail: invoiced.length ? `${plural(invoiced.length, "student")} already invoiced for ${monthName(month)}` : `Nobody is invoiced for ${monthName(month)} yet`, action: "Review and issue", href: `/invoices/monthly?month=${month}` });
   if (can.outstanding && families) items.push({ key: "owed", group: "Money owed", tone: "danger", count: families, title: `${families === 1 ? "Family is" : "Families are"} overdue by 2 months or more · ${rm(owedTotal)}`,
     detail: `Full balance across their children · oldest unpaid month ${monthName(oldest)}`, action: "See who owes", href: `/invoices/outstanding?age=${BEHIND_FILTER}` });
+  if (registrations) items.push({ key: "registrations", group: "To check", tone: "info", count: registrations, title: `Online ${registrations === 1 ? "registration" : "registrations"} from parents`, detail: "Approve to add the student, or decline", action: "Review", href: "/students/registrations" });
   if (noSubjects) items.push({ key: "subjects", group: "To check", tone: "warning", count: noSubjects, title: `Active ${noSubjects === 1 ? "student" : "students"} with no subjects`, detail: "They won’t be billed until subjects are added", action: "Add subjects", href: "/students?status=current&subjectId=none" });
-  if (newcomers) items.push({ key: "new", group: "To check", tone: "info", count: newcomers, title: `New ${newcomers === 1 ? "student" : "students"} this week`, detail: "Confirm their details and parent contact", action: "Check", href: "/students?status=NEW" });
+  if (newcomers) items.push({ key: "new", group: "To check", tone: "info", count: newcomers, title: `New ${newcomers === 1 ? "student" : "students"} this week`, detail: "Confirm their details and parent contact", action: "Check", href: "/students?added=week" });
   if (remarks.total) items.push({ key: "remarks", group: "To read", tone: "info", count: remarks.total, title: `New ${remarks.total === 1 ? "remark" : "remarks"} on ${plural(remarks.students, "student")}`,
     detail: `Latest from ${remarks.latest[0].authorName} about ${remarks.latest[0].studentName}`, action: "Read",
     href: remarks.students === 1 ? `/students/${remarks.latest[0].studentId}?tab=remarks` : "#new-remarks" });

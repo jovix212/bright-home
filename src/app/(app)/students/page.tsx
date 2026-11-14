@@ -9,7 +9,7 @@ import { studentBillingScope } from "@/lib/billing-access";
 import { currentMonth, invoiceBalance, roundMoney } from "@/lib/teacher-calculation";
 import { formatRM } from "@/lib/format";
 import { AutoSubmitForm } from "@/components/operations/AutoSubmitForm";
-import { parseStudentFilters, studentWhere, studentFilterQuery, hasStudentFilters, FILTER_KEYS, FORMER_STATUSES } from "@/lib/student-filters";
+import { parseStudentFilters, studentWhere, studentFilterQuery, hasStudentFilters, FILTER_KEYS, FORMER_STATUSES, NEWLY_ADDED_DAYS, newlyAddedSince, newlyAddedLabel } from "@/lib/student-filters";
 import { STUDENT_STATUSES, STATUS_LABELS, MARKETING_LABELS, MARKETING_STATUSES } from "@/lib/student-lifecycle";
 import { StatusPill } from "@/components/students/StudentLifecycle";
 import { PhoneFilters } from "@/components/PhoneFilters";
@@ -28,8 +28,10 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   const scope = await studentBillingScope(user);
   const where = { AND: [studentWhere(filters, month), scope] };
 
-  const [statusCounts, subjects, teachers, levels] = await Promise.all([
+  const [statusCounts, addedCount, pendingRegistrations, subjects, teachers, levels] = await Promise.all([
     prisma.student.groupBy({ by: ["status"], where: scope, _count: { _all: true } }),
+    prisma.student.count({ where: { AND: [scope, { createdAt: { gte: newlyAddedSince() } }] } }),
+    staff && canCreate ? prisma.registrationRequest.count({ where: { status: "PENDING" } }) : 0,
     prisma.subject.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     staff ? prisma.teacher.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }) : Promise.resolve([]),
     prisma.feePlan.findMany({ distinct: ["level"], select: { level: true }, orderBy: { level: "asc" } }),
@@ -54,17 +56,25 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
     <PageHeader wide title="Students"
       subtitle={`${countOf("NEW") + countOf("ACTIVE")} current students · ${totalAll} on record, including former students`}
       actions={<div className="flex flex-wrap gap-2">
+        {canCreate && staff && <Link href="/students/registrations" className="ops-button-secondary">Online registrations{pendingRegistrations ? ` · ${pendingRegistrations}` : ""}</Link>}
         {canImport && staff && <Link href="/students/import" className="ops-button-secondary">Import from Excel</Link>}
         {canCreate && <Link href="/students/new" className="ops-button-primary">+ Add student</Link>}
       </div>} />
     <div className="ops-page space-y-5">
+      {pendingRegistrations > 0 && <div className="ops-banner" data-tone="info">
+        <span className="ops-pill" data-tone="info">Online registration</span>
+        <span className="text-sm" style={{ flex: "1 1 14rem" }}>{pendingRegistrations} {pendingRegistrations === 1 ? "registration from a parent is" : "registrations from parents are"} waiting for you to approve or decline.</span>
+        <Link className="ops-button-primary" href="/students/registrations">Review</Link>
+      </div>}
       <nav className="ops-status-strip" aria-label="Filter by status">
-        {statusTiles.map(t => <Link key={t.key || "all"} href={`/students?${studentFilterQuery({ ...filters, status: t.key }, { view: view === "families" ? "families" : "" })}`} aria-current={filters.status === t.key ? "true" : undefined}><span>{t.label}</span><strong>{t.count}</strong></Link>)}
+        {statusTiles.map(t => <Link key={t.key || "all"} href={`/students?${studentFilterQuery({ ...filters, status: t.key, added: "" }, { view: view === "families" ? "families" : "" })}`} aria-current={filters.status === t.key && !filters.added ? "true" : undefined}><span>{t.label}</span><strong>{t.count}</strong></Link>)}
+        {addedCount > 0 && <Link href={`/students?${studentFilterQuery({ ...filters, status: "", added: "week" }, { view: view === "families" ? "families" : "" })}`} aria-current={filters.added ? "true" : undefined} data-new><span title={`Added in the last ${NEWLY_ADDED_DAYS} days`}>Just added</span><strong>{addedCount}</strong></Link>}
       </nav>
 
       <PhoneFilters active={FILTER_KEYS.filter(k => filters[k]).length}>
       <AutoSubmitForm className="ops-card p-4 space-y-3">
         {view === "families" && <input type="hidden" name="view" value="families" />}
+        {filters.added && <input type="hidden" name="added" value="week" />}
         <div className="ops-filter-row">
           <label className="ops-label ops-filter-search">Search<span className="flex gap-2"><input className="ops-field" type="search" name="q" defaultValue={filters.q} placeholder="Name, code, parent, mobile or school" /><button className="ops-button-secondary">Search</button></span></label>
           <label className="ops-label">Standard / form<select className="ops-field" name="level" defaultValue={filters.level}><option value="">All</option>{levels.map(l => <option key={l.level}>{l.level}</option>)}</select></label>
@@ -91,7 +101,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         {canExport && <ExportButton href={`/api/students/export${exportQuery ? `?${exportQuery}` : ""}`} />}
       </div>
 
-      {view === "students" ? <StudentRows where={where} page={currentPage} month={month} href={href} filtered={hasStudentFilters(filters)} canCreate={canCreate} showBalance={canAccounts} />
+      {view === "students" ? <StudentRows where={where} page={currentPage} month={month} href={href} filtered={hasStudentFilters(filters)} canCreate={canCreate} showBalance={canAccounts} newestFirst={Boolean(filters.added)} />
         : <FamilyRows where={where} page={currentPage} href={href} />}
     </div>
   </>;
@@ -99,11 +109,11 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
 
 type Where = Parameters<typeof prisma.student.findMany>[0] extends infer A ? A extends { where?: infer W } ? W : never : never;
 
-async function StudentRows({ where, page, month, href, filtered, canCreate, showBalance }: { where: Where; page: number; month: string; href: (e: Record<string, string>) => string; filtered: boolean; canCreate: boolean; showBalance: boolean }) {
+async function StudentRows({ where, page, month, href, filtered, canCreate, showBalance, newestFirst }: { where: Where; page: number; month: string; href: (e: Record<string, string>) => string; filtered: boolean; canCreate: boolean; showBalance: boolean; newestFirst: boolean }) {
   const [students, total] = await prisma.$transaction([
     prisma.student.findMany({
-      where, orderBy: [{ active: "desc" }, { name: "asc" }], skip: (page - 1) * PER_PAGE, take: PER_PAGE,
-      select: { id: true, name: true, chineseName: true, studentCode: true, birthYear: true, schoolLevel: true, parentName: true, parentPhone: true, status: true,
+      where, orderBy: newestFirst ? [{ createdAt: "desc" }, { name: "asc" }] : [{ active: "desc" }, { name: "asc" }], skip: (page - 1) * PER_PAGE, take: PER_PAGE,
+      select: { id: true, name: true, chineseName: true, studentCode: true, birthYear: true, schoolLevel: true, parentName: true, parentPhone: true, status: true, createdAt: true,
         enrollments: { where: { startMonth: { lte: month }, OR: [{ endMonth: null }, { endMonth: { gt: month } }] }, select: { feePlan: { select: { level: true, subject: { select: { name: true } } } } } } },
     }),
     prisma.student.count({ where }),
@@ -125,9 +135,10 @@ async function StudentRows({ where, page, month, href, filtered, canCreate, show
       <ul className="divide-y divide-border">{students.map(s => {
         const subjects = [...new Set(s.enrollments.map(e => e.feePlan.subject.name))];
         const level = s.schoolLevel || [...new Set(s.enrollments.map(e => e.feePlan.level))].join(", ");
-        return <li key={s.id}><Link href={`/students/${s.id}`} className="ops-roster-row" data-balance={showBalance || undefined}>
+        const added = newlyAddedLabel(s.createdAt);
+        return <li key={s.id}><Link href={`/students/${s.id}`} className="ops-roster-row" data-balance={showBalance || undefined} data-new={added ? "" : undefined}>
           <div className="r-student flex min-w-0 items-center gap-3"><span className="ops-avatar" aria-hidden>{s.name.charAt(0).toUpperCase()}</span>
-            <span className="min-w-0"><span className="block truncate text-sm font-medium">{s.name}</span><span className="block truncate text-xs text-muted">{[s.studentCode, s.chineseName].filter(Boolean).join(" · ")}</span></span></div>
+            <span className="min-w-0"><span className="block truncate text-sm font-medium">{s.name}</span><span className="flex min-w-0 items-center gap-2 text-xs text-muted"><span className="truncate">{[s.studentCode, s.chineseName].filter(Boolean).join(" · ")}</span>{added && <span className="ops-new-tag">{added}</span>}</span></span></div>
           <div className="r-born text-sm">{level || <span className="text-muted">No level</span>}{s.birthYear && <span className="block text-xs text-muted">Born {s.birthYear}</span>}</div>
           <div className="r-parent min-w-0 text-sm"><span className="block truncate">{s.parentName}</span><span className="block text-xs text-muted">{s.parentPhone}</span></div>
           <div className="r-subjects min-w-0 text-xs text-muted">{subjects.length ? <span className="line-clamp-2">{subjects.join(" · ")}</span> : "No current subjects"}</div>

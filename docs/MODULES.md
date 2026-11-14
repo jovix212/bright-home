@@ -293,6 +293,28 @@ real client's database by accident.
   post fires once, when no active student is left to invoice for the month;
   Telegram failures are recorded for Retry and never fail invoicing.
 
+### Added 14 Nov 2026 (inside existing flags)
+
+- **Online registration** (`students`): public `src/app/register/`, staff review
+  `src/app/(app)/students/registrations/`, `actions/registration.ts`,
+  `lib/registration.ts` (pure rules), `lib/registration-server.ts`. Model
+  `RegistrationRequest`; switch `OrgSettings.registrationEnabled` (Settings →
+  Organisation). Approval creates the `Student` (status New) in one transaction.
+- **Extra contact numbers** (`students`): model `StudentContact`; actions in
+  `actions/students.ts`; shown on the student's Family tab. Matched by Students
+  search, Counter search and the `/parents` lookup. Family grouping is unchanged.
+- **Newly added highlight** (`students`): `lib/student-filters.ts`
+  (`NEWLY_ADDED_DAYS`, `added=week`), tag and tile on `students/page.tsx`.
+- **Teacher ID sign-in** (`teachers`): `Teacher.teacherCode`, `lib/teacher-code.ts`,
+  resolved in `actions/auth.ts`. The email is optional for a teacher: without one the
+  account is stored as `<id>@teacher-id.invalid` (`teacherIdEmail`) and every screen
+  shows it through `signInName()` as "Teacher ID T007". The schema is unchanged.
+- **Several Telegram channels** (`announcements`): model `TelegramChannel`,
+  `telegramDestinations()` in `lib/announcements.ts`, list editor
+  `settings/telegram/TelegramChannels.tsx`. A destination is a channel or one
+  topic in a group ("chat/topic"). Monthly invoice posts use the main channel.
+- Migration `20261114000000_registration_contacts_channels_teacher_id` (additive).
+
 ## Fork divergences to respect when copying modules
 
 Same table as `threer-lab/docs/MODULES.md` — the key ones for this repo:

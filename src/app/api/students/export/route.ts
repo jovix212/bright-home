@@ -27,6 +27,7 @@ export async function GET(req: NextRequest) {
   const students = await prisma.student.findMany({
     where, orderBy: families ? [{ parentName: "asc" }, { birthYear: "asc" }] : [{ active: "desc" }, { name: "asc" }],
     include: {
+      contacts: { orderBy: { createdAt: "asc" }, select: { name: true, relation: true, phone: true } },
       invoices: { where: { status: { not: "DRAFT" } }, select: { status: true, items: { select: { amount: true } }, allocations: { select: { amount: true } } } },
       enrollments: { where: { startMonth: { lte: month }, OR: [{ endMonth: null }, { endMonth: { gt: month } }] }, select: { feePlan: { select: { level: true, subject: { select: { name: true } } } } } },
     },
@@ -34,16 +35,17 @@ export async function GET(req: NextRequest) {
   const t = spreadsheetText;
   const status = (s: string) => STATUS_LABELS[s as StudentStatus] ?? s;
   const marketing = (s: string) => MARKETING_LABELS[s as MarketingStatus] ?? s;
+  const others = (s: { contacts: { name: string; relation: string; phone: string }[] }) => t(s.contacts.map(c => [c.phone, [c.name, c.relation].filter(Boolean).join(", ")].filter(Boolean).join(" ")).join("; "));
 
   const wb = XLSX.utils.book_new();
   if (families) {
     const rows = students.map(s => ({
-      "Parent name": t(s.parentName), "Parent mobile": t(s.parentPhone), Email: t(s.parentEmail), Telegram: t(s.parentTelegram),
+      "Parent name": t(s.parentName), "Parent mobile": t(s.parentPhone), "Other mobiles": others(s), Email: t(s.parentEmail), Telegram: t(s.parentTelegram),
       "Child name": t(s.name), "Student ID": t(s.studentCode), "Birth year": s.birthYear ?? "", "Standard / form": t(s.schoolLevel),
       Status: status(s.status), "Marketing permission": marketing(s.marketingStatus),
     }));
     const ws = XLSX.utils.json_to_sheet(rows);
-    ws["!cols"] = [22, 16, 24, 16, 24, 10, 10, 14, 18, 20].map(wch => ({ wch }));
+    ws["!cols"] = [22, 16, 30, 24, 16, 24, 10, 10, 14, 18, 20].map(wch => ({ wch }));
     XLSX.utils.book_append_sheet(wb, ws, "Parents");
   } else {
     const rows = students.map(s => {
@@ -53,14 +55,14 @@ export async function GET(req: NextRequest) {
         Gender: s.gender ? GENDER_LABELS[s.gender] ?? s.gender : "", School: t(s.school), "Standard / form": t(s.schoolLevel),
         "Current subjects": t([...new Set(s.enrollments.map(e => `${e.feePlan.subject.name} (${e.feePlan.level})`))].join(", ")),
         Status: status(s.status), Registered: t(s.registeredOn),
-        Parent: t(s.parentName), Mobile: t(s.parentPhone), Email: t(s.parentEmail), Telegram: t(s.parentTelegram), Address: t(s.address),
+        Parent: t(s.parentName), Mobile: t(s.parentPhone), "Other mobiles": others(s), Email: t(s.parentEmail), Telegram: t(s.parentTelegram), Address: t(s.address),
         "Marketing permission": marketing(s.marketingStatus),
         "Billed (RM)": roundMoney(totals.billed), "Paid (RM)": roundMoney(totals.paid), "Outstanding (RM)": roundMoney(totals.due),
         Notes: t(s.notes),
       };
     });
     const ws = XLSX.utils.json_to_sheet(rows);
-    ws["!cols"] = [10, 24, 14, 10, 12, 8, 24, 14, 36, 16, 12, 22, 16, 24, 16, 30, 20, 12, 12, 14, 30].map(wch => ({ wch }));
+    ws["!cols"] = [10, 24, 14, 10, 12, 8, 24, 14, 36, 16, 12, 22, 16, 30, 24, 16, 30, 20, 12, 12, 14, 30].map(wch => ({ wch }));
     XLSX.utils.book_append_sheet(wb, ws, "Students");
   }
   const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });

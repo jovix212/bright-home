@@ -25,7 +25,8 @@ export async function findFamilies(query: string): Promise<FamilyMatch[]> {
   const matches = await prisma.student.findMany({
     where: { OR: [
       { name: { contains: q, mode: "insensitive" } }, { chineseName: { contains: q } }, { parentName: { contains: q, mode: "insensitive" } },
-      { studentCode: { equals: q.toUpperCase() } }, ...(digits.length >= 4 ? [{ phoneKey: { contains: digits } }] : []),
+      { studentCode: { equals: q.toUpperCase() } },
+      ...(digits.length >= 4 ? [{ phoneKey: { contains: digits } }, { contacts: { some: { phoneKey: { contains: digits } } } }] : []),
     ] },
     select: { id: true, phoneKey: true }, take: 60,
   });

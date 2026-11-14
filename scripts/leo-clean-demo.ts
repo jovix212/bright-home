@@ -156,8 +156,8 @@ async function main() {
       const rateFor = (key: string, m: string) => plan[key].rates.filter(r => r.month <= m).sort((a, b) => b.month.localeCompare(a.month))[0];
 
       const teacherId: Record<string, string> = {};
-      for (const t of TEACHERS) {
-        const created = await tx.teacher.create({ data: { name: t.name, startMonth: months[0], userId: t.key === "wong" ? teacherUser.id : null, notes: "Fictional demo teacher." } });
+      for (const [teacherIndex, t] of TEACHERS.entries()) {
+        const created = await tx.teacher.create({ data: { name: t.name, teacherCode: `T${String(teacherIndex + 1).padStart(3, "0")}`, startMonth: months[0], userId: t.key === "wong" ? teacherUser.id : null, notes: "Fictional demo teacher." } });
         teacherId[t.key] = created.id;
         await tx.teacherPayArrangement.create({ data: { teacherId: created.id, effectiveMonth: months[0], mode: t.pay.mode, salary: t.pay.mode === "SALARY" ? t.pay.salary : 0 } });
         for (const code of t.subjects) await tx.teacherSubject.create({ data: { teacherId: created.id, subjectId: subjectId[code] } });

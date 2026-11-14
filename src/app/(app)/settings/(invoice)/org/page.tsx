@@ -136,6 +136,10 @@ export default async function OrgSettingsPage() {
             <input type="checkbox" name="parentPortalEnabled" value="on" defaultChecked={org.parentPortalEnabled} className="mt-1" />
             <span><span className="font-medium">Parents can view invoices and receipts online</span><span className="block text-xs text-[var(--muted)] mt-1">At /parents, with their mobile number and a student ID. When off, the page says it is not available.</span></span>
           </label>
+          <label className="flex items-start gap-3 rounded-lg border border-border p-3 text-sm sm:col-start-2">
+            <input type="checkbox" name="registrationEnabled" value="on" defaultChecked={org.registrationEnabled} className="mt-1" />
+            <span><span className="font-medium">New parents can register online</span><span className="block text-xs text-[var(--muted)] mt-1">At /register. Each registration waits under Students → Online registrations until staff approve or decline it. When off, the page says it is not open.</span></span>
+          </label>
         </div>
       </Section>
 

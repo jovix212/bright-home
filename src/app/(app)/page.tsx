@@ -22,10 +22,10 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const keys = user.role === "OWNER" ? [] : await getPermissionsForUser(user);
   // Resolve own identity and return before any centre-wide reader, including org.
   if (user.role === "TEACHER") {
-    const profile = FEATURES.teachers ? await prisma.teacher.findUnique({ where: { userId: user.id }, select: { id: true, name: true } }) : null;
+    const profile = FEATURES.teachers ? await prisma.teacher.findUnique({ where: { userId: user.id }, select: { id: true, name: true, teacherCode: true } }) : null;
     const tasks = todayWorkspaceLinks({ role: user.role, keys, features: FEATURES, ownTeacherId: profile?.id, month });
     const remarks = FEATURES.students ? await unreadRemarks(user) : null;
-    return <><PageHeader wide title="Today" subtitle={`${dateLabel} · Your workspace`} />
+    return <><PageHeader wide title="Today" subtitle={`${dateLabel} · Your workspace${profile?.teacherCode ? ` · Teacher ID ${profile.teacherCode}` : ""}`} />
       <div className="ops-page space-y-6">{remarks && <NewRemarksCard teacher remarks={remarks.latest} />}<TaskList tasks={tasks} monthLabel={monthLabel} />
         {!profile && FEATURES.teachers && <p className="ops-note">Ask an administrator to finish linking your teacher profile for teaching and pay access.</p>}
       </div></>;

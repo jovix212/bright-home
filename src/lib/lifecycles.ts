@@ -67,3 +67,15 @@ export const ANNOUNCEMENT = moves<AnnouncementStatus>()({
   retry: { from: ["FAILED", "SENDING"], to: "SENDING" },
 });
 export const ANNOUNCEMENT_STUCK_MS = 5 * 60_000;
+
+// ── Online registration (a parent's own form) ────────────────────────────────
+// (new) ─▶ PENDING ──approve──▶ APPROVED (a Student record is created in the same transaction)
+//                 └──decline──▶ DECLINED
+// A decided registration never moves again; a declined family registers afresh.
+export const REGISTRATION_STATES = ["PENDING", "APPROVED", "DECLINED"] as const;
+export type RegistrationStatus = typeof REGISTRATION_STATES[number];
+export const REGISTRATION_START: RegistrationStatus = "PENDING";
+export const REGISTRATION = moves<RegistrationStatus>()({
+  approve: { from: ["PENDING"], to: "APPROVED" },
+  decline: { from: ["PENDING"], to: "DECLINED" },
+});

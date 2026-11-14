@@ -65,7 +65,7 @@ function teacherActions() {
     "@/lib/date-range": { isValidDateInput: () => true },
     "@/lib/teacher-pay-arrangement": {}, "@/lib/teacher-commission": {},
     "@/lib/flash": { setFlash: async () => {} },
-    "@/lib/teacher-identity": { saveTeacherIdentity: async (_tx, actor, input) => { Object.assign(identity, { actor, input }); return "saved-profile"; }, saveTeacherSignIn: async () => {} },
+    "@/lib/teacher-code": { signInName: v => v }, "@/lib/teacher-identity": { saveTeacherIdentity: async (_tx, actor, input) => { Object.assign(identity, { actor, input }); return "saved-profile"; }, saveTeacherSignIn: async () => {} },
   });
   return { actions, calls, redirected, identity };
 }

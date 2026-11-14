@@ -45,13 +45,17 @@ export const PARENT_LOOKUP_MAX_PER_PHONE = 5;
 export const PARENT_LOOKUP_PREFIX = "parent:";
 
 /**
- * The family a parent may see: the mobile number must match the one the centre
- * holds, and the student ID must belong to a child under that number. Returns
- * the family key, or null without saying which part was wrong.
+ * The family a parent may see: the mobile number must be one the centre holds
+ * for that child (the main parent mobile, or an extra contact number added to
+ * the child's record), and the student ID must be that child's. Returns the
+ * child's family key, or null without saying which part was wrong.
  */
 export async function findLookupFamily(phone: string, studentCode: string): Promise<string | null> {
   const key = phoneKey(phone), code = studentCode.trim();
   if (key.length < 9 || key.length > 12 || !code || code.length > 40) return null;
-  const child = await prisma.student.findFirst({ where: { phoneKey: key, studentCode: { equals: code, mode: "insensitive" } }, select: { phoneKey: true } });
-  return child?.phoneKey ?? null;
+  const child = await prisma.student.findFirst({
+    where: { studentCode: { equals: code, mode: "insensitive" }, OR: [{ phoneKey: key }, { contacts: { some: { phoneKey: key } } }] },
+    select: { phoneKey: true },
+  });
+  return child?.phoneKey || null;
 }

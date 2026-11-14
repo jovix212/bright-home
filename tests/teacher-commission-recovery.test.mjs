@@ -36,7 +36,7 @@ function fixture({ role = "STAFF", allowed = true, revoked = false, approved = f
     "@/lib/tuition-calculation": { validMonth: s => /^\d{4}-(0[1-9]|1[0-2])$/.test(s) },
     "@/lib/teacher-calculation": { money: n => { if (Math.abs(n * 100 - Math.round(n * 100)) > 0.00001) throw new Error("Invalid sen"); return n; } },
     "@/lib/teacher-service": service, "@/lib/date-range": {}, "@/lib/flash": { setFlash: async () => {} },
-    "@/lib/teacher-identity": {}, "@/lib/teacher-pay-arrangement": {}, "@/lib/teacher-commission": commission,
+    "@/lib/teacher-code": { signInName: v => v }, "@/lib/teacher-identity": {}, "@/lib/teacher-pay-arrangement": {}, "@/lib/teacher-commission": commission,
   });
   function form(rates = [{ feePlanId: "english-form1", mode: "PERCENT", value: 40 }], effectiveMonth = "2026-11") {
     const f = new FormData(); Object.entries({ teacherId: "teacher-a", effectiveMonth, rates: JSON.stringify(rates) }).forEach(([k, v]) => f.set(k, v)); return f;

@@ -128,11 +128,11 @@ async function main() {
       // Teachers, their sign-ins, pay and subjects
       const teacherIds = new Map<string, string>(), teacherUsers = new Map<string, string>();
       const billingPerms = await tx.permission.findMany({ where: { key: { in: [...TEACHER_BILLING_KEYS] } } });
-      for (const t of plan.teachers) {
+      for (const [teacherIndex, t] of plan.teachers.entries()) {
         const user = t.email ? await tx.user.create({ data: { name: t.name, email: t.email, role: "TEACHER", password: await randomPassword() } }) : null;
         if (user) { teacherUsers.set(t.name, user.id); needsPassword.push(`${t.name} <${t.email}> (Teacher)`); }
         const notes = [t.mobile && `Mobile: ${t.mobile}`, t.notes].filter(Boolean).join("\n") || null;
-        const teacher = await tx.teacher.create({ data: { name: t.name, userId: user?.id ?? null, startMonth: t.startMonth, notes,
+        const teacher = await tx.teacher.create({ data: { name: t.name, teacherCode: `T${String(teacherIndex + 1).padStart(3, "0")}`, userId: user?.id ?? null, startMonth: t.startMonth, notes,
           payArrangements: { create: { effectiveMonth: t.startMonth, mode: t.mode, salary: t.salary } } } });
         teacherIds.set(t.name, teacher.id);
         const tags = new Set([...t.tags, ...plan.enrolments.filter(e => e.teacher === t.name).map(e => e.subject), ...plan.commission.filter(r => r.teacher === t.name).map(r => r.subject)]);

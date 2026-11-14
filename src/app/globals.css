@@ -1082,3 +1082,19 @@ select.ops-field { appearance: none; -webkit-appearance: none; padding-right: 32
 .parent-lookup-intro { font-size: 14px; line-height: 1.55; color: var(--muted); }
 .parent-lookup-form { display: grid; gap: 14px; }
 .parent-lookup-form .ops-note { display: block; margin-top: 4px; font-weight: 400; }
+
+/* Newly added students (last 7 days): a brand edge, a soft tint and an "Added …" tag. */
+.ops-roster-row[data-new] { background: color-mix(in srgb, var(--brand) 7%, transparent); box-shadow: inset 4px 0 0 var(--brand); }
+.ops-roster-row[data-new]:hover { background: color-mix(in srgb, var(--brand) 12%, transparent); }
+.ops-new-tag { flex: none; white-space: nowrap; font-size: 10.5px; font-weight: 700; line-height: 1; padding: 3px 6px; border-radius: 999px; background: var(--brand); color: #fff; }
+.ops-status-strip a[data-new] strong { color: var(--brand-dark); }
+
+/* Public registration form (/register) and its staff review. */
+.parent-register { max-width: 560px; align-content: start; padding-top: 32px; }
+.reg-group { display: grid; gap: 14px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.reg-group legend { font-size: 13px; font-weight: 700; padding: 0 0 2px; color: var(--foreground); }
+.reg-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 14px; }
+.reg-decide { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.reg-reason { width: 240px; max-width: 100%; flex: 0 1 240px; }
+.reg-field-error { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; color: var(--danger); }
+[data-theme="dark"] .ops-new-tag { color: #102d26; }

@@ -189,3 +189,29 @@ approach; use this document and manifest for the actual Production release.
   blocked by students needing a fix. No database change. Rollback: `dpl_CmPi2LwX4fRwMN2q2xzxoTTLH6EC`.
 - Checks: `/login`, `/parents` 200; signed-in pages 307 to sign-in; Settings → Accounts (owner)
   shows "Books agree", all 9 checks.
+
+## 11 Nov 2026: Month-end page and system-check fixes
+
+- Production deployment `dpl_ELZosMYGMFtq48jgifBjRjwXWNvb` (`bright-home-4yi6hyzcl-…vercel.app`)
+  from a clean `git archive` of commit `2143bed` (branch `codex/leo-earnings-periods`, pushed):
+  new `/month` page (Month-end, five steps), future-dated classes refused, overdue wording,
+  "Sep" month names, small label fixes. No database change.
+  `bright-home-seven.vercel.app` serves it (verified with `vercel inspect`).
+  Rollback: `dpl_9brDC6Fh92UWRVCq4tdeA5mmx38u` (`6b08145`).
+- Checks: `/login`, `/parents` 200; `/month` 307 to sign-in when signed out. Signed-in pages
+  not checked on production (needs the owner's sign-in).
+- Later the same day: production deployment `dpl_7xYo3Dy8X3gPeiJXjDnVV56QbMBH` from a clean
+  `git archive` of commit `90c7c7d` (Month-end wording "an invoice for <month>"; staff guide v4 is
+  docs only). No database change. `bright-home-seven.vercel.app` serves it.
+  Rollback: `dpl_ELZosMYGMFtq48jgifBjRjwXWNvb` (`2143bed`). Checks: `/login`, `/parents` 200;
+  `/month` 307 when signed out. Signed-in pages not checked on production.
+
+## 12 Nov 2026: Counter overpayment and credit
+
+- Production deployment `dpl_5CzfkJEggSgMtpmv8kkYeiMz55xi` from a clean `git archive` of commit
+  `5a467fa`: the Counter accepts more than a family owes (extra kept as credit on a chosen child),
+  advance payment when nothing is owed, and the family slip shows credit held. No database change.
+  `bright-home-seven.vercel.app` serves it. An intermediate deploy of `8008c29`
+  (`dpl_9L43Yfk1mwNmKRrG3z1Mmiv4ksEM`) went Ready although the CLI timed out while polling.
+  Rollback: `dpl_7xYo3Dy8X3gPeiJXjDnVV56QbMBH` (`90c7c7d`).
+- Checks: `/login`, `/parents` 200; `/counter` 307 when signed out. Signed-in pages not checked on production.

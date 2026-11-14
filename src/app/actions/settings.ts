@@ -49,13 +49,14 @@ export async function updateOrgSettings(_prev: ActionState, formData: FormData):
       attentionDays,
       idleLogoutMinutes,
       parentPortalEnabled: formData.get("parentPortalEnabled") === "on",
+      registrationEnabled: formData.get("registrationEnabled") === "on",
       ...(logoUrl ? { logoUrl } : {}),
     },
   });
 
   const after = await prisma.orgSettings.findUnique({ where: { id: 1 } });
   if (after) await auditAfterCommit(prisma, { entity: "Settings", entityId: "org", action: "UPDATE", actor, summary: "Updated organisation settings",
-    changes: changed({ name: "Business name", phone: "Phone", email: "Email", address: "Address", bankName: "Bank", bankAccountName: "Account name", bankAccountNumber: "Account number", appName: "App name", primaryColor: "Brand colour", attentionDays: "Attention window", idleLogoutMinutes: "Inactivity sign-out (min)", parentPortalEnabled: "Parents view documents online" }, before, after) });
+    changes: changed({ name: "Business name", phone: "Phone", email: "Email", address: "Address", bankName: "Bank", bankAccountName: "Account name", bankAccountNumber: "Account number", appName: "App name", primaryColor: "Brand colour", attentionDays: "Attention window", idleLogoutMinutes: "Inactivity sign-out (min)", parentPortalEnabled: "Parents view documents online", registrationEnabled: "Parents register online" }, before, after) });
   await setFlash("Organisation settings saved");
   // Branding is read by the app layout, not just the settings page.
   revalidatePath("/", "layout");

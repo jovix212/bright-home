@@ -3,7 +3,7 @@ import { getOrgSettingsWithoutLogo, appIdentity } from "./org";
 import { auditAfterCommit, type AuditActor } from "./audit-log";
 import { eligibleMonth } from "./tuition-calculation";
 import { previewMonthlyBatch } from "./tuition-billing";
-import { sendTelegram, renderMonthlyMessage, joinUrl, type TelegramResult } from "./telegram";
+import { sendTelegram, renderMonthlyMessage, joinUrl, splitTarget, type TelegramResult } from "./telegram";
 import { ANNOUNCEMENT, ANNOUNCEMENT_START, ANNOUNCEMENT_STUCK_MS } from "./lifecycles";
 
 export const MONTHLY = "MONTHLY_INVOICES";
@@ -25,6 +25,25 @@ export async function telegramSetup() {
     ready: hasToken && Boolean(org.telegramChannel),
     centre: org.name || appIdentity(org).appName,
   };
+}
+
+export const MAIN_DESTINATION = "main";
+export type Destination = { id: string; name: string; chat: string; topicId: number | null; joinUrl: string };
+
+/**
+ * Every place a general announcement can go: the main channel from Settings
+ * first, then the extra channels and group topics that are switched on.
+ */
+export async function telegramDestinations(): Promise<Destination[]> {
+  const [org, extra] = await Promise.all([
+    getOrgSettingsWithoutLogo(),
+    prisma.telegramChannel.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }),
+  ]);
+  const main = splitTarget(org.telegramChannel);
+  return [
+    ...(main.chat ? [{ id: MAIN_DESTINATION, name: "Main channel", ...main, joinUrl: joinUrl(org.telegramChannel, org.telegramInviteLink) }] : []),
+    ...extra.map(c => ({ id: c.id, name: c.name, chat: c.chat, topicId: c.topicId, joinUrl: joinUrl(c.chat, c.inviteLink) })),
+  ];
 }
 
 /**
@@ -56,7 +75,9 @@ async function deliver(id: string, actor: AuditActor): Promise<TelegramResult> {
   const row = await prisma.announcement.findUniqueOrThrow({ where: { id } });
   const org = await getOrgSettingsWithoutLogo();
   let result: TelegramResult;
-  try { result = await sendTelegram({ token: telegramToken(), channel: org.telegramChannel, text: row.text }); }
+  // A post made for an extra channel or topic keeps its own target; everything else goes to the main channel.
+  const target = row.chat ? { chat: row.chat, topicId: row.topicId ?? null } : splitTarget(org.telegramChannel);
+  try { result = await sendTelegram({ token: telegramToken(), channel: target.chat, topicId: target.topicId, text: row.text }); }
   catch { result = { ok: false, error: "Could not reach Telegram. Try again in a few minutes." }; }
   // Settles only a row still SENDING, so a late result can't overwrite a later outcome.
   await prisma.announcement.updateMany({ where: { id, status: { in: [...(result.ok ? ANNOUNCEMENT.delivered : ANNOUNCEMENT.failed).from] } }, data: result.ok
@@ -71,12 +92,15 @@ async function deliver(id: string, actor: AuditActor): Promise<TelegramResult> {
  * Claims, then posts. The unique billingMonth makes a second monthly post for
  * the same month impossible, even if two people press at once.
  */
-export async function postAnnouncement(input: { kind: typeof MONTHLY | typeof GENERAL; billingMonth?: string; text: string; actor: AuditActor; byName: string }): Promise<TelegramResult> {
+export async function postAnnouncement(input: { kind: typeof MONTHLY | typeof GENERAL; billingMonth?: string; text: string; actor: AuditActor; byName: string; destination?: Destination }): Promise<TelegramResult> {
+  // The main channel is stored blank so it always follows the current setting.
+  const to = input.destination && input.destination.id !== MAIN_DESTINATION ? input.destination : null;
   let id: string;
   try {
     ({ id } = await prisma.announcement.create({ data: {
       kind: input.kind, billingMonth: input.kind === MONTHLY ? input.billingMonth : null, text: input.text,
       status: ANNOUNCEMENT_START, sentAt: new Date(), sentById: input.actor?.id ?? null, sentByName: input.byName,
+      ...(to ? { channelName: to.name, chat: to.chat, topicId: to.topicId } : {}),
     } }));
   } catch (error) {
     if ((error as { code?: string }).code === "P2002") return { ok: false, error: "This month has already been announced." };

@@ -1,3 +1,5 @@
+import { signInName } from "@/lib/teacher-code";
+
 export interface CreatorBadge {
   id: string;
   email: string;
@@ -43,7 +45,7 @@ export function CreatorChip({
 
   return (
     <span
-      title={`${user.name} (${user.email})`}
+      title={`${user.name} (${signInName(user.email)})`}
       style={{
         display: "inline-flex",
         alignItems: "center",

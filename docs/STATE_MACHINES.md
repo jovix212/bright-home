@@ -106,11 +106,22 @@ or delete your own account; the form locks those fields on your own row. Code: `
 | Parent link | active → expired / revoked | `lib/parent-access.ts` (`expiresAt`, `revokedAt`, the parents-page switch) |
 | Enrolment, teaching assignment, teacher | current while `startMonth ≤ month < endMonth` (endMonth exclusive) | `eligibleMonth` in `lib/tuition-calculation.ts` |
 
+## Online registration (`RegistrationRequest.status`)
+
+```
+(parent sends the form) ─▶ PENDING ──approve──▶ APPROVED   (the Student is created in the same transaction)
+                                  └──decline──▶ DECLINED
+```
+
+Moves are `REGISTRATION.approve` and `REGISTRATION.decline` in `lib/lifecycles.ts`, written as conditional
+updates in `actions/registration.ts`. A decided registration never moves again; if two staff press at once,
+the second sees "someone else has already dealt with this registration" and no second student is created.
+
 ## On/off switches
 
 `active` on ExpenseCategory, LineItemPreset, Subject, FeePlan and Account: switched off means hidden from new
-choices. Past records keep their value. `OrgSettings.parentPortalEnabled` and `telegramAutoMonthly` are
-plain settings.
+choices. Past records keep their value. `OrgSettings.parentPortalEnabled`, `registrationEnabled` and
+`telegramAutoMonthly` are plain settings. `TelegramChannel.active` hides a channel from the "Post to" list.
 
 ## Screen flows (client state)
 

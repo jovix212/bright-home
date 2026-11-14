@@ -17,7 +17,7 @@ function setup({enabled=true,ip='1.2.3.4',events=[]}={}){
  const access=[];
  const prisma={
   orgSettings:{findUnique:async()=>({parentPortalEnabled:enabled})},
-  student:{findFirst:async({where})=>students.find(s=>s.phoneKey===where.phoneKey&&s.studentCode.toLowerCase()===where.studentCode.equals.toLowerCase())??null},
+  student:{findFirst:async({where})=>students.find(s=>s.studentCode.toLowerCase()===where.studentCode.equals.toLowerCase()&&where.OR.some(o=>o.phoneKey?s.phoneKey===o.phoneKey:(s.contacts??[]).some(c=>c.phoneKey===o.contacts.some.phoneKey)))??null},
   loginEvent:{
    count:async({where})=>events.filter(e=>e.success===where.success&&(where.ip?e.ip===where.ip:true)&&(typeof where.email==='string'?e.email===where.email:e.email.startsWith(where.email.startsWith))).length,
    create:async({data})=>events.push(data)},

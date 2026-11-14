@@ -3,9 +3,22 @@ import { isMarketingStatus, isStudentStatus, phoneKey } from "./student-lifecycl
 import { currentMonth } from "./teacher-calculation";
 
 export type StudentFilters = {
-  q: string; status: string; birthYear: string; level: string; subjectId: string; teacherId: string; marketing: string;
+  q: string; status: string; birthYear: string; level: string; subjectId: string; teacherId: string; marketing: string; added: string;
 };
-export const FILTER_KEYS = ["q", "status", "birthYear", "level", "subjectId", "teacherId", "marketing"] as const;
+export const FILTER_KEYS = ["q", "status", "birthYear", "level", "subjectId", "teacherId", "marketing", "added"] as const;
+
+/** A student record counts as "newly added" for this many days after it was created. */
+export const NEWLY_ADDED_DAYS = 7;
+export function newlyAddedSince(now = new Date()) {
+  return new Date(now.getTime() - NEWLY_ADDED_DAYS * 864e5);
+}
+/** "Added today", "Added yesterday" or "Added 3 days ago" for a newly added record; null once it is older. */
+export function newlyAddedLabel(createdAt: Date, now = new Date()): string | null {
+  if (createdAt < newlyAddedSince(now)) return null;
+  const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kuala_Lumpur" }).format(d);
+  const days = Math.round((Date.parse(`${day(now)}T00:00:00Z`) - Date.parse(`${day(createdAt)}T00:00:00Z`)) / 864e5);
+  return days <= 0 ? "Added today" : days === 1 ? "Added yesterday" : `Added ${days} days ago`;
+}
 
 /** "current" = New + Active; "former" = left for good (same four statuses as the Former tile); "" = all.
  * Temporary stop and Never attended have their own tiles. */
@@ -23,6 +36,7 @@ export function parseStudentFilters(sp: Record<string, string | undefined> | URL
     subjectId: get("subjectId"),
     teacherId: get("teacherId"),
     marketing: isMarketingStatus(marketing) ? marketing : "",
+    added: get("added") === "week" ? "week" : "",
   };
 }
 
@@ -47,7 +61,8 @@ export function studentWhere(f: StudentFilters, month = currentMonth()): Prisma.
       { studentCode: { equals: f.q.toUpperCase() } },
       { parentName: { contains: f.q, mode: "insensitive" } },
       { school: { contains: f.q, mode: "insensitive" } },
-      ...(digits.length >= 4 ? [{ phoneKey: { contains: digits } }] : []),
+      // Any of the student's numbers finds them: the main parent mobile or an extra contact.
+      ...(digits.length >= 4 ? [{ phoneKey: { contains: digits } }, { contacts: { some: { phoneKey: { contains: digits } } } }] : []),
     ] });
   }
   if (f.status === "current") and.push({ status: { in: ["NEW", "ACTIVE"] } });
@@ -55,6 +70,7 @@ export function studentWhere(f: StudentFilters, month = currentMonth()): Prisma.
   else if (f.status) and.push({ status: f.status });
   if (f.birthYear) and.push({ birthYear: Number(f.birthYear) });
   if (f.marketing) and.push({ marketingStatus: f.marketing });
+  if (f.added) and.push({ createdAt: { gte: newlyAddedSince() } });
   const current = { startMonth: { lte: month }, OR: [{ endMonth: null }, { endMonth: { gt: month } }] };
   // Subject/form/teacher filters use this month's enrolments for current students,
   // and any past enrolment for former students so history stays searchable.

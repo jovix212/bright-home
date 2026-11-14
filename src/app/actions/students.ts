@@ -251,6 +251,61 @@ export async function deleteStudent(formData: FormData) {
   redirect(`/students/${id}`);
 }
 
+/** Most extra numbers one student may have; keeps the list readable and lookups cheap. */
+const MAX_CONTACTS = 5;
+
+/**
+ * Extra contact numbers (second parent, guardian). The family stays grouped by
+ * the main parent mobile; an extra number lets that person be found at the
+ * Counter and open the parents page for this child.
+ */
+export async function addStudentContact(formData: FormData) {
+  requireFeature("students");
+  const actor = await requirePermission("student.edit");
+  const studentId = String(formData.get("studentId") ?? "");
+  const phone = String(formData.get("phone") ?? "").trim().slice(0, 40);
+  const name = String(formData.get("name") ?? "").trim().slice(0, 160);
+  const relation = String(formData.get("relation") ?? "").trim().slice(0, 60);
+  const key = phoneKey(phone);
+  const back = `/students/${encodeURIComponent(studentId)}?tab=family#sections`;
+  const student = studentId ? await prisma.student.findUnique({ where: { id: studentId }, include: { contacts: true } }) : null;
+  if (!student) throw new Error("Student not found.");
+  const problem = key.length < 9 || key.length > 15 ? "Enter a mobile number with 9–15 digits."
+    : key === student.phoneKey ? "That is already this student’s main parent mobile."
+    : student.contacts.some(c => c.phoneKey === key) ? "That number is already on this student’s record."
+    : student.contacts.length >= MAX_CONTACTS ? `A student can have up to ${MAX_CONTACTS} extra numbers. Remove one first.` : null;
+  if (problem) { await setFlash(problem, "error"); redirect(back); }
+  try {
+    await prisma.$transaction(async tx => {
+      await tx.studentContact.create({ data: { studentId, phone, phoneKey: key, name, relation } });
+      await writeAudit(tx, { entity: "Student", entityId: studentId, studentId, action: "UPDATE", summary: "Added a contact number",
+        changes: [{ field: "contact", label: "Other mobile", from: null, to: [phone, name, relation].filter(Boolean).join(" · ") }], actor });
+    });
+  } catch (error) {
+    if ((error as { code?: string }).code !== "P2002") throw error;
+    await setFlash("That number is already on this student’s record.", "error"); redirect(back);
+  }
+  await setFlash("Contact number added");
+  revalidatePath(`/students/${studentId}`);
+  redirect(back);
+}
+
+export async function removeStudentContact(formData: FormData) {
+  requireFeature("students");
+  const actor = await requirePermission("student.edit");
+  const id = String(formData.get("contactId") ?? "");
+  const contact = id ? await prisma.studentContact.findUnique({ where: { id } }) : null;
+  if (!contact) redirect("/students");
+  await prisma.$transaction(async tx => {
+    const { count } = await tx.studentContact.deleteMany({ where: { id: contact.id } });
+    if (count) await writeAudit(tx, { entity: "Student", entityId: contact.studentId, studentId: contact.studentId, action: "UPDATE", summary: "Removed a contact number",
+      changes: [{ field: "contact", label: "Other mobile", from: [contact.phone, contact.name, contact.relation].filter(Boolean).join(" · "), to: null }], actor });
+  });
+  await setFlash("Contact number removed", "info");
+  revalidatePath(`/students/${contact.studentId}`);
+  redirect(`/students/${encodeURIComponent(contact.studentId)}?tab=family#sections`);
+}
+
 /** Remarks are visible to staff and, for TEAM remarks, the student's current teachers. */
 export async function addStudentRemark(
   _prev: ContextMutationState<{ studentId: string }>,

@@ -16,7 +16,7 @@ function load(file, deps = {}) {
 const students = load('student-lifecycle');
 const lifecycles = load('lifecycles', { './student-lifecycle': students });
 
-const { INVOICE, INVOICE_START, CLASS, ANNOUNCEMENT, ANNOUNCEMENT_START, canMove, invoiceStatusFor, studentMoveProblem } = lifecycles;
+const { INVOICE, INVOICE_START, CLASS, ANNOUNCEMENT, ANNOUNCEMENT_START, REGISTRATION, REGISTRATION_START, canMove, invoiceStatusFor, studentMoveProblem } = lifecycles;
 const root = fileURLToPath(new URL('..', import.meta.url));
 
 test('invoice: drafts are issued, payments decide paid or unpaid, only a hand-marked paid invoice reopens', () => {
@@ -44,6 +44,12 @@ test('announcement: settles only while sending; retries a failed post', () => {
   assert.ok(canMove(ANNOUNCEMENT.retry, 'FAILED') && !canMove(ANNOUNCEMENT.retry, 'SENT'), 'a sent post is never re-sent');
 });
 
+test('registration: only a waiting registration is approved or declined, and never twice', () => {
+  assert.equal(REGISTRATION_START, 'PENDING');
+  assert.ok(canMove(REGISTRATION.approve, 'PENDING') && canMove(REGISTRATION.decline, 'PENDING'));
+  for (const done of ['APPROVED', 'DECLINED']) assert.ok(!canMove(REGISTRATION.approve, done) && !canMove(REGISTRATION.decline, done), `${done} never moves again`);
+});
+
 test('student: any status may follow another, except the same one, or "never attended" after attending', () => {
   for (const from of Array.from(students.STUDENT_STATUSES)) for (const to of Array.from(students.STUDENT_STATUSES)) {
     const problem = studentMoveProblem(from, to, false);
@@ -58,7 +64,7 @@ test('student: any status may follow another, except the same one, or "never att
 });
 
 // ── Enforcement: lifecycle statuses are written only through src/lib/lifecycles.ts ──
-const STATES = [...Array.from(lifecycles.INVOICE_STATES), ...Array.from(lifecycles.CLASS_STATES), ...Array.from(lifecycles.ANNOUNCEMENT_STATES)];
+const STATES = [...Array.from(lifecycles.INVOICE_STATES), ...Array.from(lifecycles.CLASS_STATES), ...Array.from(lifecycles.ANNOUNCEMENT_STATES), ...Array.from(lifecycles.REGISTRATION_STATES)];
 const literal = new RegExp(`\\bstatus:\\s*[^,}\\n]*["'](${STATES.join('|')})["']`);
 
 function files(dir) {
@@ -85,7 +91,7 @@ function dataBlocks(source) {
   return blocks;
 }
 
-test('no code writes an invoice, class or announcement status as a bare string', () => {
+test('no code writes an invoice, class, announcement or registration status as a bare string', () => {
   const scanned = [...files(join(root, 'src')), join(root, 'scripts/migration-load.ts')]
     .filter(f => !f.endsWith('src/lib/lifecycles.ts'));
   const offenders = scanned.flatMap(file => dataBlocks(readFileSync(file, 'utf8'))

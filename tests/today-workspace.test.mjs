@@ -139,7 +139,7 @@ test('actual Today Teacher branch returns before every centre/org query even wit
   const html = await f.render();
   assert.match(html, /My teaching this month/); assert.match(html, /My earnings at a glance/); assert.match(html, /month=2026-11/);
   assert.doesNotMatch(html, /Issued fees|Outstanding fees|Recorded expenses|Active students|Outreach|Review tuition setup/);
-  assert.deepEqual(plain(f.calls), [{ profile: { where: { userId: 'actor' }, select: { id: true, name: true } } }]);
+  assert.deepEqual(plain(f.calls), [{ profile: { where: { userId: 'actor' }, select: { id: true, name: true, teacherCode: true } } }]);
 });
 
 test('unlinked/disabled Teacher workspace stays safe and gives an honest recovery', async () => {

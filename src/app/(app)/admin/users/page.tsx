@@ -11,6 +11,7 @@ import { UserEditForm } from "./UserEditForm";
 import { TeacherBillingAccessForm } from "@/components/TeacherBillingAccessForm";
 import { FEATURES } from "@/config/features";
 import { SettingsNavigation } from "@/components/SettingsNavigation";
+import { signInName } from "@/lib/teacher-code";
 
 export default async function UsersPage() {
   const currentUser = await requireAdmin();
@@ -43,7 +44,7 @@ export default async function UsersPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-[var(--foreground)] truncate">{u.teacherProfile?.name ?? u.name}</p>
-                    <p className="text-xs text-[var(--muted)] truncate">{u.email}</p>
+                    <p className="text-xs text-[var(--muted)] truncate">{signInName(u.email)}</p>
                   </div>
                   <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
                     u.role === "OWNER"

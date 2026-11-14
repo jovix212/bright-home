@@ -12,6 +12,7 @@ import { isValidDateInput } from "@/lib/date-range";
 import { setFlash } from "@/lib/flash";
 import { redirect } from "next/navigation";
 import { addTeacherTeachingSubjects, saveTeacherIdentity, saveTeacherSignIn } from "@/lib/teacher-identity";
+import { signInName } from "@/lib/teacher-code";
 import type { ContextMutationState } from "@/lib/context-forms";
 import { saveTeacherCommission } from "@/lib/teacher-commission";
 import { saveDatedTeacherPayArrangement } from "@/lib/teacher-pay-arrangement";
@@ -54,6 +55,9 @@ export async function addTeacherSubjectsInPlace(_state: ContextMutationState<{ t
   }
 }
 
+// Teachers sign in with their Teacher ID, so the email is optional.
+const optionalEmail = z.string().trim().toLowerCase().max(200).refine(v => !v || z.email().safeParse(v).success, "Enter a valid email or leave it blank.");
+
 export async function saveTeacher(_state: ActionState, form: FormData): Promise<ActionState> {
   const user = await manager();
   let teacherId: string, viewMonth: string;
@@ -63,11 +67,11 @@ export async function saveTeacher(_state: ActionState, form: FormData): Promise<
       endMonth: z.string().refine(v => !v || validMonth(v)), notes: z.string().trim().max(1000), subjectIds: z.array(id).max(100).optional(), mode: z.enum(["COMMISSION", "SALARY"]).optional(), salary: amount.optional() }).parse({ ...Object.fromEntries(form), ...(form.has("subjectsPresent") ? { subjectIds: form.getAll("subjectId").map(String) } : {}) });
     if (data.endMonth && data.endMonth <= data.startMonth) throw new Error("End month must follow the first month. End month is not included.");
     viewMonth = data.id ? data.reportMonth ?? currentMonth() : data.startMonth;
-    let login: { email: string; password: string } | undefined;
+    let login: { email?: string; password: string } | undefined;
     if (form.get("enableLogin") === "yes") {
       await requirePermission("user.manage");
-      const credentials = z.object({ email: z.string().trim().toLowerCase().email("Enter a valid sign-in email."), password: z.string().refine(v => !passwordProblem(v), PASSWORD_HINT).max(200) }).parse({ email: form.get("email"), password: form.get("password") });
-      login = { email: credentials.email, password: await hashPassword(credentials.password) };
+      const credentials = z.object({ email: optionalEmail, password: z.string().refine(v => !passwordProblem(v), PASSWORD_HINT).max(200) }).parse({ email: String(form.get("email") ?? ""), password: String(form.get("password") ?? "") });
+      login = { email: credentials.email || undefined, password: await hashPassword(credentials.password) };
     }
     teacherId = await serializable(tx => saveTeacherIdentity(tx, user.id, { ...data, login }));
     await auditAfterCommit(prisma, { entity: "Teacher", entityId: teacherId, action: data.id ? "UPDATE" : "CREATE", actor: user,
@@ -80,11 +84,11 @@ export async function saveTeacher(_state: ActionState, form: FormData): Promise<
 export async function saveTeacherLogin(_state: ActionState, form: FormData): Promise<ActionState> {
   requireFeature("teachers"); const user = await requirePermission("user.manage");
   try {
-    const data = z.object({ teacherId: id, email: z.string().trim().toLowerCase().email("Enter a valid sign-in email."), active: z.enum(["true", "false"]).transform(v => v === "true"),
+    const data = z.object({ teacherId: id, email: optionalEmail.default(""), active: z.enum(["true", "false"]).transform(v => v === "true"),
       password: z.string().max(200).refine(v => !v || !passwordProblem(v), PASSWORD_HINT) }).parse(Object.fromEntries(form));
     const password = data.password ? await hashPassword(data.password) : undefined;
-    await serializable(tx => saveTeacherSignIn(tx, user.id, { ...data, password }));
-    await auditAfterCommit(prisma, { entity: "Teacher", entityId: data.teacherId, action: "ACCESS", actor: user, summary: `Updated sign-in for ${await teacherName(data.teacherId)}: ${data.email}, ${data.active ? "active" : "blocked"}${password ? ", password reset" : ""}` });
+    const email = await serializable(tx => saveTeacherSignIn(tx, user.id, { ...data, password }));
+    await auditAfterCommit(prisma, { entity: "Teacher", entityId: data.teacherId, action: "ACCESS", actor: user, summary: `Updated sign-in for ${await teacherName(data.teacherId)}: ${signInName(email)}, ${data.active ? "active" : "blocked"}${password ? ", password reset" : ""}` });
   } catch (error) { return failure(error); }
   refresh(); revalidatePath("/admin/users"); revalidatePath("/", "layout"); await setFlash("Sign-in access saved"); return { status: "idle" };
 }

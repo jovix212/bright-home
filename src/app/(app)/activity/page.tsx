@@ -7,15 +7,16 @@ import { PageHeader } from "@/components/PageHeader";
 import { Pagination } from "@/components/Pagination";
 import { pageNumber } from "@/lib/date-range";
 import { auditChanges, daysAgo } from "@/lib/audit";
+import { signInName } from "@/lib/teacher-code";
 
 const PER_PAGE = 40;
 const ENTITY_LABELS: Record<string, string> = {
   Student: "Student", Enrollment: "Subjects", TeachingAssignment: "Teaching", Payment: "Payment", Invoice: "Invoice",
   FeePlan: "Fee", Subject: "Subject", Teacher: "Teacher", TeacherStatement: "Teacher pay", ClassSession: "Class", Attendance: "Attendance",
-  Expense: "Expense", User: "User", Permissions: "Permissions", Settings: "Settings", StudentImport: "Import", ParentAccess: "Parent access",
+  Expense: "Expense", User: "User", Permissions: "Permissions", Settings: "Settings", StudentImport: "Import", ParentAccess: "Parent access", Registration: "Online registration", Announcement: "Announcement",
 };
 const AREAS: Record<string, string[]> = {
-  students: ["Student", "Enrollment", "TeachingAssignment", "StudentImport", "ParentAccess"],
+  students: ["Student", "Enrollment", "TeachingAssignment", "StudentImport", "ParentAccess", "Registration"],
   money: ["Payment", "Invoice", "FeePlan", "Subject", "Expense"],
   teachers: ["Teacher", "TeacherStatement", "ClassSession", "Attendance"],
   access: ["User", "Permissions", "Settings"],
@@ -57,7 +58,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="failed" value="1" defaultChecked={sp.failed === "1"} />Failed only</label>
             <button className="ops-button-secondary">Search</button></AutoSubmitForm></div>
         <section className="ops-card overflow-hidden"><div className="ops-scroll"><table className="ops-table ops-table-stack ops-table-rows"><thead><tr><th>When</th><th>Email</th><th>Result</th><th>Device</th><th>IP address</th></tr></thead><tbody>
-          {events.map(e => <tr key={e.id}><td className="whitespace-nowrap">{when(e.createdAt)}</td><td>{e.email}</td>
+          {events.map(e => <tr key={e.id}><td className="whitespace-nowrap">{when(e.createdAt)}</td><td>{signInName(e.email)}</td>
             <td>{isSignOut(e.userAgent) ? <span className="ops-pill">Signed out</span> : e.success ? <span className="ops-pill" data-tone="success">Signed in</span> : <span className="ops-pill" data-tone="danger">Failed</span>}</td>
             <td>{device(e.userAgent)}</td><td className="tabular-nums">{e.ip ?? "—"}</td></tr>)}
           {!events.length && <tr><td colSpan={5} className="ops-empty">No sign-in activity recorded yet.</td></tr>}

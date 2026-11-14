@@ -36,7 +36,7 @@ function fixture({ role = "STAFF", allowed = true, revoked = false, approved = f
     "@/lib/tuition-calculation": tuition,
     "@/lib/teacher-calculation": { money: n => { if (Math.abs(n * 100 - Math.round(n * 100)) > 0.00001) throw new Error("Invalid sen"); return n; } },
     "@/lib/teacher-service": service, "@/lib/date-range": {}, "@/lib/flash": { setFlash: async () => {} },
-    "@/lib/teacher-identity": {}, "@/lib/teacher-commission": {}, "@/lib/teacher-pay-arrangement": pay,
+    "@/lib/teacher-code": { signInName: v => v }, "@/lib/teacher-identity": {}, "@/lib/teacher-commission": {}, "@/lib/teacher-pay-arrangement": pay,
   });
   function form(overrides = {}) { const f = new FormData(); Object.entries({ teacherId: "teacher-a", effectiveMonth: "2026-12", mode: "SALARY", salary: "2000", ...overrides }).forEach(([k, v]) => f.set(k, v)); return f; }
   return { actions, form, checks, saved, get writes() { return writes; } };

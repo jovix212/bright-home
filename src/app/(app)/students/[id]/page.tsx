@@ -6,7 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { PageHeader } from "@/components/PageHeader";
-import { updateStudentInPlace, changeStudentStatus } from "@/app/actions/students";
+import { updateStudentInPlace, changeStudentStatus, addStudentContact, removeStudentContact } from "@/app/actions/students";
 import { StudentContactEditor, StudentProfileFacts } from "../StudentForm";
 import { formatMonthShort, formatRM, formatDateShort, formatBillingMonth, statusLabel as invoiceStatusLabel, readableDates, summaryParts } from "@/lib/format";
 import { StudentAccountPanel } from "@/components/StudentAccountPanel";
@@ -166,7 +166,7 @@ export default async function StudentPage({ params, searchParams }: {
         {tab === "account" && (financeAccount ? <StudentAccountPanel studentId={id} canManage={canManageAccount} summary={false} invoiceHistory={invoiceHistory} activity={activity}
           navigation={<nav className="ops-tabs ops-subtabs" aria-label="Account activity"><Link className="ops-tab" aria-current={activity === "invoices" ? "page" : undefined} href={viewLink("account", "invoices")}>Invoices & receipts</Link><Link className="ops-tab" aria-current={activity === "payments" ? "page" : undefined} href={viewLink("account", "payments")}>Payments</Link></nav>} />
           : <div className="ops-card p-5">{invoiceHistory}</div>)}
-        {tab === "family" && staff && <FamilyTab studentId={id} phoneKey={student.phoneKey} />}
+        {tab === "family" && staff && <FamilyTab studentId={id} phoneKey={student.phoneKey} parentName={student.parentName} parentPhone={student.parentPhone} canEdit={canEdit} />}
         {tab === "attendance" && <AttendanceTab studentId={id} />}
         {tab === "remarks" && <RemarksThread studentId={id} staff={staff} viewerId={user.id} readAt={remarkReadAt} />}
         {tab === "history" && showHistory && <HistoryTab studentId={id} hiddenEntities={hiddenEntities} />}
@@ -175,12 +175,37 @@ export default async function StudentPage({ params, searchParams }: {
   </>;
 }
 
-async function FamilyTab({ studentId, phoneKey }: { studentId: string; phoneKey: string }) {
-  const [children, org] = await Promise.all([
+async function FamilyTab({ studentId, phoneKey, parentName, parentPhone, canEdit }: { studentId: string; phoneKey: string; parentName: string; parentPhone: string; canEdit: boolean }) {
+  const [children, org, contacts] = await Promise.all([
     phoneKey ? prisma.student.findMany({ where: { phoneKey }, orderBy: { birthYear: "asc" }, select: { id: true, name: true, studentCode: true, birthYear: true, schoolLevel: true, status: true } }) : Promise.resolve([]),
     prisma.orgSettings.findUnique({ where: { id: 1 }, select: { parentPortalEnabled: true } }),
+    prisma.studentContact.findMany({ where: { studentId }, orderBy: { createdAt: "asc" } }),
   ]);
   return <>
+    <section className="ops-card overflow-hidden mb-5">
+      <h2 className="ops-card-title">Contact numbers · {contacts.length + 1}<span className="ops-note">Any of these numbers finds this student and opens the parents page</span></h2>
+      <ul className="divide-y divide-border">
+        <li className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <div className="min-w-0"><p className="text-sm font-medium tabular-nums">{parentPhone}</p><p className="ops-note">{parentName}</p></div>
+          <span className="ops-pill" data-tone="brand">Main · groups the family</span>
+        </li>
+        {contacts.map(c => <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+          <div className="min-w-0"><p className="text-sm font-medium tabular-nums">{c.phone}</p><p className="ops-note">{[c.name, c.relation].filter(Boolean).join(" · ") || "No name recorded"}</p></div>
+          {canEdit && <form action={removeStudentContact}><input type="hidden" name="contactId" value={c.id} /><button className="ops-link text-sm">Remove</button></form>}
+        </li>)}
+      </ul>
+      {canEdit && <form action={addStudentContact} className="border-t border-border p-5">
+        <input type="hidden" name="studentId" value={studentId} />
+        <p className="text-sm font-semibold">Add another number</p>
+        <div className="ops-filter-row mt-3">
+          <label className="ops-label">Mobile<input className="ops-field" name="phone" type="tel" inputMode="tel" required maxLength={40} placeholder="012-345 6789" /></label>
+          <label className="ops-label">Name (optional)<input className="ops-field" name="name" maxLength={160} placeholder="e.g. Tan Mei Ling" /></label>
+          <label className="ops-label">Relation (optional)<input className="ops-field" name="relation" maxLength={60} placeholder="e.g. Mother" /></label>
+          <div className="flex items-end"><button className="ops-button-secondary">Add number</button></div>
+        </div>
+        <p className="ops-note mt-3">To change the main number, use Edit profile. Brothers and sisters stay grouped by the main number.</p>
+      </form>}
+    </section>
     <section className="ops-card overflow-hidden">
       <h2 className="ops-card-title">Children in this family · {children.length}<span className="ops-note">Linked by the same parent mobile</span></h2>
       <ul className="divide-y divide-border">{children.map(c => <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
@@ -189,7 +214,7 @@ async function FamilyTab({ studentId, phoneKey }: { studentId: string; phoneKey:
         <StatusPill status={c.status} /></li>)}</ul>
     </section>
     <p className="ops-note mt-3">{org?.parentPortalEnabled
-      ? <>Parents see these children&apos;s invoices and receipts at <strong>/parents</strong> by entering this mobile number and any one student ID above.</>
+      ? <>Parents see these children&apos;s invoices and receipts at <strong>/parents</strong> by entering the main mobile number and any one student ID above. An extra number works with this student&apos;s own ID.</>
       : <>Online invoices and receipts for parents are switched off in Settings → Organisation.</>}</p>
   </>;
 }
