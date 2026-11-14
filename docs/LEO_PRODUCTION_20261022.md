@@ -215,3 +215,27 @@ approach; use this document and manifest for the actual Production release.
   (`dpl_9L43Yfk1mwNmKRrG3z1Mmiv4ksEM`) went Ready although the CLI timed out while polling.
   Rollback: `dpl_7xYo3Dy8X3gPeiJXjDnVV56QbMBH` (`90c7c7d`).
 - Checks: `/login`, `/parents` 200; `/counter` 307 when signed out. Signed-in pages not checked on production.
+
+## 15 Nov 2026: Leo's new requirements and attendance-only teacher sign-in
+
+- Production deployment `dpl_HwBPxoJiBgb9SfCfw8ouXkzKqkSe` (`bright-home-l85yc59ji-…vercel.app`)
+  from a clean `git archive` of commit `2c0d824` (branch `codex/leo-earnings-periods`, pushed).
+  `bright-home-seven.vercel.app` serves it (verified with `vercel inspect`).
+  Rollback: `dpl_5CzfkJEggSgMtpmv8kkYeiMz55xi` (`5a467fa`); the old code runs with the new columns present.
+- What it adds: online registration (`/register`, staff approve or decline), extra contact numbers
+  per student, Teacher ID sign-in (email optional), attendance-only teacher page (`/teacher`,
+  Teacher ID + mobile), several Telegram channels or group topics, and the 7-day "Just added" tag.
+- Database, applied BEFORE the deploy in the Neon SQL editor (branch `leo-production`, database
+  `bright_home_dev2`), in one BEGIN/COMMIT script of 23 statements:
+  migrations `20261114000000_registration_contacts_channels_teacher_id` and
+  `20261115000000_teacher_mobile`, their two `_prisma_migrations` rows (sha256 checksums, now 11 rows),
+  and `OrgSettings.parentPortalEnabled = true`, `registrationEnabled = true` at the user's request
+  (the parents page was already on).
+  Checked afterwards: 3 new tables, 3 new `Teacher` columns, 20 of 20 teachers numbered T001 to T020.
+- Checks on the live address: `/login`, `/register`, `/parents`, `/teacher` 200 and showing their forms
+  (registration and parents pages open); `/students`, `/counter`, `/teachers`, `/attendance` 307 to
+  sign-in when signed out; `/api/to-settle` 401. Signed-in pages not checked on production (needs
+  the owner's sign-in).
+- Still to do by the centre: `TELEGRAM_BOT_TOKEN` is not on Vercel, so Telegram cannot post yet; no
+  teacher has a mobile number on file, so `/teacher` works only after one is entered in Teacher
+  details; 1 of 20 teachers has no password sign-in.

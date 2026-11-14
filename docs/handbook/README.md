@@ -1,6 +1,6 @@
 # Staff guide
 
-- `USER_GUIDE.src.html`: the guide's source (version 4, 11 Nov 2026). Edit this file, not the built one. Numbered pointers are written as `<!--PINS:image-name-->` placeholders.
+- `USER_GUIDE.src.html`: the guide's source (version 5, 15 Nov 2026). Edit this file, not the built one. Numbered pointers are written as `<!--PINS:image-name-->` placeholders.
 - `USER_GUIDE.html`: the built guide. Pointers are filled in from `tools/pins.json`, and page numbers in the contents and "I want to…" tables come from the printed PDF.
 - `Staff_User_Guide.pdf`: the printable A4 copy, with "Page N" at the foot of each page.
 - `images/`: cropped screenshots at device pixel ratio 2, in the current teal look (re-captured 11 Nov 2026). Staff screens are cropped to the content area (the menu is shown only in the Part 2 tour). Teacher screens are 390x844 phone views.

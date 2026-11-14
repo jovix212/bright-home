@@ -80,7 +80,7 @@
   <div class="body">
     <h1>How to use the centre system</h1>
     <p class="lead">Written for your first day. You don't need computer experience: every job is shown step by step, with pictures.</p>
-    <p class="meta">Pusat Tuisyen Integriti Jaya · Tuition centre system · Version 4, 11 November 2026<br>All names and amounts in the pictures are made-up demo data, not real families.</p>
+    <p class="meta">Pusat Tuisyen Integriti Jaya · Tuition centre system · Version 5, 15 November 2026<br>All names and amounts in the pictures are made-up demo data, not real families.</p>
   </div>
 </section>
 
@@ -99,6 +99,7 @@
   <tr><td>Take money from a parent</td><td>Counter (always)</td><td class="pg" data-pg="pay"></td></tr>
   <tr><td>See who hasn't paid</td><td>Counter, or Students → Unpaid fees</td><td class="pg" data-pg="owe"></td></tr>
   <tr><td>Register a new student</td><td>Students page → + Add student</td><td class="pg" data-pg="add"></td></tr>
+  <tr><td>Approve a registration a parent sent</td><td>Students → Online registrations</td><td class="pg" data-pg="add"></td></tr>
   <tr><td>Change a student's details</td><td>Click the student's name → Edit profile</td><td class="pg" data-pg="record"></td></tr>
   <tr><td>Print an old receipt again</td><td>Students → Invoices &amp; receipts</td><td class="pg" data-pg="receipts"></td></tr>
   <tr><td>Leave a note about a student</td><td>Student's record → Remarks</td><td class="pg" data-pg="remarks"></td></tr>
@@ -106,7 +107,8 @@
   <tr><td>Pay the teachers</td><td>Teachers → Teachers &amp; pay</td><td class="pg" data-pg="teachers"></td></tr>
   <tr><td>Record rent, bills or supplies</td><td>Expenses</td><td class="pg" data-pg="expenses"></td></tr>
   <tr><td>Finish and close the month</td><td>Month-end</td><td class="pg" data-pg="monthend"></td></tr>
-  <tr><td>Mark who came to class (teachers)</td><td>Today → Mark attendance for a class</td><td class="pg" data-pg="forteachers"></td></tr>
+  <tr><td>Mark who came to class (teachers)</td><td>Today → Mark attendance for a class, or the attendance-only page</td><td class="pg" data-pg="forteachers"></td></tr>
+  <tr><td>Post an announcement on Telegram</td><td>Announcements</td><td class="pg" data-pg="announce"></td></tr>
   <tr><td>Give a new staff member a sign-in</td><td>Settings → Users &amp; Permissions</td><td class="pg" data-pg="admin"></td></tr>
   <tr><td>Fix a mistake</td><td>See the help table</td><td class="pg" data-pg="help"></td></tr>
 </table>
@@ -115,10 +117,10 @@
 <table class="contents">
   <tr><td>1</td><td>Nine words to know, and why you can't break it</td><td class="pg" data-pg="words"></td></tr>
   <tr><td>2</td><td>Before you start: signing in and out · Your screen explained</td><td class="pg" data-pg="start"></td></tr>
-  <tr><td>3</td><td>Every day: payments, who owes, students, receipts, remarks</td><td class="pg" data-pg="pay"></td></tr>
+  <tr><td>3</td><td>Every day: payments, who owes, students, receipts, remarks, announcements</td><td class="pg" data-pg="pay"></td></tr>
   <tr><td>4</td><td>Once a month: invoices, teacher pay, expenses and reports, month-end</td><td class="pg" data-pg="billing"></td></tr>
   <tr><td>5</td><td>For teachers, on your phone</td><td class="pg" data-pg="forteachers"></td></tr>
-  <tr><td>6</td><td>For the owner: sign-ins, permissions, setting up</td><td class="pg" data-pg="admin"></td></tr>
+  <tr><td>6</td><td>For the owner: sign-ins, permissions, parents' pages, Telegram, setting up</td><td class="pg" data-pg="admin"></td></tr>
   <tr><td>7</td><td>Help! Something went wrong · First-week checklist</td><td class="pg" data-pg="help"></td></tr>
 </table>
 
@@ -155,19 +157,19 @@
     <p>Type it into Google Chrome on the office computer or on your phone, then save it as a bookmark. The name in the address comes from the system's setup; it is the right site. If it ever changes, the owner will tell you.</p>
     <h3>Signing in</h3>
     <ol class="steps">
-      <li><div>Type your <b>email</b>.</div></li>
+      <li><div>Type your <b>email</b>. Teachers type their <b>Teacher ID</b> (for example T003) instead.</div></li>
       <li><div>Type your <b>password</b>.</div></li>
       <li><div>Press <span class="btn primary">Sign in</span>.</div></li>
     </ol>
   </div>
-  <figure class="narrow"><div class="shot"><img src="images/00-signin.jpg" alt="The sign-in page with email, password and Sign in button"><!--PINS:00-signin--></div>
+  <figure class="narrow"><div class="shot"><img src="images/00-signin.jpg" alt="The sign-in page with email or Teacher ID, password and Sign in button"><!--PINS:00-signin--></div>
     <figcaption>The numbers match the steps.</figcaption></figure>
 </div>
 <table>
   <tr><th>Question</th><th>Answer</th></tr>
-  <tr><td>Where do I get my email and password?</td><td>From the centre owner, who makes your sign-in.</td></tr>
+  <tr><td>Where do I get my email and password?</td><td>From the centre owner, who makes your sign-in. Teachers get a Teacher ID and a password.</td></tr>
   <tr><td>I forgot my password</td><td>Ask the owner to set a new one. You can't reset it yourself.</td></tr>
-  <tr><td>It says my email is locked</td><td>After 5 wrong passwords, your email is locked for 15 minutes. Wait, then type carefully.</td></tr>
+  <tr><td>It says my sign-in is locked</td><td>After 5 wrong passwords, your sign-in is locked for 15 minutes. Wait, then type carefully.</td></tr>
   <tr><td>Why was I signed out?</td><td>For safety, you're signed out after a period of no activity. A message warns you one minute before. Just sign in again.</td></tr>
 </table>
 <div class="note careful"><b>Sign out when you leave the desk</b>Other people use the same computer. Press the sign-out button at the bottom left, next to your name (number 7 in the picture on the next page). On a phone, tap the <b>IJ</b> box first to open the menu.</div>
@@ -256,6 +258,14 @@
 <figure><div class="shot"><img src="images/10-add.jpg" alt="Add student form"><!--PINS:10-add--></div>
   <figcaption><span class="k">1</span> The three tabs. <span class="k">2</span> The student's details. <span class="k">3</span> The parent's mobile. No time to finish? Click <b>Save and finish later</b>; it keeps what you typed.</figcaption></figure>
 <div class="note"><b>Many students to add?</b>Use <b>Import from Excel</b> on the Students page. Download the template, fill it in and upload it. The system shows any problems before anything is saved.</div>
+<h3>When a parent registers online</h3>
+<p>If the owner has switched it on, parents can fill in the form themselves at the centre's web address followed by <b>/register</b>. Nothing joins the student list until you approve it.</p>
+<ol class="steps">
+  <li><div>On the <b>Students</b> page, click <b>Online registrations</b>. A banner there, and a line on <b>To settle</b>, tell you when one is waiting.</div></li>
+  <li><div>Read the details. If the system says the child may already be a student, check first. Tick <b>This is a different student</b> only when you are sure.</div></li>
+  <li><div>Click <b>Approve</b> to create the student, then add their subjects. Or type a reason and click <b>Decline</b>.</div></li>
+</ol>
+<div class="note"><b>Just added</b>For 7 days, a new student's row is highlighted and tagged "Added today", "Added yesterday" and so on. Click the <b>Just added</b> tile on the Students page to see only these, newest first.</div>
 
 <h2 id="record" class="pagebreak"><span class="part">EVERY DAY</span>3.4 Look up a student and change their details</h2>
 <p>Click any student's name (on Students, the Counter or Unpaid fees) to open their record.</p>
@@ -272,11 +282,13 @@
   <tr><th>Tab</th><th>Use it to…</th></tr>
   <tr><td>Subjects</td><td>Add or end a subject, or move the student up to the next form.</td></tr>
   <tr><td>Account</td><td>See every invoice, receipt and payment.</td></tr>
-  <tr><td>Family</td><td>See brothers and sisters, and (if the owner has switched it on) make a private link for the parent.</td></tr>
+  <tr><td>Family</td><td>See brothers and sisters, add <b>other contact numbers</b> (up to five, for example the other parent or a guardian), and (if the owner has switched it on) make a private link for the parent.</td></tr>
   <tr><td>Attendance</td><td>See every class they were marked for.</td></tr>
   <tr><td>Remarks</td><td>Read or leave notes (see 3.6).</td></tr>
   <tr><td>History</td><td>See every change, who made it and when.</td></tr>
 </table>
+
+<div class="note"><b>Other contact numbers</b>Any number on the Family tab finds the student in search and at the Counter. Brothers and sisters are still grouped by the <b>main</b> parent mobile only; change that one in <b>Edit profile</b>.</div>
 
 <h2 id="receipts"><span class="part">EVERY DAY</span>3.5 Find or print an old receipt</h2>
 <ol class="steps">
@@ -293,6 +305,15 @@
   <li><div>Type your note. Choose who can see it: <b>staff and the student's teachers</b>, or <b>staff only</b>.</div></li>
   <li><div>Click <b>Add remark</b>. Teachers see new notes on their Today page.</div></li>
 </ol>
+
+<h2 id="announce"><span class="part">EVERY DAY</span>3.7 Post an announcement on Telegram</h2>
+<p>For staff the owner has allowed to post, once the owner has set up Telegram (see 6.4). Everyone in the channel sees the post, so never include a student's name or an amount.</p>
+<ol class="steps">
+  <li><div>In the menu, click <b>Announcements</b> and type your message.</div></li>
+  <li><div>Under <b>Post to</b>, tick the channels or topics it should go to. Nothing is ticked to begin with, so a post never goes somewhere by accident.</div></li>
+  <li><div>Confirm, then post. The list below shows where each post went and whether it went through. If one failed, press <b>Retry</b>.</div></li>
+</ol>
+<p>The monthly "invoices are ready" post is sent by the system itself, to the main channel, when the last invoice of the month is issued.</p>
 
 <!-- ───────────── PART 4 ───────────── -->
 <h2 id="billing" class="pagebreak"><span class="part">PART 4 · ONCE A MONTH</span>4.1 Issue the monthly invoices</h2>
@@ -359,7 +380,8 @@
 
 <!-- ───────────── PART 5 ───────────── -->
 <h2 id="forteachers" class="pagebreak"><span class="part">PART 5</span>For teachers, on your phone</h2>
-<p>Sign in with the email and password the owner gave you (see <b>Before you start</b>). You only see your own students, classes and pay.</p>
+<p>Sign in with your <b>Teacher ID</b> (for example T003) and the password the owner gave you (see <b>Before you start</b>). You only see your own students, classes and pay.</p>
+<div class="note"><b>Only marking attendance? No password needed</b>Open the centre's web address followed by <b>/teacher</b> (or tap the link under the Sign in button). Type your <b>Teacher ID</b> and your <b>mobile number</b>, then tap <b>Mark attendance</b>. You see your own classes only: record a class, tick who came, save. To see your students and pay, sign in with your password instead.</div>
 <p><b>Your menu</b> shows small pictures on a phone. Tap the <b>IJ</b> box at the top to see their names. Your pay is under <b>My monthly pay</b> (also on Today as <b>My earnings at a glance</b>).</p>
 <h3>Mark attendance for a class</h3>
 <ol class="steps">
@@ -407,9 +429,23 @@
 </table>
 
 <h2 class="sub">6.3 Teacher sign-ins</h2>
-<p>Teachers are set up under <b>Teachers → Teachers &amp; pay → Add teacher</b>. On the teacher's <b>Setup</b> tab you can give them a sign-in (email and password), their subjects and their pay.</p>
+<p>Teachers are set up under <b>Teachers → Teachers &amp; pay → Add teacher</b>. Every teacher gets a <b>Teacher ID</b> (T001, T002 and so on) automatically; it shows at the top of their record. On the teacher's <b>Setup</b> tab you set their subjects, their pay and how they sign in:</p>
+<table>
+  <tr><th>The teacher needs to…</th><th>What you set</th><th>How they sign in</th></tr>
+  <tr><td>Mark attendance only</td><td><b>Mobile number</b>, in Teacher details</td><td>The <b>/teacher</b> page: Teacher ID and mobile number, no password</td></tr>
+  <tr><td>See their students and pay too</td><td>A <b>password</b>, under Sign-in &amp; billing (an email is optional)</td><td>The normal sign-in page: Teacher ID and password</td></tr>
+</table>
+<p>Tell each teacher their Teacher ID. A mobile number alone never opens pay or student details.</p>
 
-<h2 class="sub">6.4 Setting up a new centre, in this order</h2>
+<h2 class="sub">6.4 Parents' pages and Telegram</h2>
+<table>
+  <tr><th>What</th><th>Where to switch it on</th><th>What it does</th></tr>
+  <tr><td>Parents view invoices and receipts</td><td>Settings → Organisation</td><td>Parents open <b>/parents</b> and type their mobile number and a student ID.</td></tr>
+  <tr><td>New parents register online</td><td>Settings → Organisation</td><td>Parents open <b>/register</b>. Staff approve or decline (see 3.3).</td></tr>
+  <tr><td>Telegram announcements</td><td>Settings → Telegram</td><td>The main channel gets the monthly "invoices are ready" post. Under <b>More channels and topics</b> you can add other channels, or topics inside one Telegram group, each with its own name.</td></tr>
+</table>
+
+<h2 class="sub">6.5 Setting up a new centre, in this order</h2>
 <ol class="steps">
   <li><div><b>Settings → Organisation</b>: centre name, logo, address and bank details (printed on invoices).</div></li>
   <li><div><b>Settings → Subject fees</b>: the monthly fee per subject and form.</div></li>

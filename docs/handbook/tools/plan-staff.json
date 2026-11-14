@@ -10,7 +10,7 @@
   "display": 420,
   "pins": [
    {
-    "sel": "input[type=email]"
+    "sel": "#login-id"
    },
    {
     "sel": "input[type=password]"
