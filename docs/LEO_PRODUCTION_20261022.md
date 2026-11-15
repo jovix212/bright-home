@@ -243,3 +243,22 @@ approach; use this document and manifest for the actual Production release.
   attendance-only page refusing "Create class" with "Please fix the highlighted fields" when the same
   browser was also signed in as owner or staff. No database change.
   Rollback: `dpl_HwBPxoJiBgb9SfCfw8ouXkzKqkSe` (`2c0d824`).
+
+## 16 Nov 2026: fixes from Leo's own testing
+
+- Production deployment `dpl_3FYaAFu8L42pyVsWZvJ1AJVvJeJM` from commit `63ba99d` (after `ab14c72`,
+  deployed first as `dpl_AMnLUTWEJLa71hA4m7P41NedJhLx`). `bright-home-seven.vercel.app` serves it.
+  Rollback: `dpl_A4KAYcjcGPeMZc925uDSkMFGUzJq` (`83d863c`); it runs with the new sort order in place.
+- Database, applied in the Neon SQL editor before the deploy: migration `20261116000000_name_sorting`
+  (collation `en-x-icu` on six name columns) plus its `_prisma_migrations` row (now 12 rows). Sort
+  order only; no values changed. Production sorts byte by byte (`C.UTF-8`); the local Docker databases
+  use `en_US.utf8`, which is why this never showed locally.
+  Checked afterwards: Leo's five test students moved from positions 112 to 205 of 205 to 112 to 116.
+- What it fixes: lower-case names buried on the last page of every list; the teacher drop-down hiding
+  teachers who are not set to teach every ticked subject (now greyed out with the reason); no way to
+  remove a subject added by mistake; Monthly billing not offering the Settings extra charges; a
+  misspelt student search ending in "no students match" (now offers similar names); confirmation
+  dialogs opening in the top-left corner.
+- Checks on the live address: `/login`, `/register`, `/parents`, `/teacher` 200; `/students` 307 when
+  signed out. Signed-in pages not checked on production (needs the owner's sign-in); the same build
+  was tested locally with copies of Leo's five student names in every search box.
