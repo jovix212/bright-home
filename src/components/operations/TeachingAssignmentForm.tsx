@@ -10,7 +10,7 @@ import { CommissionEditor } from "./CommissionEditor";
 import { TeacherPayArrangementForm } from "./TeacherPayArrangementForm";
 import { addTeacherSubjectsInPlace, assignTeacher } from "@/app/actions/teachers";
 type Row = { id: string; student: string; subjectId: string; feePlanId?: string; subject: string; level: string; teacher: string };
-type Teacher = { id: string; name: string; subjectIds: string[] };
+type Teacher = { id: string; name: string; subjectIds: string[]; /** Set when the teacher cannot be chosen this month, e.g. "starts Dec 2026". */ unavailable?: string };
 type PaySetup = { teacherId: string; mode: string; arrangementMonth: string | null; rules: { feePlanId: string; effectiveMonth: string; mode: string; value: number }[] };
 type PayPlan = { id: string; subjectId: string; subject: string; level: string; fee: number | null };
 export function TeachingAssignmentForm({ month, rows, teachers, subjects = [], canManageSubjects = false, canManageRules = false, paySetup = [], payPlans = [] }: { month: string; rows: Row[]; teachers: Teacher[]; subjects?: { id: string; name: string; code: string }[]; canManageSubjects?: boolean; canManageRules?: boolean; paySetup?: PaySetup[]; payPlans?: PayPlan[] }) {
@@ -26,7 +26,11 @@ export function TeachingAssignmentForm({ month, rows, teachers, subjects = [], c
   const [payEditing, setPayEditing] = useState<{ teacher: Teacher; setup: PaySetup; plans: PayPlan[] } | null>(null);
   const filtered = rows.filter(r => (!q || r.student.toLowerCase().includes(q.toLowerCase())) && (!subject || r.subject === subject) && (!level || r.level === level) && (!unassigned || !r.teacher));
   const pages = Math.max(1, Math.ceil(filtered.length / 50)), safePage = Math.min(page, pages), visible = filtered.slice((safePage - 1) * 50, safePage * 50);
-  const eligibleTeachers = teachers.filter(t => rows.filter(r => selected.includes(r.id)).every(r => t.subjectIds.includes(r.subjectId)));
+  const chosenRows = rows.filter(r => selected.includes(r.id));
+  // Subjects among the ticked rows that a teacher is not set to teach; a teacher with any cannot take the batch.
+  const missingSubjects = (t: Teacher) => [...new Set(chosenRows.filter(r => !t.subjectIds.includes(r.subjectId)).map(r => r.subject))];
+  const eligibleTeachers = teachers.filter(t => !t.unavailable && !missingSubjects(t).length);
+  const blockedTeachers = teachers.filter(t => !eligibleTeachers.includes(t));
   const chosenTeacher = eligibleTeachers.find(t => t.id === teacherId), chosenPay = paySetup.find(t => t.teacherId === chosenTeacher?.id);
   const selectedPlans = payPlans.filter(p => rows.some(r => selected.includes(r.id) && r.feePlanId === p.id) && chosenTeacher?.subjectIds.includes(p.subjectId));
   const missingRules = selectedPlans.filter(p => !chosenPay?.rules.some(r => r.feePlanId === p.id));
@@ -39,7 +43,7 @@ export function TeachingAssignmentForm({ month, rows, teachers, subjects = [], c
     {/* Stays at the bottom of the screen while the list scrolls, so ticking and assigning happen in one place. */}
     <div className="ops-assign-bar">
       <p className="ops-assign-count"><strong>{selected.length}</strong> selected</p>
-      <label className="ops-label"><span className="bh-desk-inline">Assign to</span><select className="ops-field" name="teacherId" required value={teacherId} onChange={e => setTeacherId(e.target.value)}><option value="" disabled>Choose teacher</option>{eligibleTeachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+      <label className="ops-label"><span className="bh-desk-inline">Assign to</span><select className="ops-field" name="teacherId" required value={teacherId} onChange={e => setTeacherId(e.target.value)}><option value="" disabled>Choose teacher</option>{eligibleTeachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}{blockedTeachers.map(t => <option key={t.id} value={t.id} disabled>{t.name} ({t.unavailable ?? `not set to teach ${missingSubjects(t).join(", ")}`})</option>)}</select></label>
       <SubmitButton className="ops-button-primary" pendingLabel="Assigning…" disabled={!selected.length || !eligibleTeachers.some(t => t.id === teacherId)}>Assign {selected.length}<span className="bh-desk-inline"> subject enrolment{selected.length === 1 ? "" : "s"}</span></SubmitButton>
     </div>
     {selected.length > 0 && chosenTeacher && <div className="space-y-3 text-sm">
@@ -49,8 +53,9 @@ export function TeachingAssignmentForm({ month, rows, teachers, subjects = [], c
         <details className="pt-1" open={chosenPay.mode === "MISSING" || arrangementOptionsOpen} onToggle={event => setArrangementOptionsOpen(event.currentTarget.open)}><summary className="cursor-pointer">Pay arrangement options</summary><div className="space-y-3 pt-3"><p className="ops-note">{chosenPay.arrangementMonth ? `Current structure is effective from ${chosenPay.arrangementMonth}. Add a later dated arrangement to change it; existing records are preserved.` : "Choose salary or subject commission explicitly. Commission also needs subject rules."}</p><button ref={arrangementTrigger} type="button" className="ops-button-secondary" onClick={() => { setDirty(false); setPending(false); setArrangementEditing(chosenTeacher); }}>{chosenPay.mode === "MISSING" ? "Set pay arrangement" : "Add dated pay arrangement"}</button></div></details>
       </> : <p className="ops-note">Pay rules are managed separately by staff with teacher pay-rule permission.</p>}
     </div>}
+    {selected.length > 0 && eligibleTeachers.length > 0 && blockedTeachers.length > 0 && <p className="ops-note">A teacher shown in grey cannot take everything you ticked; the reason is beside their name. Tick only the subjects they teach{canManageSubjects ? ", or add the subject under “Teacher missing from the list?” below" : ""}.</p>}
     {selected.length > 0 && !eligibleTeachers.length && <p className="ops-note">No active teacher is tagged for every selected subject. {canManageSubjects ? "Update teaching subjects below, or select one subject at a time." : "Select one subject at a time, or ask staff with teacher profile permission to update teaching subjects."}</p>}
-    {selected.length > 0 && canManageSubjects && <details className="border-t border-border pt-4"><summary className="text-sm cursor-pointer">Teacher missing from the list?</summary><div className="mt-3 space-y-3"><p className="ops-note">Add teaching subjects here without leaving your selected enrolments. This does not change pay rules or billing access.</p><div className="flex flex-wrap items-end gap-3"><label className="ops-label w-full sm:max-w-sm sm:flex-1">Teacher to update<select className="ops-field" value={setupTeacherId} onChange={e => setSetupTeacherId(e.target.value)}><option value="">Choose teacher</option>{teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label><button ref={setupTrigger} type="button" className="ops-button-secondary" disabled={!setupTeacherId} onClick={() => {
+    {selected.length > 0 && canManageSubjects && <details className="border-t border-border pt-4"><summary className="text-sm cursor-pointer">Teacher missing from the list?</summary><div className="mt-3 space-y-3"><p className="ops-note">Add teaching subjects here without leaving your selected enrolments. This does not change pay rules or billing access.</p><div className="flex flex-wrap items-end gap-3"><label className="ops-label w-full sm:max-w-sm sm:flex-1">Teacher to update<select className="ops-field" value={setupTeacherId} onChange={e => setSetupTeacherId(e.target.value)}><option value="">Choose teacher</option>{teachers.filter(t => !t.unavailable).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label><button ref={setupTrigger} type="button" className="ops-button-secondary" disabled={!setupTeacherId} onClick={() => {
       const teacher = teachers.find(t => t.id === setupTeacherId);
       if (teacher) { setDirty(false); setPending(false); setEditing({ ...teacher, subjectIds: [...teacher.subjectIds] }); }
     }}>Update teaching subjects</button></div></div></details>}

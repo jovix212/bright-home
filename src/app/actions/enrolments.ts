@@ -1,6 +1,8 @@
 "use server";
 import { writeAudit, changed } from "@/lib/audit-log";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { setFlash } from "@/lib/flash";
 import { requirePermission } from "@/lib/auth";
 import { requireFeature } from "@/config/feature-guards";
 import { prisma } from "@/lib/db";
@@ -61,4 +63,40 @@ export async function assignStudentSubjects(input: { studentId: string; startMon
     });
   } catch (error) { return { error: (error as { code?: string }).code ? "Subjects could not be saved. Reload and try again." : error instanceof Error ? error.message : "Unable to assign subjects." }; }
   revalidatePath(`/students/${input.studentId}`); revalidatePath("/invoices/monthly"); revalidatePath("/teachers", "layout"); revalidatePath("/reports"); return {};
+}
+
+/**
+ * Remove a subject that was added by mistake. Only possible while nothing depends on it:
+ * no invoice line, no attendance mark, and no approved teacher statement that could include it.
+ * Otherwise the subject is ended with "First month not billed", so history stays intact.
+ */
+export async function removeEnrollment(form: FormData) {
+  requireFeature("tuitionBilling"); const actor = await requirePermission("student.subject.manage"); if (actor.role === "TEACHER") throw new Error("Authorised staff access required.");
+  const id = String(form.get("id") ?? ""), studentId = String(form.get("studentId") ?? "");
+  const wanted = String(form.get("back") ?? "");
+  const back = /^\/students\/[A-Za-z0-9_\-/?=&%.]*$/.test(wanted) ? wanted : `/students/${encodeURIComponent(studentId)}?tab=subjects`;
+  let message = "", removed = "";
+  try {
+    await prisma.$transaction(async tx => {
+      await assertFinanceAccess(tx, actor.id, "student.subject.manage");
+      const locked = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Student" WHERE "id" = ${studentId} FOR UPDATE`;
+      if (!locked.length) throw new Error("Student not found.");
+      const e = await tx.studentEnrollment.findUnique({ where: { id }, include: { feePlan: true, teachingAssignments: { select: { teacherId: true, startMonth: true } }, _count: { select: { items: true, attendance: true } } } });
+      if (!e || e.studentId !== studentId) throw new Error("This subject was already removed. Refresh the page.");
+      if (e._count.items) throw new Error(`${e.feePlan.label} is on an invoice, so it can’t be removed. To stop it, set “First month not billed”.`);
+      if (e._count.attendance) throw new Error(`${e.feePlan.label} has attendance marks, so it can’t be removed. To stop it, set “First month not billed”.`);
+      for (const a of e.teachingAssignments) {
+        const approved = await tx.teacherStatement.findFirst({ where: { teacherId: a.teacherId, month: { gte: a.startMonth } }, select: { month: true } });
+        if (approved) throw new Error(`${e.feePlan.label} is part of a teacher’s approved pay for ${approved.month}, so it can’t be removed. To stop it, set “First month not billed”.`);
+      }
+      await tx.teachingAssignment.deleteMany({ where: { enrollmentId: id } });
+      await tx.studentEnrollment.delete({ where: { id } });
+      await writeAudit(tx, { entity: "Enrollment", entityId: id, studentId, action: "DELETE", actor, summary: `Removed ${e.feePlan.label} (added by mistake; never invoiced)`,
+        changes: [{ field: "startMonth", label: "Start month", from: e.startMonth, to: null }] });
+      removed = e.feePlan.label;
+    });
+  } catch (error) { message = (error as { code?: string }).code ? "The subject could not be removed. Reload and try again." : error instanceof Error ? error.message : "The subject could not be removed."; }
+  await setFlash(removed ? `${removed} removed` : message, removed ? "info" : "error");
+  revalidatePath(`/students/${studentId}`); revalidatePath("/invoices/monthly"); revalidatePath("/teachers", "layout"); revalidatePath("/reports");
+  redirect(back);
 }

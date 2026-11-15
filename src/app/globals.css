@@ -1108,3 +1108,7 @@ select.ops-field { appearance: none; -webkit-appearance: none; padding-right: 32
 .teacher-attend-months { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--border); }
 .teacher-attend-months a { color: var(--brand-dark); font-weight: 600; }
 .teacher-attend .parent-card li a { align-items: center; }
+
+/* Monthly billing: ready-made extra charges from Settings → Extra charges. */
+.bill-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 760px; }
+.bill-presets .ops-button-secondary { min-height: 32px; padding: 4px 10px; font-size: 13px; }

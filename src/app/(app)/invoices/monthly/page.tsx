@@ -43,6 +43,9 @@ export default async function MonthlyInvoicesPage({ searchParams }: { searchPara
   const today = myDay();
   const month = validMonth(params.month ?? "") ? params.month! : today.slice(0, 7);
 
+  // Ready-made extra charges (Settings → Extra charges) for staff who may add extras to an invoice.
+  const canMisc = await hasPermission(user, "invoice.misc.add");
+  const presets = canMisc ? await prisma.lineItemPreset.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { description: "asc" }], select: { id: true, description: true, defaultPrice: true } }) : [];
   const students = await prisma.student.findMany({ where: { active: true, ...scope }, orderBy: { name: "asc" }, select: {
     id: true, name: true, studentCode: true, schoolLevel: true, parentName: true, parentPhone: true, phoneKey: true,
     invoices: { where: { billingMonth: { not: null } }, select: { billingMonth: true } },
@@ -94,8 +97,9 @@ export default async function MonthlyInvoicesPage({ searchParams }: { searchPara
   const setupStudents = canManageSubjects ? withMonths.filter(s => ids.includes(s.id)).map(s => ({ id: s.id, name: s.name, enrollments: s.enrollments })) : [];
 
   return <>
+    {/* presets: the ready-made extra charges from Settings → Extra charges */}
     <MonthlyBillingWorkspace key={month} rows={rows} month={month} today={today} focusStudent={params.student ?? ""} initialTab={params.fix ? "attention" : "all"}
       unassigned={students.filter(s => !s.enrollments.length).length} showBalances={canAccounts} announce={await announceLine(user, month)}
-      canMisc={await hasPermission(user, "invoice.misc.add")} canManageSubjects={canManageSubjects} setupPlans={setupPlans} setupStudents={setupStudents} />
+      canMisc={canMisc} presets={presets.map(p => ({ id: p.id, description: p.description, price: p.defaultPrice }))} canManageSubjects={canManageSubjects} setupPlans={setupPlans} setupStudents={setupStudents} />
   </>;
 }

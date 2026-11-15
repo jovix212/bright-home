@@ -29,7 +29,9 @@ const shiftMonth = (month: string, by: number) => { const d = new Date(Number(mo
 const addDays = (date: string, days: number) => { const d = new Date(`${date}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 const monthEnd = (month: string) => `${month}-${String(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()).padStart(2, "0")}`;
 
-export function MonthlyBillingWorkspace({ rows: serverRows, month, today, focusStudent, initialTab = "all", unassigned, showBalances, canMisc, canManageSubjects, setupPlans, setupStudents, announce }: {
+export function MonthlyBillingWorkspace({ rows: serverRows, month, today, focusStudent, initialTab = "all", unassigned, showBalances, canMisc, presets = [], canManageSubjects, setupPlans, setupStudents, announce }: {
+  /** Ready-made extra charges from Settings → Extra charges; one click adds one to the open student's invoice. */
+  presets?: { id: string; description: string; price: number }[];
   announce?: React.ReactNode;
   rows: BillingRow[]; month: string; today: string; focusStudent: string; initialTab?: Tab; unassigned: number; showBalances: boolean;
   canMisc: boolean; canManageSubjects: boolean; setupPlans: StudentSubjectPlan[]; setupStudents: SetupStudent[];
@@ -210,7 +212,11 @@ export function MonthlyBillingWorkspace({ rows: serverRows, month, today, focusS
                 <label className="ops-label">Qty<input className="ops-field" type="number" min="0.01" step="0.01" value={e.quantity} disabled={pending} onChange={ev => changeExtra(r.id, i, { quantity: Number(ev.target.value) })} /></label>
                 <button type="button" className="ops-button-secondary" disabled={pending} onClick={() => setExtras(all => ({ ...all, [r.id]: all[r.id].filter((_, index) => index !== i) }))}>Remove</button>
               </div>)}
-              <div className="bill-detail-foot">{canMisc && <button type="button" className="ops-button-secondary" disabled={pending} onClick={() => setExtras(all => ({ ...all, [r.id]: [...(all[r.id] ?? []), { description: "", unitPrice: 0, quantity: 1 }] }))}>+ Add extra charge</button>}
+              {canMisc && presets.length > 0 && <div className="bill-presets" role="group" aria-label={`Add an extra charge for ${r.name}`}>
+                <span className="ops-note">Add an extra charge:</span>
+                {presets.map(p => <button key={p.id} type="button" className="ops-button-secondary" disabled={pending} onClick={() => setExtras(all => ({ ...all, [r.id]: [...(all[r.id] ?? []), { description: p.description, unitPrice: p.price, quantity: 1 }] }))}>+ {p.description} · {formatRM(p.price)}</button>)}
+              </div>}
+              <div className="bill-detail-foot">{canMisc && <button type="button" className="ops-button-secondary" disabled={pending} onClick={() => setExtras(all => ({ ...all, [r.id]: [...(all[r.id] ?? []), { description: "", unitPrice: 0, quantity: 1 }] }))}>{presets.length ? "+ Other charge" : "+ Add extra charge"}</button>}
                 <strong>Invoice total {formatRM(amountFor(r))}</strong></div>
             </div>}
           </Fragment>)}

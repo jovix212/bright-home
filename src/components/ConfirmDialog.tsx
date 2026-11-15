@@ -25,7 +25,7 @@ export function ConfirmSubmit({
       </button>
       <dialog
         ref={dialogRef}
-        className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 max-w-sm w-full backdrop:bg-black/40 text-[var(--foreground)]"
+        className="m-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 max-w-sm w-full backdrop:bg-black/40 text-[var(--foreground)]"
       >
         <p className="text-sm">{message}</p>
         <div className="mt-5 flex justify-end gap-2">
