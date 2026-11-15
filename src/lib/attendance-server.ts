@@ -8,10 +8,13 @@ import { eligibleMonth } from "./tuition-calculation";
  * Staff with attendance.manage act on any class; a teacher only on classes they teach or cover.
  * A teacher may also come in through the attendance-only sign-in (Teacher ID + mobile, see
  * teacher-attendance-access.ts): `limited` is then true and nothing else in the system is open to them.
+ * Forms on the /teacher pages send `via=teacher`, which selects that sign-in first.
  */
-export async function attendanceActor() {
+export async function attendanceActor(fromTeacherPage = false) {
   requireFeature("teachers");
-  const full = await getCurrentUser();
+  // A request sent from the /teacher pages acts as that teacher even when the same browser is also
+  // signed in as staff or owner; otherwise the staff sign-in would be used and ask for a class teacher.
+  const full = fromTeacherPage ? null : await getCurrentUser();
   if (!full) {
     const teacher = await attendanceOnlyTeacher();
     if (teacher) return { user: { id: teacher.userId ?? `teacher:${teacher.id}`, name: teacher.name }, ownTeacherId: teacher.id as string | null, manager: false, limited: true };

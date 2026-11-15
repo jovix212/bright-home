@@ -8,7 +8,7 @@ import { ATTENDANCE_STATUSES, ATTENDANCE_LABELS } from "@/lib/attendance";
 
 type Row = { studentId: string; name: string; code: string | null; status: string; note: string; onRoster: boolean };
 
-export function AttendanceSheet({ sessionId, rows, action, disabled }: { sessionId: string; rows: Row[]; action: ContextAction<{ sessionId: string }>; disabled: boolean }) {
+export function AttendanceSheet({ sessionId, rows, action, disabled, fromTeacherPage = false }: { sessionId: string; rows: Row[]; action: ContextAction<{ sessionId: string }>; disabled: boolean; fromTeacherPage?: boolean }) {
   const router = useRouter();
   const [marks, setMarks] = useState<Record<string, string>>(Object.fromEntries(rows.map(r => [r.studentId, r.status])));
   const [saved, setSaved] = useState(false);
@@ -21,6 +21,7 @@ export function AttendanceSheet({ sessionId, rows, action, disabled }: { session
     review={<div className="flex flex-wrap items-center gap-2 text-sm">{counts.map(([s, n]) => <span key={s} className="ops-pill" data-tone={s === "PRESENT" ? "success" : s === "ABSENT" ? "danger" : s === "LATE" ? "warning" : undefined}>{ATTENDANCE_LABELS[s]} {n}</span>)}{unmarked > 0 && <span className="ops-note">{unmarked} not marked</span>}{saved && <span role="status" className="text-sm text-brand-dark">Saved.</span>}</div>}>
     {() => <>
       <input type="hidden" name="sessionId" value={sessionId} />
+      {fromTeacherPage && <input type="hidden" name="via" value="teacher" />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="ops-note">Tap a status for each student. Notes are optional.</p>
         <button type="button" className="ops-button-secondary" disabled={disabled} onClick={() => { setSaved(false); setMarks(m => Object.fromEntries(rows.map(r => [r.studentId, m[r.studentId] || "PRESENT"]))); }}>Mark everyone else present</button>

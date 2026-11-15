@@ -38,10 +38,11 @@ export default async function TeacherClassPage({ params }: { params: Promise<{ i
     </header>
     {cancelled && <div className="ops-banner" data-tone="danger"><span className="ops-pill" data-tone="danger">Cancelled</span><span className="flex-1">{session.note ?? "This class was cancelled."}</span></div>}
     {session.taughtById !== session.teacherId && <p className="ops-note">Class teacher {session.teacher.name} · taught by {session.taughtBy.name} (replacement)</p>}
-    <section className="parent-card teacher-attend-body ops-attendance-form"><AttendanceSheet sessionId={session.id} rows={rows} action={saveAttendance} disabled={cancelled} /></section>
+    <section className="parent-card teacher-attend-body ops-attendance-form"><AttendanceSheet sessionId={session.id} rows={rows} action={saveAttendance} disabled={cancelled} fromTeacherPage /></section>
     <section className="parent-card teacher-attend-body">
       <form action={setSessionCancelled} className="space-y-3">
         <input type="hidden" name="sessionId" value={session.id} />
+        <input type="hidden" name="via" value="teacher" />
         <input type="hidden" name="cancel" value={cancelled ? "no" : "yes"} />
         {!cancelled && <label className="block"><span className="ops-field-label">Cancel this class</span><input name="reason" className="ops-field" placeholder="Reason, e.g. teacher unwell" /></label>}
         <button className={`ops-button-secondary ${cancelled ? "" : "ops-button-danger"}`}>{cancelled ? "Restore class" : "Mark class as cancelled"}</button>

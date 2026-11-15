@@ -16,7 +16,7 @@ type State = ContextMutationState<{ sessionId: string }>;
 
 export async function createClassSession(_prev: State, form: FormData): Promise<State> {
   let actor;
-  try { actor = await attendanceActor(); } catch (e) { return { status: "error", message: (e as Error).message }; }
+  try { actor = await attendanceActor(form.get("via") === "teacher"); } catch (e) { return { status: "error", message: (e as Error).message }; }
   const teacherId = actor.ownTeacherId && !actor.manager ? actor.ownTeacherId : String(form.get("teacherId") ?? "");
   const taughtById = actor.manager ? String(form.get("taughtById") ?? "") || teacherId : actor.ownTeacherId!;
   const feePlanId = String(form.get("feePlanId") ?? "");
@@ -31,7 +31,8 @@ export async function createClassSession(_prev: State, form: FormData): Promise<
   else if (date > myDay()) errors.date = "That date is in the future. Choose today or an earlier date.";
   if (!validTime(startTime)) errors.startTime = "Use 24-hour time, e.g. 15:30.";
   if (!isSessionKind(kind)) errors.kind = "Choose a class type.";
-  if (Object.keys(errors).length) return { status: "error", message: "Please fix the highlighted fields.", fieldErrors: errors };
+  // The class teacher and the type have no box of their own on a teacher's form, so their message is shown in full.
+  if (Object.keys(errors).length) return { status: "error", message: errors.teacherId && !actor.manager ? errors.teacherId : Object.keys(errors).every(k => k === "teacherId" || k === "kind") ? Object.values(errors).join(" ") : "Please fix the highlighted fields.", fieldErrors: errors };
   if (taughtById !== teacherId) kind = "REPLACEMENT";
   const roster = await sessionRoster(teacherId, feePlanId, date);
   if (!roster.length && kind !== "SPECIAL") return { status: "error", message: "No students are assigned to this teacher for that class in that month. Check Teaching assignments, or record it as a special class." };
@@ -54,8 +55,8 @@ export async function createClassSession(_prev: State, form: FormData): Promise<
   }
 }
 
-async function loadSessionFor(sessionId: string) {
-  const actor = await attendanceActor();
+async function loadSessionFor(sessionId: string, fromTeacherPage: boolean) {
+  const actor = await attendanceActor(fromTeacherPage);
   const session = await prisma.classSession.findUnique({ where: { id: sessionId } });
   if (!session) throw new Error("Class not found.");
   if (!actor.manager && session.teacherId !== actor.ownTeacherId && session.taughtById !== actor.ownTeacherId) throw new Error("You can only mark classes you teach or cover.");
@@ -65,7 +66,7 @@ async function loadSessionFor(sessionId: string) {
 export async function saveAttendance(_prev: State, form: FormData): Promise<State> {
   const sessionId = String(form.get("sessionId") ?? "");
   let ctx;
-  try { ctx = await loadSessionFor(sessionId); } catch (e) { return { status: "error", message: (e as Error).message }; }
+  try { ctx = await loadSessionFor(sessionId, form.get("via") === "teacher"); } catch (e) { return { status: "error", message: (e as Error).message }; }
   const { actor, session } = ctx;
   const cancelledMessage = "This class was cancelled. Restore it before marking attendance.";
   if (!canMove(CLASS.cancel, session.status)) return { status: "error", message: cancelledMessage };
@@ -110,7 +111,7 @@ export async function setSessionCancelled(form: FormData) {
   const sessionId = String(form.get("sessionId") ?? "");
   const cancel = form.get("cancel") === "yes";
   const reason = String(form.get("reason") ?? "").trim().slice(0, 300);
-  const { actor, session } = await loadSessionFor(sessionId);
+  const { actor, session } = await loadSessionFor(sessionId, form.get("via") === "teacher");
   const move = cancel ? CLASS.cancel : CLASS.restore;
   // A page opened before someone else cancelled or restored the class must not log the same change twice.
   const moved = await prisma.$transaction(async tx => {

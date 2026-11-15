@@ -82,3 +82,16 @@ test('the sign-in checks Teacher ID and mobile together, counts failures and giv
   assert.equal(action.match(/NOT_FOUND/g).length, 2, 'one message, used once');
   assert.match(action, /teacher\?\.user\?\.active !== false/);
 });
+
+test('forms on the /teacher pages act as that teacher even when staff is signed in on the same browser', () => {
+  const server = read('src/lib/attendance-server.ts');
+  assert.match(server, /const full = fromTeacherPage \? null : await getCurrentUser\(\);/);
+  const actions = read('src/app/actions/attendance.ts');
+  assert.equal(actions.match(/form\.get\("via"\) === "teacher"/g).length, 3, 'create, save and cancel all pass it on');
+  assert.match(read('src/components/attendance/NewSessionForm.tsx'), /sessionPath !== "\/attendance" && <input type="hidden" name="via" value="teacher" \/>/);
+  const page = read('src/app/teacher/class/[id]/page.tsx');
+  assert.match(page, /fromTeacherPage \/>/);
+  assert.match(page, /name="via" value="teacher"/);
+  // The staff class page never passes it, so a staff sign-in keeps its own rights there.
+  assert.match(read('src/app/(app)/attendance/[id]/page.tsx'), /attendanceActor\(\)/);
+});

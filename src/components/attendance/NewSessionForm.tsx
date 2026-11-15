@@ -28,6 +28,7 @@ export function NewSessionForm({ action, teachers, allTeachers = teachers, class
     {state => {
       const e = state.status === "error" ? state.fieldErrors ?? {} : {};
       return <>
+        {sessionPath !== "/attendance" && <input type="hidden" name="via" value="teacher" />}
         {!ownTeacherId && <div><label className="ops-field-label" htmlFor="session-teacher">Class teacher</label>
           <select id="session-teacher" name="teacherId" className="ops-field" value={teacherId} onChange={ev => setTeacherId(ev.target.value)}>{teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select><FieldError error={e.teacherId} /></div>}
         <div><label className="ops-field-label" htmlFor="session-class">Class</label>
