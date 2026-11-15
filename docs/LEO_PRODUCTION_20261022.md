@@ -239,3 +239,7 @@ approach; use this document and manifest for the actual Production release.
 - Still to do by the centre: `TELEGRAM_BOT_TOKEN` is not on Vercel, so Telegram cannot post yet; no
   teacher has a mobile number on file, so `/teacher` works only after one is entered in Teacher
   details; 1 of 20 teachers has no password sign-in.
+- Later on 15 Nov: deployment `dpl_A4KAYcjcGPeMZc925uDSkMFGUzJq` from commit `83d863c` fixes the
+  attendance-only page refusing "Create class" with "Please fix the highlighted fields" when the same
+  browser was also signed in as owner or staff. No database change.
+  Rollback: `dpl_HwBPxoJiBgb9SfCfw8ouXkzKqkSe` (`2c0d824`).
