@@ -9,7 +9,7 @@ import { studentBillingScope } from "@/lib/billing-access";
 import { currentMonth, invoiceBalance, roundMoney } from "@/lib/teacher-calculation";
 import { formatRM } from "@/lib/format";
 import { AutoSubmitForm } from "@/components/operations/AutoSubmitForm";
-import { parseStudentFilters, studentWhere, studentFilterQuery, hasStudentFilters, FILTER_KEYS, FORMER_STATUSES, NEWLY_ADDED_DAYS, newlyAddedSince, newlyAddedLabel } from "@/lib/student-filters";
+import { similarNameWhere, parseStudentFilters, studentWhere, studentFilterQuery, hasStudentFilters, FILTER_KEYS, FORMER_STATUSES, NEWLY_ADDED_DAYS, newlyAddedSince, newlyAddedLabel } from "@/lib/student-filters";
 import { STUDENT_STATUSES, STATUS_LABELS, MARKETING_LABELS, MARKETING_STATUSES } from "@/lib/student-lifecycle";
 import { StatusPill } from "@/components/students/StudentLifecycle";
 import { PhoneFilters } from "@/components/PhoneFilters";
@@ -101,7 +101,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         {canExport && <ExportButton href={`/api/students/export${exportQuery ? `?${exportQuery}` : ""}`} />}
       </div>
 
-      {view === "students" ? <StudentRows where={where} page={currentPage} month={month} href={href} filtered={hasStudentFilters(filters)} canCreate={canCreate} showBalance={canAccounts} newestFirst={Boolean(filters.added)} />
+      {view === "students" ? <StudentRows where={where} page={currentPage} month={month} href={href} filtered={hasStudentFilters(filters)} canCreate={canCreate} showBalance={canAccounts} newestFirst={Boolean(filters.added)} similar={similarNameWhere(filters.q) ? { AND: [similarNameWhere(filters.q)!, scope] } : null} searched={filters.q} />
         : <FamilyRows where={where} page={currentPage} href={href} />}
     </div>
   </>;
@@ -109,7 +109,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
 
 type Where = Parameters<typeof prisma.student.findMany>[0] extends infer A ? A extends { where?: infer W } ? W : never : never;
 
-async function StudentRows({ where, page, month, href, filtered, canCreate, showBalance, newestFirst }: { where: Where; page: number; month: string; href: (e: Record<string, string>) => string; filtered: boolean; canCreate: boolean; showBalance: boolean; newestFirst: boolean }) {
+async function StudentRows({ where, page, month, href, filtered, canCreate, showBalance, newestFirst, similar, searched }: { where: Where; page: number; month: string; href: (e: Record<string, string>) => string; filtered: boolean; canCreate: boolean; showBalance: boolean; newestFirst: boolean; similar: Where | null; searched: string }) {
   const [students, total] = await prisma.$transaction([
     prisma.student.findMany({
       where, orderBy: newestFirst ? [{ createdAt: "desc" }, { name: "asc" }] : [{ active: "desc" }, { name: "asc" }], skip: (page - 1) * PER_PAGE, take: PER_PAGE,
@@ -127,6 +127,15 @@ async function StudentRows({ where, page, month, href, filtered, canCreate, show
   const balance = new Map<string, number>();
   for (const i of open) balance.set(i.studentId, roundMoney((balance.get(i.studentId) ?? 0) + invoiceBalance(i).due));
   for (const p of paid) balance.set(p.studentId, roundMoney((balance.get(p.studentId) ?? 0) - Math.max(0, p.amount - p.allocations.reduce((s, a) => s + a.amount, 0))));
+  if (!students.length && filtered) {
+    // A name spelt a little differently finds nobody; offer the closest names instead of a dead end.
+    const close = similar ? await prisma.student.findMany({ where: similar, orderBy: { name: "asc" }, take: 8, select: { id: true, name: true, studentCode: true, parentName: true } }) : [];
+    return <div className="ops-card p-5 space-y-3 text-sm">
+      <p>{searched ? <>No student matches “{searched}”{close.length ? "." : ". Check the spelling, or try just one word of the name, the student ID or the parent’s mobile."}</> : "No students match these filters."}</p>
+      {close.length > 0 && <><p className="ops-note">Similar names:</p>
+        <ul className="space-y-1">{close.map(s => <li key={s.id}><Link className="ops-link font-medium" href={`/students/${s.id}`}>{s.name}</Link><span className="ops-note"> · {[s.studentCode, s.parentName].filter(Boolean).join(" · ")}</span></li>)}</ul></>}
+    </div>;
+  }
   if (!students.length) return <div className="ops-card ops-empty text-sm">{filtered ? "No students match these filters." : <>No students yet.{canCreate && <> <Link href="/students/new" className="ops-link">Add your first one</Link>.</>}</>}</div>;
   return <>
     <section className="ops-card overflow-hidden">

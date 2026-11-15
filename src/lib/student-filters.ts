@@ -51,6 +51,16 @@ export function studentFilterQuery(f: StudentFilters, extra: Record<string, stri
   return q;
 }
 
+/**
+ * Names close to what was typed, for when a search finds nobody: every word but one must appear
+ * in the name, so "lim ah gau" still offers "Lim Ah Kau". Null when there are fewer than two words.
+ */
+export function similarNameWhere(q: string): Prisma.StudentWhereInput | null {
+  const words = [...new Set(q.toLowerCase().split(/\s+/).filter(w => w.length >= 2))].slice(0, 5);
+  if (words.length < 2) return null;
+  return { OR: words.map((_, skip) => ({ AND: words.filter((__, i) => i !== skip).map(w => ({ name: { contains: w, mode: "insensitive" as const } })) })) };
+}
+
 export function studentWhere(f: StudentFilters, month = currentMonth()): Prisma.StudentWhereInput {
   const and: Prisma.StudentWhereInput[] = [];
   if (f.q) {

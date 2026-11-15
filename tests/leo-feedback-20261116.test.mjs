@@ -49,3 +49,11 @@ test('monthly billing offers the ready-made extra charges from Settings', () => 
   assert.match(workspace, /\{ description: p\.description, unitPrice: p\.price, quantity: 1 \}/);
   assert.match(workspace, /canMisc && presets\.length > 0/);
 });
+
+test('a search that finds nobody offers names that differ by one word', () => {
+  const page = read('src/app/(app)/students/page.tsx');
+  assert.match(page, /similar=\{similarNameWhere\(filters\.q\) \? \{ AND: \[similarNameWhere\(filters\.q\)!, scope\] \} : null\}/);
+  const filters = read('src/lib/student-filters.ts');
+  assert.match(filters, /if \(words\.length < 2\) return null;/);
+  assert.match(filters, /words\.filter\(\(__, i\) => i !== skip\)\.map\(w => \(\{ name: \{ contains: w, mode: "insensitive" as const \} \}\)\)/);
+});
