@@ -89,6 +89,7 @@ export function explainTelegramError(status: number, description: string) {
   const text = description.toLowerCase();
   if (status === 401 || text.includes("unauthorized")) return "The bot token is not valid. Renew it with @BotFather and update TELEGRAM_BOT_TOKEN.";
   if (status === 429) return "Telegram asked us to slow down. Try again in a minute.";
+  if (text.includes("topic_closed") || text.includes("topic closed")) return "That topic is closed in the Telegram group. Reopen the topic, or let the bot manage topics, then try again.";
   if (text.includes("thread not found") || text.includes("topic")) return "Telegram cannot find that topic in the group. Copy the topic's link again and check Topics is switched on.";
   if (text.includes("chat not found")) return "Telegram cannot find this channel. Check the channel name and that the bot has been added to it.";
   if (status === 403 || text.includes("not enough rights") || text.includes("not a member")) return "The bot cannot post in this channel. Make it an admin with permission to post messages.";
@@ -105,6 +106,15 @@ async function call(method: string, token: string, payload: Record<string, unkno
   return { status: response.status, ok: body.ok === true, result: body.result ?? {}, description: String(body.description ?? "") };
 }
 
+/**
+ * A group's "General" topic has id 1, but Telegram refuses a post that names it
+ * ("message thread not found"). Posts for General go to the group with no topic field.
+ */
+export const GENERAL_TOPIC_ID = 1;
+export function threadField(topicId?: number | null) {
+  return topicId && topicId !== GENERAL_TOPIC_ID ? { message_thread_id: topicId } : {};
+}
+
 export async function sendTelegram(input: { token: string; channel: string; topicId?: number | null; text: string; fetcher?: Fetcher }): Promise<TelegramResult> {
   if (!input.token) return { ok: false, error: "No bot token is set on the server (TELEGRAM_BOT_TOKEN)." };
   if (!validChannel(input.channel)) return { ok: false, error: "Set the Telegram channel in Settings first." };
@@ -112,7 +122,7 @@ export async function sendTelegram(input: { token: string; channel: string; topi
   if (!text) return { ok: false, error: "The message is empty." };
   if (text.length > MAX_POST_LENGTH) return { ok: false, error: `Keep the message under ${MAX_POST_LENGTH.toLocaleString("en-MY")} characters.` };
   try {
-    const reply = await call("sendMessage", input.token, { chat_id: input.channel, ...(input.topicId ? { message_thread_id: input.topicId } : {}), text, link_preview_options: { is_disabled: true } }, input.fetcher ?? (fetch as unknown as Fetcher));
+    const reply = await call("sendMessage", input.token, { chat_id: input.channel, ...threadField(input.topicId), text, link_preview_options: { is_disabled: true } }, input.fetcher ?? (fetch as unknown as Fetcher));
     const messageId = Number(reply.result.message_id);
     return reply.ok && Number.isInteger(messageId) ? { ok: true, messageId } : { ok: false, error: explainTelegramError(reply.status, reply.description) };
   } catch (error) {

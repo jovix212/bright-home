@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import crypto from "node:crypto";
 import { prisma } from "./db";
+import { currentMonth } from "./teacher-calculation";
 
 /**
  * Attendance-only sign-in for teachers: Teacher ID + mobile number, no password.
@@ -14,7 +15,7 @@ export const ATTEND_HOURS = 12;
 export const ATTEND_WINDOW_MS = 15 * 60_000;
 export const ATTEND_MAX_PER_IP = 10;
 export const ATTEND_MAX_PER_TEACHER = 5;
-export const ATTEND_PREFIX = "teacher-attendance:";
+export { ATTEND_PREFIX } from "./teacher-code";
 
 function sign(payload: string, phoneKey: string) {
   const secret = process.env.SESSION_SECRET;
@@ -54,13 +55,19 @@ export async function endAttendanceSession() {
   (await cookies()).delete(ATTEND_COOKIE);
 }
 
+/** True once the teacher's first inactive month has arrived. Office staff still record any class they missed. */
+export function teachingEnded(endMonth: string | null | undefined, month = currentMonth()) {
+  return Boolean(endMonth) && month >= endMonth!;
+}
+
 /** The teacher behind a valid attendance-only cookie, or null. */
 export async function attendanceOnlyTeacher() {
   const raw = (await cookies()).get(ATTEND_COOKIE)?.value;
   const token = raw ? readAttendToken(raw) : null;
   if (!token) return null;
-  const teacher = await prisma.teacher.findUnique({ where: { id: token.teacherId }, select: { id: true, name: true, teacherCode: true, phoneKey: true, userId: true, user: { select: { active: true } } } });
+  const teacher = await prisma.teacher.findUnique({ where: { id: token.teacherId }, select: { id: true, name: true, teacherCode: true, phoneKey: true, userId: true, endMonth: true, user: { select: { active: true } } } });
   if (!teacher?.phoneKey || !attendTokenMatches(token, teacher.phoneKey)) return null;
+  if (teachingEnded(teacher.endMonth)) return null;
   // Blocking a teacher's sign-in blocks this page too.
   if (teacher.user && !teacher.user.active) return null;
   return { id: teacher.id, name: teacher.name, teacherCode: teacher.teacherCode, userId: teacher.userId };

@@ -47,17 +47,17 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   </nav>;
   if (view === "signins") {
     // Parent lookups (/parents) are counted in the same table for throttling; this view is staff sign-ins only.
-    const where = { NOT: { email: { startsWith: "parent:" } }, ...(q ? { email: { contains: q.toLowerCase() } } : {}), ...(sp.failed === "1" ? { success: false } : {}) };
+    const where = { NOT: { email: { startsWith: "parent:" } }, ...(q ? { email: { contains: q, mode: "insensitive" as const } } : {}), ...(sp.failed === "1" ? { success: false } : {}) };
     const [events, total] = await Promise.all([prisma.loginEvent.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * PER_PAGE, take: PER_PAGE }), prisma.loginEvent.count({ where })]);
     return <>
-      <PageHeader wide title="Activity" subtitle="Who signed in, when, and from which device. Repeated failures lock an email for 15 minutes." />
+      <PageHeader wide title="Activity" subtitle="Who signed in, when, and from which device. Repeated failures lock that sign-in for 15 minutes." />
       <div className="ops-page space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">{tabs}
           <AutoSubmitForm className="ops-inline-form"><input type="hidden" name="view" value="signins" />
-            <input className="ops-field" name="q" defaultValue={q} placeholder="Filter by email" />
+            <input className="ops-field" name="q" defaultValue={q} placeholder="Filter by email or Teacher ID" />
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="failed" value="1" defaultChecked={sp.failed === "1"} />Failed only</label>
             <button className="ops-button-secondary">Search</button></AutoSubmitForm></div>
-        <section className="ops-card overflow-hidden"><div className="ops-scroll"><table className="ops-table ops-table-stack ops-table-rows"><thead><tr><th>When</th><th>Email</th><th>Result</th><th>Device</th><th>IP address</th></tr></thead><tbody>
+        <section className="ops-card overflow-hidden"><div className="ops-scroll"><table className="ops-table ops-table-stack ops-table-rows"><thead><tr><th>When</th><th>Who</th><th>Result</th><th>Device</th><th>IP address</th></tr></thead><tbody>
           {events.map(e => <tr key={e.id}><td className="whitespace-nowrap">{when(e.createdAt)}</td><td>{signInName(e.email)}</td>
             <td>{isSignOut(e.userAgent) ? <span className="ops-pill">Signed out</span> : e.success ? <span className="ops-pill" data-tone="success">Signed in</span> : <span className="ops-pill" data-tone="danger">Failed</span>}</td>
             <td>{device(e.userAgent)}</td><td className="tabular-nums">{e.ip ?? "—"}</td></tr>)}

@@ -23,7 +23,16 @@ export function teacherIdEmail(code: string) {
 export function isTeacherIdEmail(email: string) {
   return email.trim().toLowerCase().endsWith(ID_ONLY_DOMAIN);
 }
-/** What to show for an account's sign-in: the email, or "Teacher ID T007" when there is no email. */
+// Tries on the attendance-only page (/teacher) are logged under this prefix plus the Teacher ID typed.
+export const ATTEND_PREFIX = "teacher-attendance:";
+/**
+ * What to show for a sign-in: the email, "Teacher ID T007" when the account has no email, or
+ * "Attendance page · Teacher ID T007" for a try on the attendance-only page.
+ */
 export function signInName(email: string) {
+  if (email.startsWith(ATTEND_PREFIX)) {
+    const code = email.slice(ATTEND_PREFIX.length);
+    return `Attendance page · ${isTeacherCode(code) ? `Teacher ID ${code.toUpperCase()}` : "Teacher ID not recognised"}`;
+  }
   return isTeacherIdEmail(email) ? `Teacher ID ${email.trim().split("@")[0].toUpperCase()}` : email;
 }

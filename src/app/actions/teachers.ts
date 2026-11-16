@@ -73,9 +73,14 @@ export async function saveTeacher(_state: ActionState, form: FormData): Promise<
       const credentials = z.object({ email: optionalEmail, password: z.string().refine(v => !passwordProblem(v), PASSWORD_HINT).max(200) }).parse({ email: String(form.get("email") ?? ""), password: String(form.get("password") ?? "") });
       login = { email: credentials.email || undefined, password: await hashPassword(credentials.password) };
     }
+    // The mobile number opens the attendance-only page, so a change to it is named in the change history.
+    const before = data.id && data.phone !== undefined ? await prisma.teacher.findUnique({ where: { id: data.id }, select: { phone: true } }) : null;
     teacherId = await serializable(tx => saveTeacherIdentity(tx, user.id, { ...data, login }));
+    const was = (before?.phone ?? "").replace(/\D/g, ""), now = (data.phone ?? "").replace(/\D/g, "");
+    const mobile = data.phone === undefined || was === now ? "" : !was ? "; mobile number added" : !now ? "; mobile number removed" : "; mobile number changed";
     await auditAfterCommit(prisma, { entity: "Teacher", entityId: teacherId, action: data.id ? "UPDATE" : "CREATE", actor: user,
-      summary: `${data.id ? "Updated" : "Added"} teacher ${data.name} (teaching ${data.startMonth}${data.endMonth ? ` to ${data.endMonth}` : " onwards"})${login ? " with sign-in" : ""}` });
+      summary: `${data.id ? "Updated" : "Added"} teacher ${data.name} (teaching ${data.startMonth}${data.endMonth ? ` to ${data.endMonth}` : " onwards"})${login ? " with sign-in" : ""}${mobile}`,
+      ...(mobile && data.id ? { changes: [{ field: "phone", label: "Mobile number", from: before?.phone || null, to: data.phone?.trim() || null }] } : {}) });
   } catch (error) { return failure(error); }
   refresh(); revalidatePath("/admin/users"); revalidatePath("/", "layout"); await setFlash("Teacher saved");
   redirect(`/teachers/${teacherId}?month=${viewMonth}&tab=details`);

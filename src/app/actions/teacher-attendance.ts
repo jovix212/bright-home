@@ -7,7 +7,7 @@ import { requireFeature } from "@/config/feature-guards";
 import { phoneKey } from "@/lib/student-lifecycle";
 import { isTeacherCode } from "@/lib/teacher-code";
 import {
-  ATTEND_MAX_PER_IP, ATTEND_MAX_PER_TEACHER, ATTEND_PREFIX, ATTEND_WINDOW_MS, endAttendanceSession, startAttendanceSession,
+  ATTEND_MAX_PER_IP, ATTEND_MAX_PER_TEACHER, ATTEND_PREFIX, ATTEND_WINDOW_MS, endAttendanceSession, startAttendanceSession, teachingEnded,
 } from "@/lib/teacher-attendance-access";
 
 export type TeacherAttendanceState = { error?: string };
@@ -32,10 +32,12 @@ export async function startTeacherAttendance(_prev: TeacherAttendanceState, form
   if (byIp >= ATTEND_MAX_PER_IP || byTeacher >= ATTEND_MAX_PER_TEACHER) return { error: "Too many tries. Please wait 15 minutes and try again, or ask the office." };
   const key = phoneKey(phone);
   const teacher = isTeacherCode(code) && key.length >= 9
-    ? await prisma.teacher.findFirst({ where: { teacherCode: { equals: code, mode: "insensitive" }, phoneKey: key }, select: { id: true, phoneKey: true, user: { select: { active: true } } } })
+    ? await prisma.teacher.findFirst({ where: { teacherCode: { equals: code, mode: "insensitive" }, phoneKey: key }, select: { id: true, phoneKey: true, endMonth: true, user: { select: { active: true } } } })
     : null;
-  const ok = Boolean(teacher?.phoneKey) && teacher?.user?.active !== false;
+  const ended = Boolean(teacher) && teachingEnded(teacher?.endMonth);
+  const ok = Boolean(teacher?.phoneKey) && teacher?.user?.active !== false && !ended;
   await prisma.loginEvent.create({ data: { email: label, success: ok, ip, userAgent: `teacher-attendance|${userAgent ?? ""}`.slice(0, 300) } });
+  if (ended) return { error: "Your teaching period at the centre has ended, so this page is closed. Ask the office if a class still needs marking." };
   if (!ok || !teacher?.phoneKey) return { error: NOT_FOUND };
   await startAttendanceSession(teacher.id, teacher.phoneKey);
   redirect("/teacher");

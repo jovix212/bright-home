@@ -15,6 +15,8 @@ function loadAccess(teacher, cookieValue) {
     'next/headers': { cookies: async () => ({ get: () => (cookieValue ? { value: cookieValue } : undefined), set() {}, delete() {} }) },
     'node:crypto': { __esModule: true, default: nodeRequire('node:crypto') },
     './db': { prisma: { teacher: { findUnique: async ({ where }) => (teacher && where.id === teacher.id ? teacher : null) } } },
+    './teacher-calculation': { currentMonth: () => '2026-11' },
+    './teacher-code': { ATTEND_PREFIX: 'teacher-attendance:' },
   };
   runInNewContext(code, { module: mod, exports: mod.exports, Buffer, Date, Number, process: { env: { SESSION_SECRET: 'test-secret', NODE_ENV: 'test' } },
     require: key => { assert.ok(key in deps, `Unexpected dependency: ${key}`); return deps[key]; } });
@@ -94,4 +96,18 @@ test('forms on the /teacher pages act as that teacher even when staff is signed 
   assert.match(page, /name="via" value="teacher"/);
   // The staff class page never passes it, so a staff sign-in keeps its own rights there.
   assert.match(read('src/app/(app)/attendance/[id]/page.tsx'), /attendanceActor\(\)/);
+});
+
+test('attendance-only page closes once the teaching period has ended', async () => {
+  const access = loadAccess(teacher);
+  assert.equal(access.teachingEnded(null, '2026-11'), false, 'no end month: still teaching');
+  assert.equal(access.teachingEnded('2026-12', '2026-11'), false, 'ends next month: still teaching this month');
+  assert.equal(access.teachingEnded('2026-11', '2026-11'), true, 'the first inactive month has arrived');
+  assert.equal(access.teachingEnded('2026-06', '2026-11'), true);
+  const token = access.makeAttendToken('teach1', '0123456789');
+  assert.equal((await loadAccess({ ...teacher, endMonth: null }, token).attendanceOnlyTeacher())?.id, 'teach1');
+  assert.equal(await loadAccess({ ...teacher, endMonth: '2026-11' }, token).attendanceOnlyTeacher(), null, 'an open page closes too');
+  const action = read('src/app/actions/teacher-attendance.ts');
+  assert.match(action, /teachingEnded\(teacher\?\.endMonth\)/);
+  assert.match(action, /teaching period at the centre has ended/);
 });
