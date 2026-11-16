@@ -262,3 +262,34 @@ approach; use this document and manifest for the actual Production release.
 - Checks on the live address: `/login`, `/register`, `/parents`, `/teacher` 200; `/students` 307 when
   signed out. Signed-in pages not checked on production (needs the owner's sign-in); the same build
   was tested locally with copies of Leo's five student names in every search box.
+
+## 16 Nov 2026 (later): QA fixes and staff guide version 7
+
+- Production deployment `dpl_DebtGtmVq6iJ95PKizjqP8YYUPbj` from commit `3fd6409` (code changes are in
+  `99cf7dc`). `bright-home-seven.vercel.app` serves it. No database change.
+  Rollback: `dpl_3FYaAFu8L42pyVsWZvJ1AJVvJeJM` (`63ba99d`).
+- What it fixes (found in 3R's own check, not reported by the centre):
+  - Sign-in activity listed attendance-page tries as raw text (`teacher-attendance:T003`) and its
+    search missed them. They now read "Attendance page · Teacher ID T003" and search in any case.
+  - A change to a teacher's mobile number was not named in the change history.
+  - A teacher whose teaching period had ended could still open `/teacher`. It now closes from the
+    first inactive month; office staff still record any class that was missed.
+  - Telegram: a post for a group's "General" topic is sent to the group without a topic id (Telegram
+    refuses topic 1), and a closed topic gets its own message. Not tested against Telegram: there is
+    still no `TELEGRAM_BOT_TOKEN` on Vercel.
+  - The duplicate check on online registrations could miss a match when more than 400 students share
+    a first word. Same mobile, same name, same Chinese name and same-birth-year matches are now
+    fetched without a cut-off.
+  - Student headcount no longer preloads a page for every figure.
+- Staff guide version 7 (`docs/handbook`, 36 pages): Part 6 for the owner now covers setting up in
+  order, the Settings pages, subject fees, adding a teacher, commission and salary, teaching
+  assignments, sign-ins, Telegram and corrections, with new pictures (`tools/plan-owner.json`).
+  It also corrects three statements: Edit profile is in the Profile box, the Family tab has no
+  private link, and a monthly invoice cannot be deleted by anyone.
+- Checks: 309 tests, lint and build clean; on the local QA copy, a wrong try on `/teacher` showed in
+  Sign-in activity in plain words and was found by searching "t003", and a teacher's new mobile
+  showed in Change history with old and new value. On the live address: `/login`, `/teacher`,
+  `/register`, `/parents` 200; `/students` 307 when signed out. Signed-in pages not checked on
+  production (needs the owner's sign-in).
+- Noted, not changed: the one-off invoice page (`/invoices/new`) has no button for anyone who can
+  also see Unpaid fees, so the owner cannot reach it from the menu.
