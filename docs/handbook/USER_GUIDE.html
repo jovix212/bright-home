@@ -62,6 +62,7 @@
   th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { border-bottom: 2px solid var(--ink); font-weight: 700; }
   td:first-child { font-weight: 700; }
+  table.flow { break-inside: auto; } table.flow tr { break-inside: avoid; }
   td.pg, th.pg { text-align: right; white-space: nowrap; width: 3.5em; font-variant-numeric: tabular-nums; }
   .contents td { font-weight: 400; } .contents td:first-child { font-weight: 700; width: 3em; }
   .check { margin: 8px 0; padding-left: 0; list-style: none; }
@@ -80,7 +81,7 @@
   <div class="body">
     <h1>How to use the centre system</h1>
     <p class="lead">Written for your first day. You don't need computer experience: every job is shown step by step, with pictures.</p>
-    <p class="meta">Pusat Tuisyen Integriti Jaya · Tuition centre system · Version 6, 16 November 2026<br>All names and amounts in the pictures are made-up demo data, not real families.</p>
+    <p class="meta">Pusat Tuisyen Integriti Jaya · Tuition centre system · Version 7, 16 November 2026<br>All names and amounts in the pictures are made-up demo data, not real families.</p>
   </div>
 </section>
 
@@ -89,39 +90,46 @@
   <tr><th>You are…</th><th>Read</th></tr>
   <tr><td>Office staff (front desk)</td><td>Part 1, Part 2, Part 3 and Part 7. Part 4 when the owner asks you to do monthly work.</td></tr>
   <tr><td>A teacher</td><td>Part 2 "Before you start", then Part 5 only.</td></tr>
-  <tr><td>The centre owner (Super Admin)</td><td>Everything. Part 6 is only for you.</td></tr>
+  <tr><td>The centre owner (Super Admin)</td><td>Everything. Part 6 is only for you: fees, teachers' pay and commission, sign-ins, settings and corrections.</td></tr>
 </table>
 
 <h2 class="sub">I want to…</h2>
 <table class="want">
   <tr><th>I want to…</th><th>Where in the system</th><th class="pg">Page</th></tr>
-  <tr><td>Sign in for the first time</td><td>The centre's web address</td><td class="pg" data-pg="start">4</td></tr>
-  <tr><td>Take money from a parent</td><td>Counter (always)</td><td class="pg" data-pg="pay">7</td></tr>
-  <tr><td>See who hasn't paid</td><td>Counter, or Students → Unpaid fees</td><td class="pg" data-pg="owe">10</td></tr>
-  <tr><td>Register a new student</td><td>Students page → + Add student</td><td class="pg" data-pg="add">10</td></tr>
-  <tr><td>Approve a registration a parent sent</td><td>Students → Online registrations</td><td class="pg" data-pg="add">10</td></tr>
+  <tr><td>Sign in for the first time</td><td>The centre's web address</td><td class="pg" data-pg="start">5</td></tr>
+  <tr><td>Take money from a parent</td><td>Counter (always)</td><td class="pg" data-pg="pay">8</td></tr>
+  <tr><td>See who hasn't paid</td><td>Counter, or Students → Unpaid fees</td><td class="pg" data-pg="owe">11</td></tr>
+  <tr><td>Register a new student</td><td>Students page → + Add student</td><td class="pg" data-pg="add">11</td></tr>
+  <tr><td>Approve a registration a parent sent</td><td>Students → Online registrations</td><td class="pg" data-pg="add">11</td></tr>
   <tr><td>Change a student's details</td><td>Click the student's name → Edit profile</td><td class="pg" data-pg="record">13</td></tr>
   <tr><td>Print an old receipt again</td><td>Students → Invoices &amp; receipts</td><td class="pg" data-pg="receipts">14</td></tr>
   <tr><td>Leave a note about a student</td><td>Student's record → Remarks</td><td class="pg" data-pg="remarks">15</td></tr>
   <tr><td>Make this month's invoices</td><td>Students → Monthly billing</td><td class="pg" data-pg="billing">17</td></tr>
   <tr><td>Pay the teachers</td><td>Teachers → Teachers &amp; pay</td><td class="pg" data-pg="teachers">19</td></tr>
+  <tr><td>See how many students each teacher has</td><td>Teachers → Student headcount</td><td class="pg" data-pg="headcount">23</td></tr>
   <tr><td>Record rent, bills or supplies</td><td>Expenses</td><td class="pg" data-pg="expenses">20</td></tr>
   <tr><td>Finish and close the month</td><td>Month-end</td><td class="pg" data-pg="monthend">22</td></tr>
   <tr><td>Mark who came to class (teachers)</td><td>Today → Mark attendance for a class, or the attendance-only page</td><td class="pg" data-pg="forteachers">24</td></tr>
   <tr><td>Post an announcement on Telegram</td><td>Announcements</td><td class="pg" data-pg="announce">15</td></tr>
-  <tr><td>Give a new staff member a sign-in</td><td>Settings → Users &amp; Permissions</td><td class="pg" data-pg="admin">26</td></tr>
-  <tr><td>Fix a mistake</td><td>See the help table</td><td class="pg" data-pg="help">29</td></tr>
+  <tr><td>Set or change a subject's monthly fee</td><td>Settings → Subject fees</td><td class="pg" data-pg="fees">27</td></tr>
+  <tr><td>Add a teacher</td><td>Teachers → Teachers &amp; pay → Add teacher</td><td class="pg" data-pg="addteacher">28</td></tr>
+  <tr><td>Set a teacher's commission or salary</td><td>Teachers &amp; pay → click the teacher → Setup → Subjects &amp; pay</td><td class="pg" data-pg="payrules">29</td></tr>
+  <tr><td>Choose which teacher teaches which students</td><td>Teachers → Teaching assignments</td><td class="pg" data-pg="assign">30</td></tr>
+  <tr><td>Give a teacher or staff member a sign-in</td><td>The teacher's Setup tab; Settings → Access for staff</td><td class="pg" data-pg="signins">31</td></tr>
+  <tr><td>Add a ready-made extra charge</td><td>Settings → Extra charges</td><td class="pg" data-pg="settings">26</td></tr>
+  <tr><td>Cancel a payment entered by mistake</td><td>The payment's receipt page (owner only)</td><td class="pg" data-pg="corrections">34</td></tr>
+  <tr><td>Fix a mistake</td><td>See the help table</td><td class="pg" data-pg="help">35</td></tr>
 </table>
 
 <h2 class="sub">Contents</h2>
 <table class="contents">
-  <tr><td>1</td><td>Nine words to know, and why you can't break it</td><td class="pg" data-pg="words">3</td></tr>
-  <tr><td>2</td><td>Before you start: signing in and out · Your screen explained</td><td class="pg" data-pg="start">4</td></tr>
-  <tr><td>3</td><td>Every day: payments, who owes, students, receipts, remarks, announcements</td><td class="pg" data-pg="pay">7</td></tr>
-  <tr><td>4</td><td>Once a month: invoices, teacher pay, expenses and reports, month-end</td><td class="pg" data-pg="billing">17</td></tr>
+  <tr><td>1</td><td>Nine words to know, and why you can't break it</td><td class="pg" data-pg="words">4</td></tr>
+  <tr><td>2</td><td>Before you start: signing in and out · Your screen explained</td><td class="pg" data-pg="start">5</td></tr>
+  <tr><td>3</td><td>Every day: payments, who owes, students, receipts, remarks, announcements</td><td class="pg" data-pg="pay">8</td></tr>
+  <tr><td>4</td><td>Once a month: invoices, teacher pay, expenses and reports, month-end, student headcount</td><td class="pg" data-pg="billing">17</td></tr>
   <tr><td>5</td><td>For teachers, on your phone</td><td class="pg" data-pg="forteachers">24</td></tr>
-  <tr><td>6</td><td>For the owner: sign-ins, permissions, parents' pages, Telegram, setting up</td><td class="pg" data-pg="admin">26</td></tr>
-  <tr><td>7</td><td>Help! Something went wrong · First-week checklist</td><td class="pg" data-pg="help">29</td></tr>
+  <tr><td>6</td><td>For the owner: setting up, subject fees, teachers, commission and salary, teaching assignments, sign-ins, corrections</td><td class="pg" data-pg="settings">26</td></tr>
+  <tr><td>7</td><td>Help! Something went wrong · First-week checklist</td><td class="pg" data-pg="help">35</td></tr>
 </table>
 
 <!-- ───────────── PART 1 ───────────── -->
@@ -143,7 +151,7 @@
 <h2 class="sub">You can't break it</h2>
 <div class="note safe"><b>Three things that make the system safe to learn</b>
 <ul>
-  <li><b>Students, payments and receipts are never deleted.</b> Students who stop, old invoices and every change are kept, with who did it and when. Only the owner can remove an invoice that was made by mistake.</li>
+  <li><b>Students, payments and receipts are never deleted.</b> Students who stop, old invoices and every change are kept, with who did it and when. A monthly invoice can never be deleted.</li>
   <li><b>Pressing a button twice is safe.</b> If the internet is slow and you press <span class="btn">Take</span> or <span class="btn">Issue</span> again, nothing is recorded twice.</li>
   <li><b>The system never sends messages or moves money by itself.</b> Issuing an invoice or taking a payment only records it. You decide what to print or send.</li>
 </ul></div>
@@ -267,28 +275,39 @@
 </ol>
 <div class="note"><b>Just added</b>For 7 days, a new student's row is highlighted and tagged "Added today", "Added yesterday" and so on. Click the <b>Just added</b> tile on the Students page to see only these, newest first.</div>
 
-<h2 id="record" class="pagebreak"><span class="part">EVERY DAY</span>3.4 Look up a student and change their details</h2>
+<h2 id="record"><span class="part">EVERY DAY</span>3.4 Look up a student and change their details</h2>
 <p>Click any student's name (on Students, the Counter or Unpaid fees) to open their record.</p>
-<figure><div class="shot"><img src="images/09-record.jpg" alt="Student record"><span class="pin" aria-hidden="true" style="left:4.2%;top:43.1%">1</span><span class="pin" aria-hidden="true" style="left:86.3%;top:12.2%">2</span><span class="pin" aria-hidden="true" style="left:86.4%;top:154.1%">3</span><span class="pin" aria-hidden="true" style="left:9.7%;top:55.4%">4</span></div>
+<figure><div class="shot"><img src="images/09-record.jpg" alt="Student record"><span class="pin" aria-hidden="true" style="left:4.2%;top:43.1%">1</span><span class="pin" aria-hidden="true" style="left:86.3%;top:12.2%">2</span><span class="pin" aria-hidden="true" style="left:9.7%;top:55.4%">3</span></div>
   <figcaption><span class="k">1</span> What they owe, with <b>Take payment</b> (opens the Counter).
   <span class="k">2</span> <b>Change status</b>: when a student stops or comes back.
-  <span class="k">3</span> <b>Edit profile</b>: change name, school, parent mobile and so on.
-  <span class="k">4</span> The tabs with the details.</figcaption></figure>
-<ol class="steps">
-  <li><div><b>To change details</b>: click <b>Edit profile</b>, change what's wrong, then save. The old value is kept in History.</div></li>
-  <li><div><b>When a student stops or comes back</b>: click <b>Change status</b>, choose (for example) <i>Temporary stop</i> or <i>Withdrawn</i>, and give a date and reason. Nothing is deleted. If they come back, use the same record.</div></li>
-</ol>
+  <span class="k">3</span> The tabs with the details.</figcaption></figure>
+<table>
+  <tr><th>To…</th><th>Do this</th></tr>
+  <tr><td>Change details</td><td>Scroll down to the <b>Profile</b> box under the tabs and click <b>Edit profile</b> (picture below). Change the name, school, form, parent name or parent mobile, then save. The old value is kept in History.</td></tr>
+  <tr><td>Record that a student stops or comes back</td><td>Click <b>Change status</b>, choose (for example) <i>Temporary stop</i> or <i>Withdrawn</i>, and give a date and reason. Nothing is deleted. If they come back, use the same record.</td></tr>
+</table>
+<figure><div class="shot"><img src="images/09b-profile.jpg" alt="The Profile box on a student record, with the Edit profile button"></div>
+  <figcaption><b>Edit profile</b> is in the Profile box, below the tabs.</figcaption></figure>
 <table>
   <tr><th>Tab</th><th>Use it to…</th></tr>
   <tr><td>Subjects</td><td>Add or end a subject, or move the student up to the next form. A subject added by mistake can be <b>removed</b> (open <b>Change dates, end or remove</b>) as long as it has not been invoiced or marked in class.</td></tr>
   <tr><td>Account</td><td>See every invoice, receipt and payment.</td></tr>
-  <tr><td>Family</td><td>See brothers and sisters, add <b>other contact numbers</b> (up to five, for example the other parent or a guardian), and (if the owner has switched it on) make a private link for the parent.</td></tr>
+  <tr><td>Family</td><td>See brothers and sisters, and add <b>other contact numbers</b> (up to five, for example the other parent or a guardian). It also says how the parent opens their invoices and receipts at <b>/parents</b>.</td></tr>
   <tr><td>Attendance</td><td>See every class they were marked for.</td></tr>
   <tr><td>Remarks</td><td>Read or leave notes (see 3.6).</td></tr>
   <tr><td>History</td><td>See every change, who made it and when.</td></tr>
 </table>
 
 <div class="note"><b>Other contact numbers</b>Any number on the Family tab finds the student in search and at the Counter. Brothers and sisters are still grouped by the <b>main</b> parent mobile only; change that one in <b>Edit profile</b>.</div>
+
+<h3>Finding a student in the list</h3>
+<table>
+  <tr><th>To…</th><th>Do this on the Students page</th></tr>
+  <tr><td>Search</td><td>Type a name, student ID, parent name, mobile number or school, then <b>Search</b>. Capital and small letters don't matter. If nobody is found, the page lists <b>similar names</b>, so a slightly different spelling still leads you to the student.</td></tr>
+  <tr><td>Narrow the list</td><td>Choose a <b>Standard / form</b>, <b>Subject</b> or <b>Teacher</b>. <b>More filters</b> adds birth year, status and marketing permission. <b>Clear filters</b> shows everyone again.</td></tr>
+  <tr><td>See families</td><td>Click <b>Parents &amp; families</b> to list parents with their children under them.</td></tr>
+  <tr><td>See former students</td><td>Under <b>More filters</b>, set Status to <b>Former (any)</b>. Students who left stay on record.</td></tr>
+</table>
 
 <h2 id="receipts"><span class="part">EVERY DAY</span>3.5 Find or print an old receipt</h2>
 <ol class="steps">
@@ -307,7 +326,7 @@
 </ol>
 
 <h2 id="announce"><span class="part">EVERY DAY</span>3.7 Post an announcement on Telegram</h2>
-<p>For staff the owner has allowed to post, once the owner has set up Telegram (see 6.4). Everyone in the channel sees the post, so never include a student's name or an amount.</p>
+<p>For staff the owner has allowed to post, once the owner has set up Telegram (see 6.9). Everyone in the channel sees the post, so never include a student's name or an amount.</p>
 <ol class="steps">
   <li><div>In the menu, click <b>Announcements</b> and type your message.</div></li>
   <li><div>Under <b>Post to</b>, tick the channels or topics it should go to. Nothing is ticked to begin with, so a post never goes somewhere by accident.</div></li>
@@ -333,7 +352,7 @@
 <p>Each student in the list says what's wrong, with a button to fix it. Usually it's a new subject with no fee yet: the button <b>Set the fee</b> opens Subject fees. After the fix, the student moves to "Ready".</p>
 <figure><div class="shot"><img src="images/07-fixing.jpg" alt="Needs fixing list"></div></figure>
 <div class="note safe"><b>Good to know</b>Each child gets only one invoice per month, so issuing again is safe. Credit from earlier payments is used automatically.</div>
-<div class="note"><b>Invoice wrong after issuing?</b>Don't take a payment to "fix" it. Tell the owner: a wrong invoice is corrected with an extra charge, or removed by the owner.</div>
+<div class="note"><b>Invoice wrong after issuing?</b>A monthly invoice can't be deleted or issued again. Don't take a payment to "fix" it. Tell the owner, who agrees the correction with the parent. An amount that was left out is added as an extra charge on next month's invoice.</div>
 
 <h2 id="teachers" class="pagebreak"><span class="part">ONCE A MONTH</span>4.2 Pay the teachers</h2>
 <p class="lead">Teachers are paid after the month ends. Two new words:</p>
@@ -353,6 +372,13 @@
 <figure><div class="shot"><img src="images/13-statement.jpg" alt="A teacher's pay statement"><span class="pin" aria-hidden="true" style="left:2.7%;top:17.6%">A</span><span class="pin" aria-hidden="true" style="left:4.4%;top:29.7%">B</span><span class="pin" aria-hidden="true" style="left:4.4%;top:74.1%">C</span><span class="pin" aria-hidden="true" style="left:4.4%;top:82.6%">D</span><span class="pin" aria-hidden="true" style="left:4.4%;top:90.1%">E</span></div>
   <figcaption>The letters are labels, not steps. <span class="k">A</span> The app's three pay steps. <span class="k">B</span> What the teacher earned. <span class="k">C</span> A warning to check. <span class="k">D</span> Tick to confirm. <span class="k">E</span> Approve.</figcaption></figure>
 <div class="note careful"><b>Pay first, then record</b>Recording a payout only notes a payment you have already made.</div>
+<table>
+  <tr><th>If…</th><th>Do this</th></tr>
+  <tr><td>You want to approve several teachers at once</td><td>On <b>Teachers &amp; pay</b>, tick the teachers marked <b>To approve</b>, tick <b>I've checked…</b> under the list and click <b>Approve ticked statements</b>. Open any teacher first if you want to see their full statement.</td></tr>
+  <tr><td>A teacher shows <b>Needs setup</b></td><td>Their salary or commission is missing for a subject they teach, so the pay can't be worked out. Click <b>Complete setup</b>, or see 6.4.</td></tr>
+  <tr><td>An approved amount is wrong</td><td>Open the statement and use <b>Add a correction before paying</b>: type the amount (with a minus sign to reduce) and the reason. The approved figure stays; the correction is added to it.</td></tr>
+  <tr><td>The pay itself (rate or salary) should change</td><td>That is set by the owner under the teacher's <b>Setup</b> tab (6.4). It applies from the month chosen there, so months already approved stay as they were.</td></tr>
+</table>
 <p><b>A teacher hands over cash from parents:</b> open the teacher's <b>Pay &amp; settlement</b> tab and use <b>Record money the teacher handed to the centre</b>. Or take it off their next payout.</p>
 
 <h2 id="expenses"><span class="part">ONCE A MONTH</span>4.3 Expenses and reports</h2>
@@ -362,13 +388,14 @@
 <p><b>Reports</b> (under Centre) answers questions like "how many students do we have?" and "did we make money this month?". Choose a tab and a month. <b>Profit &amp; loss</b> is fees minus teacher pay minus expenses: a guide for running the centre, not official accounts.</p>
 <figure><div class="shot"><img src="images/17-reports.jpg" alt="Reports overview"></div>
   <figcaption>Reports → Overview for the chosen month. Use <b>Export</b> for Excel, CSV or PDF.</figcaption></figure>
+<p><b>Reports → Accounts</b> holds the formal books for your accountant: profit &amp; loss, balance sheet, trial balance and general ledger, for any dates. Staff see it only if the owner has ticked <b>View accounts</b> for them.</p>
 <div class="note"><b>Chinese names in PDF downloads</b>When you download a report as PDF, Chinese characters print as "?". Use the Excel download if you need them.</div>
 
-<h2 id="monthend" class="pagebreak"><span class="part">ONCE A MONTH</span>4.4 Month-end: finish and close the month</h2>
+<h2 id="monthend"><span class="part">ONCE A MONTH</span>4.4 Month-end: finish and close the month</h2>
 <p><b>Month-end</b> (under Centre) shows the five jobs for a month in the order they are done. It opens on last month until that month is closed. The owner sees it, and so do staff who can view reports.</p>
 <figure><div class="shot"><img src="images/23-month.jpg" alt="Month-end: five steps and the month in plain numbers"><span class="pin" aria-hidden="true" style="left:71.5%;top:9.4%">1</span><span class="pin" aria-hidden="true" style="left:29.7%;top:25.9%">2</span><span class="pin" aria-hidden="true" style="left:97.8%;top:28.5%">3</span><span class="pin" aria-hidden="true" style="left:97.8%;top:76.4%">4</span><span class="pin" aria-hidden="true" style="left:2.6%;top:86.8%">5</span></div>
   <figcaption><span class="k">1</span> Choose the month. <span class="k">2</span> Each step shows <b>Done</b>, <b>To do</b> or <b>Not yet</b>, with its figure. <span class="k">3</span> The button takes you to the page where that job is done. <span class="k">4</span> <b>Close month</b> (owner only). <span class="k">5</span> The month in plain numbers.</figcaption></figure>
-<table>
+<table class="flow">
   <tr><th>Step</th><th>What it means</th><th>Where it is done</th></tr>
   <tr><td>1. Issue the invoices</td><td>Every student with subjects has this month's invoice.</td><td>Students → Monthly billing (4.1)</td></tr>
   <tr><td>2. Collect the fees</td><td>How much of this month's fees has come in. Unpaid fees carry over to next month; they don't stop you closing.</td><td>Counter (3.1), Unpaid fees (3.2)</td></tr>
@@ -378,6 +405,12 @@
 </table>
 <div class="note careful"><b>Closing is the last step</b>Close a month only when steps 1, 3 and 4 are done. After closing, the month's figures never change; anything corrected or approved later is counted in the next open month. The owner can reopen a month with a reason.</div>
 <p><b>In plain numbers:</b> fees billed, less teacher pay, less other expenses, gives the month's profit or loss. Fees are what was billed, paid or not. While a month is still running these figures keep changing.</p>
+
+<h2 id="headcount"><span class="part">ONCE A MONTH</span>4.5 Student headcount: who joined and who left</h2>
+<p>Switch the menu to <b>Teachers</b> and open <b>Student headcount</b>. For each teacher it shows the students at the start of the month, new students, students who left, and the number now.</p>
+<figure><div class="shot"><img src="images/34-headcount.jpg" alt="Student headcount for all teachers"></div>
+  <figcaption>Click any number to see the students behind it and why they joined or left. Click a teacher's name for their subjects and forms, and a month-by-month table for the year.</figcaption></figure>
+<p>A student with two teachers counts once for each teacher. Past months keep their own lists, so last month's figure never changes when a student leaves today. Teachers see only their own headcount.</p>
 
 <!-- ───────────── PART 5 ───────────── -->
 <h2 id="forteachers" class="pagebreak"><span class="part">PART 5</span>For teachers, on your phone</h2>
@@ -402,23 +435,141 @@
 <p><b>See your pay:</b> tap <b>My earnings at a glance</b> on Today. Each month shows what you earned, whether it's approved, and when it was paid.</p>
 <p><b>Taught a class for another teacher?</b> Tell the office. Office staff record replacement classes, and they show on both teachers' statements.</p>
 <p><b>Sign out:</b> tap the <b>IJ</b> box to open the menu, then tap the sign-out button at the bottom, next to your name.</p>
-<figure><div class="shot"><img src="images/15-att-class.jpg" alt="Marking attendance on a computer"><span class="pin" aria-hidden="true" style="left:5.7%;top:47.2%">1</span><span class="pin" aria-hidden="true" style="left:44.7%;top:16.5%">2</span><span class="pin" aria-hidden="true" style="left:49.2%;top:123.9%">3</span><span class="pin" aria-hidden="true" style="left:65.3%;top:84.8%">4</span></div>
-  <figcaption>The same page on a computer. Office staff can mark any class, and record a replacement teacher when they create it. <span class="k">1</span> One status per student. <span class="k">2</span> Everyone else present. <span class="k">3</span> Save. <span class="k">4</span> If the class didn't happen, give a reason and mark it cancelled.</figcaption></figure>
+<figure><div class="shot"><img src="images/15-att-class.jpg" alt="Marking attendance on a computer"><span class="pin" aria-hidden="true" style="left:5.7%;top:47.2%">1</span><span class="pin" aria-hidden="true" style="left:44.7%;top:16.5%">2</span><span class="pin" aria-hidden="true" style="left:65.3%;top:84.8%">3</span></div>
+  <figcaption>The same page on a computer. Office staff can mark any class, and record a replacement teacher when they create it. <span class="k">1</span> One status per student. <span class="k">2</span> Everyone else present. <span class="k">3</span> If the class didn't happen, give a reason and mark it cancelled. <b>Save attendance</b> is under the last student.</figcaption></figure>
 
 <!-- ───────────── PART 6 ───────────── -->
-<h2 id="admin" class="pagebreak"><span class="part">PART 6 · FOR THE OWNER</span>6.1 Create a sign-in for new office staff</h2>
+<h2 id="settings" class="pagebreak"><span class="part">PART 6 · FOR THE OWNER</span>6.1 Setting up, in this order</h2>
+<p class="lead">Each step depends on the one before it: fees first, then teachers and their pay, then students.</p>
 <ol class="steps">
-  <li><div>Go to <b>Settings → Users &amp; Permissions</b>, section <b>Add owner or staff</b>.</div></li>
+  <li><div><b>Settings → Organisation</b>: centre name, logo, address and bank details (see the table below).</div></li>
+  <li><div><b>Settings → Subject fees</b>: the monthly fee per subject and form (6.2).</div></li>
+  <li><div><b>Teachers</b>: add each teacher (6.3) and set their salary or commission (6.4).</div></li>
+  <li><div><b>Settings → Access</b>: office sign-ins and the staff preset (6.7, 6.8).</div></li>
+  <li><div><b>Students</b>: add them with their subjects, or use <b>Import from Excel</b> (3.3).</div></li>
+  <li><div><b>Teaching assignments</b>: which teacher teaches which students (6.5).</div></li>
+</ol>
+<h3>The Settings pages</h3>
+<p>Click <b>Settings</b> in the menu. The tabs across the top are:</p>
+<table class="flow">
+  <tr><th>Tab</th><th>What you do there</th></tr>
+  <tr><td>Organisation</td><td>Centre name, logo, phone, address and <b>bank details</b> (printed on invoices). The name shown in the menu. How many minutes before an idle person is signed out. Two switches: <b>Parents can view invoices and receipts online</b> and <b>New parents can register online</b>.</td></tr>
+  <tr><td>Subject fees</td><td>Subjects and their monthly fees (6.2).</td></tr>
+  <tr><td>Extra charges</td><td>Ready-made charges such as a registration fee or workbook. Type a description and price and click <b>+ Add preset</b>. They then appear as buttons in Monthly billing (4.1). Untick <b>Active</b> to hide one.</td></tr>
+  <tr><td>Expense categories</td><td>The list staff choose from when recording an expense. Add, rename or switch off a category.</td></tr>
+  <tr><td>Document preview</td><td>Shows exactly how an invoice and a receipt will print, with your logo and bank details.</td></tr>
+  <tr><td>Telegram</td><td>The channel for announcements (6.9).</td></tr>
+  <tr><td>Accounts</td><td>Close or reopen a month, and check that the books agree with the records (6.10).</td></tr>
+  <tr><td>Access</td><td>Sign-ins and staff permissions (6.7, 6.8).</td></tr>
+  <tr><td>Activity log</td><td><b>Change history</b>: every change, who made it, the old and new value. <b>Sign-in activity</b>: who signed in, when, and failed tries.</td></tr>
+</table>
+
+<h2 id="fees"><span class="part">FOR THE OWNER</span>6.2 Subject fees: what each subject costs</h2>
+<p class="lead">Every invoice and every teacher's commission starts from these fees, so set them first.</p>
+<ol class="steps">
+  <li><div>Open <b>Settings → Subject fees</b>. Choose <b>Secondary school</b> or <b>Primary school</b>. Check <b>Prices effective from</b>: the month the new price starts.</div></li>
+  <li><div>Type the monthly fee in the box for each subject and form. A blank box means the subject isn't offered at that form; type 0 for a free subject.</div></li>
+  <li><div>For a new subject, click <b>+ Add subject</b>, type its name and a short code (for example Bahasa Melayu, BM), then give it a fee.</div></li>
+  <li><div>Click <b>Save prices</b>. You can type a reason; it is kept in the fee change history at the bottom of the page.</div></li>
+</ol>
+<figure><div class="shot"><img src="images/33-fees.jpg" alt="Subject fees grid"><span class="pin" aria-hidden="true" style="left:4.4%;top:43.1%">1</span><span class="pin" aria-hidden="true" style="left:24.5%;top:70.7%">2</span><span class="pin" aria-hidden="true" style="left:86.1%;top:25.3%">3</span></div></figure>
+<figure><div class="shot"><img src="images/33b-save.jpg" alt="The Save prices button under the grid"><span class="pin" aria-hidden="true" style="left:84.2%;top:50%">4</span></div>
+  <figcaption>The numbers match the steps. Under each box is the month that price started. <b>Save prices</b> is under the last subject.</figcaption></figure>
+<table>
+  <tr><th>To…</th><th>Do this</th></tr>
+  <tr><td>Raise or lower a fee</td><td>Set <b>Prices effective from</b> to the month it changes, type the new fee and save. Earlier months keep the old fee, and invoices already issued never change.</td></tr>
+  <tr><td>Rename or stop a subject</td><td><b>Edit subject</b> under its name renames it. To stop offering it, click <b>Price history</b> and archive it at the bottom; students already taking it keep their history.</td></tr>
+  <tr><td>Run a holiday course</td><td>Add it as a subject with its fee. Give students a start and an end month when you add it to them.</td></tr>
+</table>
+
+<h2 id="addteacher"><span class="part">FOR THE OWNER</span>6.3 Add a teacher</h2>
+<ol class="steps">
+  <li><div>Switch the menu to <b>Teachers</b>, open <b>Teachers &amp; pay</b> and click <b>Add teacher</b>. Type the <b>teacher's name</b>.</div></li>
+  <li><div><b>Mobile number</b> (optional): with it, the teacher can mark attendance on the <b>/teacher</b> page without a password.</div></li>
+  <li><div><b>First teaching month</b>: the month they start. Leave <b>First inactive month</b> empty until the teacher leaves.</div></li>
+  <li><div><b>Pay structure</b>: choose <b>Subject commission</b> (paid per student, per subject) or <b>Fixed monthly salary</b> (then type the salary).</div></li>
+  <li><div><b>Teaching subjects</b>: tick every subject this teacher can teach. Only ticked subjects can be given to them, and only these appear when you set their commission.</div></li>
+</ol>
+<figure><div class="shot"><img src="images/30-addteacher.jpg" alt="Add teacher form"><span class="pin" aria-hidden="true" style="left:4.4%;top:29.5%">1</span><span class="pin" aria-hidden="true" style="left:37.4%;top:29.5%">2</span><span class="pin" aria-hidden="true" style="left:4.4%;top:53.2%">3</span><span class="pin" aria-hidden="true" style="left:48.4%;top:53.2%">4</span><span class="pin" aria-hidden="true" style="left:4.4%;top:66.6%">5</span></div>
+  <figcaption>The numbers match the steps. Further down you can tick <b>Allow this teacher to sign in</b> and give a password (see 6.6). Click <b>Add teacher</b> at the bottom of the form.</figcaption></figure>
+<p>The teacher gets a <b>Teacher ID</b> (T001, T002 and so on) automatically when you save. For a commission teacher, <b>set the commission next</b> (6.4); until you do, the teacher shows <b>Needs setup</b> and their pay can't be approved.</p>
+
+<h2 id="payrules"><span class="part">FOR THE OWNER</span>6.4 Set a teacher's commission or salary</h2>
+<p class="lead">This is where you decide what each teacher earns. It needs the <b>Manage pay rules</b> permission; the owner always has it.</p>
+<ol class="steps">
+  <li><div>Open <b>Teachers → Teachers &amp; pay</b> and click the teacher's name. Click the <b>Setup</b> tab.</div></li>
+  <li><div>Click <b>Subjects &amp; pay</b>. The first box, <b>Pay arrangement</b>, shows whether the teacher is on commission or salary, and from which month.</div></li>
+  <li><div><b>To switch between commission and salary, or change the salary</b>: click <b>Add a future pay arrangement</b>, choose the month it starts, the structure and (for salary) the monthly amount, then save.</div></li>
+</ol>
+<figure><div class="shot"><img src="images/31a-payarrangement.jpg" alt="A teacher's Setup tab, Subjects and pay, with the Pay arrangement box"><span class="pin" aria-hidden="true" style="left:21%;top:14.1%">1</span><span class="pin" aria-hidden="true" style="left:13.2%;top:43.3%">2</span><span class="pin" aria-hidden="true" style="left:4.4%;top:87.3%">3</span></div></figure>
+<ol class="steps" style="counter-reset: s 3">
+  <li><div><b>To set commission</b>: in the next box, <b>Commission by subject and form</b>, choose <b>Effective from</b>, the month the rate starts.</div></li>
+  <li><div>On each row, choose how the teacher earns: <b>% of normal fee</b> or <b>RM per student</b>.</div></li>
+  <li><div>Type the <b>value</b>: for example 40 for 40%, or 30 for RM 30 per student.</div></li>
+  <li><div>Click <b>Save commission rules</b>. Only the rows you changed are saved.</div></li>
+</ol>
+<figure><div class="shot"><img src="images/31b-commission.jpg" alt="Commission by subject and form: one row per subject and form, with the type and the value"><span class="pin" aria-hidden="true" style="left:4.4%;top:22.4%">4</span><span class="pin" aria-hidden="true" style="left:57%;top:54.9%">5</span><span class="pin" aria-hidden="true" style="left:91.7%;top:54.9%">6</span><span class="pin" aria-hidden="true" style="left:4.4%;top:92.1%">7</span></div>
+  <figcaption>The numbers match the steps. Here Cikgu Tan earns 40% of the fee for each Chinese student: a Form 1 student whose fee is RM 80 earns her RM 32 a month.</figcaption></figure>
+<table class="flow">
+  <tr><th>Good to know</th><th>&nbsp;</th></tr>
+  <tr><td>How commission is worked out</td><td>For each student and subject the teacher teaches that month: the subject's normal fee × the percentage, or the fixed RM amount. It doesn't depend on attendance or on whether the parent has paid yet.</td></tr>
+  <tr><td>Same rate for many rows</td><td>Tick the rows (or the box at the top for all), choose Percentage or RM per student in the grey bar, type the value and click <b>Fill selected rows</b>. Then save.</td></tr>
+  <tr><td>A subject is missing</td><td>Only the teacher's <b>teaching subjects</b> are listed. Click <b>Edit teaching subjects</b>, tick the subject, save, and come back.</td></tr>
+  <tr><td>Changing a rate later</td><td>Choose a new <b>Effective from</b> month and save. Earlier months keep the old rate, and approved statements never change. <b>Commission history</b> at the bottom lists every rate.</td></tr>
+  <tr><td>Where the result shows</td><td>The teacher's <b>Pay &amp; settlement</b> tab, and <b>Teachers &amp; pay</b> for everyone (4.2).</td></tr>
+</table>
+
+<h2 id="assign"><span class="part">FOR THE OWNER</span>6.5 Choose which teacher teaches which students</h2>
+<p class="lead">A teacher is paid only for students assigned to them. Do this after adding students' subjects.</p>
+<ol class="steps">
+  <li><div>Open <b>Teachers → Teaching assignments</b>. Check the <b>month</b> at the top: assignments start from that month. Use <b>Subject</b> and <b>Form / level</b> to show one class, or tick <b>Unassigned only</b>.</div></li>
+  <li><div>Tick the students' subjects. <b>Select all … matching</b> ticks everything shown, across every page.</div></li>
+  <li><div>Under <b>Assign to</b>, choose the teacher.</div></li>
+  <li><div>Click <b>Assign … subject enrolments</b>.</div></li>
+</ol>
+<figure><div class="shot"><img src="images/32-assign.jpg" alt="Teaching assignments list with filters"><span class="pin" aria-hidden="true" style="left:34.5%;top:44.8%">1</span><span class="pin" aria-hidden="true" style="left:5.7%;top:72.3%">2</span></div></figure>
+<figure><div class="shot"><img src="images/32b-assignto.jpg" alt="The Assign to bar at the bottom of the list"><span class="pin" aria-hidden="true" style="left:13.7%;top:50%">3</span><span class="pin" aria-hidden="true" style="left:45.3%;top:58.4%">4</span></div>
+  <figcaption>The numbers match the steps. The <b>Assign to</b> bar is at the bottom of the list.</figcaption></figure>
+<table>
+  <tr><th>If…</th><th>What it means</th></tr>
+  <tr><td>A teacher is greyed out</td><td>The reason is beside the name, for example "not set to teach Chinese". Add the subject under <b>Teacher missing from the list?</b> on the same page, or untick that subject.</td></tr>
+  <tr><td>It says a commission rule is needed</td><td>The teacher has no commission rate yet for that subject and form. Click <b>Update commission rules</b> and set it there, without leaving the page.</td></tr>
+  <tr><td>A student moves to another teacher</td><td>Tick the student's subject and assign the new teacher. The old teacher keeps the earlier months; the new one starts from the month at the top.</td></tr>
+  <tr><td>You are adding one new student</td><td>You can choose the teacher straight away, on the <b>Subjects &amp; teaching</b> tab of the Add student form (3.3).</td></tr>
+</table>
+
+<h2 id="signins"><span class="part">FOR THE OWNER</span>6.6 Sign-ins for teachers</h2>
+<p>Open the teacher (Teachers &amp; pay → click the name) → <b>Setup</b> → <b>Profile &amp; access</b>. The Teacher ID is at the top of their record.</p>
+<table>
+  <tr><th>The teacher needs to…</th><th>What you set</th><th>How they sign in</th></tr>
+  <tr><td>Mark attendance only</td><td><b>Mobile number</b>, in Teacher details</td><td>The <b>/teacher</b> page: Teacher ID and mobile number, no password</td></tr>
+  <tr><td>See their students and pay too</td><td>A <b>password</b>, under Sign-in &amp; billing (an email is optional)</td><td>The normal sign-in page: Teacher ID and password</td></tr>
+  <tr><td>Issue invoices for their own students</td><td>Under <b>Invoice permissions</b>, tick what they may do and the students it covers</td><td>The normal sign-in page</td></tr>
+</table>
+<figure><div class="shot"><img src="images/38-signin.jpg" alt="Sign-in and billing section on a teacher's Setup tab"></div>
+  <figcaption><b>Sign-in &amp; billing</b>, at the bottom of Profile &amp; access.</figcaption></figure>
+<table>
+  <tr><th>To…</th><th>Do this</th></tr>
+  <tr><td>Give a teacher a new password</td><td>Type it under Sign-in &amp; billing and save.</td></tr>
+  <tr><td>Stop a teacher signing in</td><td>Set <b>Sign-in access</b> to <b>Blocked</b>. Their teaching history and pay are kept.</td></tr>
+  <tr><td>Record that a teacher has left</td><td>In Teacher details, set <b>First inactive month</b>. From that month they get no new students or pay, and the /teacher page no longer opens for them.</td></tr>
+</table>
+<p>Tell each teacher their Teacher ID. A mobile number alone never opens pay or student details.</p>
+
+<h2 id="admin" class="sub">6.7 Sign-ins for office staff</h2>
+<ol class="steps">
+  <li><div>Go to <b>Settings → Access</b>, section <b>Add owner or staff</b>.</div></li>
   <li><div>Type their <b>name</b>, <b>email</b> and a first <b>password</b> (10 or more characters, with letters and numbers).</div></li>
   <li><div>Choose role <b>Staff</b> and click <b>Create user</b>. Give them the web address, their email and the password.</div></li>
 </ol>
 <figure><div class="shot"><img src="images/18a-adduser.jpg" alt="Add owner or staff form"><span class="pin" aria-hidden="true" style="left:4.3%;top:37.3%">1</span><span class="pin" aria-hidden="true" style="left:4.3%;top:59%">2</span><span class="pin" aria-hidden="true" style="left:49.6%;top:59%">3</span><span class="pin" aria-hidden="true" style="left:4.3%;top:74.7%">4</span></div>
-  <figcaption><span class="k">1</span> Name. <span class="k">2</span> Password. <span class="k">3</span> Role. <span class="k">4</span> Create user. To set a new password later, edit the person in the list above this form.</figcaption></figure>
+  <figcaption><span class="k">1</span> Name. <span class="k">2</span> Password. <span class="k">3</span> Role. <span class="k">4</span> Create user.</figcaption></figure>
+<p><b>To change a person later</b>, find them under <b>All users</b> on the same page: type a new password, change the role, or set Status to <b>Inactive</b> so they can no longer sign in. You can't change your own role or switch yourself off; another owner does that.</p>
 
-<h2 class="sub">6.2 Choose what ALL staff can do</h2>
+<h2 class="sub">6.8 Choose what ALL staff can do</h2>
 <div class="note careful"><b>This applies to every staff account at once</b>Staff permissions are shared. If you give one person money access, every staff member gets it. Choose for the whole office.</div>
 <ol class="steps">
-  <li><div>Scroll down to <b>Start from a preset</b> and choose one (see the table).</div></li>
+  <li><div>On <b>Settings → Access</b>, scroll down to <b>Start from a preset</b> and choose one (see the table).</div></li>
   <li><div>Change any single box if you need to, then click <b>Save staff permissions</b>.</div></li>
 </ol>
 <figure><div class="shot"><img src="images/18b-presets.jpg" alt="Staff permission presets"><span class="pin" aria-hidden="true" style="left:4.4%;top:10.2%">1</span><span class="pin" aria-hidden="true" style="left:4.4%;top:31.9%">2</span></div></figure>
@@ -428,47 +579,49 @@
   <tr><td>Front desk + finance</td><td>Everything in Front desk, plus monthly invoices, teacher pay, expenses and reports.</td><td>Change subject fees, settings or sign-ins.</td></tr>
   <tr><td>Records only</td><td>Student details, subjects, imports and attendance.</td><td>Anything with money.</td></tr>
 </table>
+<p>Boxes you may want to tick by hand: <b>Manage pay rules</b> (set commission and salary, 6.4), <b>Manage subject fees</b> (6.2), <b>View accounts</b> (the books) and <b>Post announcements</b>.</p>
 
-<h2 class="sub">6.3 Teacher sign-ins</h2>
-<p>Teachers are set up under <b>Teachers → Teachers &amp; pay → Add teacher</b>. Every teacher gets a <b>Teacher ID</b> (T001, T002 and so on) automatically; it shows at the top of their record. On the teacher's <b>Setup</b> tab you set their subjects, their pay and how they sign in:</p>
-<table>
-  <tr><th>The teacher needs to…</th><th>What you set</th><th>How they sign in</th></tr>
-  <tr><td>Mark attendance only</td><td><b>Mobile number</b>, in Teacher details</td><td>The <b>/teacher</b> page: Teacher ID and mobile number, no password</td></tr>
-  <tr><td>See their students and pay too</td><td>A <b>password</b>, under Sign-in &amp; billing (an email is optional)</td><td>The normal sign-in page: Teacher ID and password</td></tr>
-</table>
-<p>Tell each teacher their Teacher ID. A mobile number alone never opens pay or student details.</p>
-
-<h2 class="sub">6.4 Parents' pages and Telegram</h2>
+<h2 class="sub">6.9 Parents' pages and Telegram</h2>
 <table>
   <tr><th>What</th><th>Where to switch it on</th><th>What it does</th></tr>
   <tr><td>Parents view invoices and receipts</td><td>Settings → Organisation</td><td>Parents open <b>/parents</b> and type their mobile number and a student ID.</td></tr>
   <tr><td>New parents register online</td><td>Settings → Organisation</td><td>Parents open <b>/register</b>. Staff approve or decline (see 3.3).</td></tr>
   <tr><td>Telegram announcements</td><td>Settings → Telegram</td><td>The main channel gets the monthly "invoices are ready" post. Under <b>More channels and topics</b> you can add other channels, or topics inside one Telegram group, each with its own name.</td></tr>
 </table>
-
-<h2 class="sub">6.5 Setting up a new centre, in this order</h2>
+<p><b>Setting up Telegram, once:</b></p>
 <ol class="steps">
-  <li><div><b>Settings → Organisation</b>: centre name, logo, address and bank details (printed on invoices).</div></li>
-  <li><div><b>Settings → Subject fees</b>: the monthly fee per subject and form.</div></li>
-  <li><div><b>Teachers</b>: add each teacher, their subjects and pay.</div></li>
-  <li><div><b>Teaching assignments</b>: which teacher teaches which students.</div></li>
-  <li><div><b>Settings → Users &amp; Permissions</b>: office sign-ins and the staff preset.</div></li>
-  <li><div><b>Students</b>: add them, or use <b>Import from Excel</b>.</div></li>
+  <li><div>In Telegram, open <b>@BotFather</b>, create a bot, and send the token it gives you to 3R Strategy Lab. Keep the token private.</div></li>
+  <li><div>Create a channel for parents, add the bot as an admin and allow it to post messages.</div></li>
+  <li><div>In <b>Settings → Telegram</b>, type the channel (its @name, or the -100… number for a private channel) and the invite link for parents. Click <b>Check connection</b>.</div></li>
+  <li><div>Switch on the automatic monthly post. Staff who may post need the <b>Post announcements</b> permission (6.8).</div></li>
 </ol>
-<table>
-  <tr><th>Setting</th><th>What it's for</th></tr>
-  <tr><td>Extra charges</td><td>Ready-made extras for invoices, for example a registration fee or workbook.</td></tr>
-  <tr><td>Expense categories</td><td>The list used when recording expenses.</td></tr>
-  <tr><td>Activity log</td><td>Every important change and every sign-in: who, what and when.</td></tr>
+
+<h2 id="corrections"><span class="part">FOR THE OWNER</span>6.10 Putting mistakes right</h2>
+<table class="flow">
+  <tr><th>The mistake</th><th>How to put it right</th></tr>
+  <tr><td>A payment was entered by mistake, or for the wrong amount</td><td>Open the student → <b>Account</b> → <b>Payments</b> and click <b>View receipt</b> on the payment. At the bottom of that page, under <b>Cancel this payment</b>, type the reason and click <b>Cancel payment</b>. Owner only. The invoices show as unpaid again and the receipt number is not used again. If the parent did pay, take the correct payment at the Counter afterwards.</td></tr>
+  <tr><td>A monthly invoice is wrong</td><td>It can't be deleted. If something was left out, add it as an extra charge on next month's invoice (4.1). If the fee was wrong, correct the fee (6.2) or the student's subjects for the coming months and agree the difference with the parent.</td></tr>
+  <tr><td>A subject was added to a student by mistake</td><td>Student → <b>Subjects</b> → <b>Change dates, end or remove</b> → <b>Remove subject</b>. This works until the subject has been invoiced, marked in class or counted in approved teacher pay; after that, end it instead.</td></tr>
+  <tr><td>A teacher's approved pay is wrong</td><td>Add a correction on the statement (4.2).</td></tr>
+  <tr><td>A teacher's rate or salary was set wrongly</td><td>Set it again from the right month (6.4). Months already approved keep their figures; correct those with a correction.</td></tr>
+  <tr><td>A closed month needs changing</td><td><b>Settings → Accounts</b>: reopen the month with a reason. Or leave it closed: a later correction is counted in the next open month.</td></tr>
+  <tr><td>You want to know who changed something</td><td><b>Settings → Activity log</b>, or the <b>History</b> tab on a student.</td></tr>
 </table>
+<p><b>The books check.</b> <b>Settings → Accounts</b> compares the books with the records (fees owed, credit, cash, teacher pay, expenses). If a check doesn't match, the page says which one and offers <b>Rebuild the books</b>, which never changes a record or a closed month.</p>
+
+<h2 class="sub">6.11 A new school year: moving students up a form</h2>
+<p>Open the student → <b>Subjects</b> tab → <b>+1 year · advance subjects</b>. Choose the month the new form starts, check the list (subject, new form, new fee, teacher) and confirm. Earlier months and invoices stay as they were, and the teacher stays with the student if they teach that subject at the new form. It is done one student at a time.</p>
 
 <!-- ───────────── PART 7 ───────────── -->
-<h2 id="help" class="pagebreak"><span class="part">PART 7</span>Help! Something went wrong</h2>
-<table>
+<h2 id="help"><span class="part">PART 7</span>Help! Something went wrong</h2>
+<table class="flow">
   <tr><th>What happened</th><th>What to do</th></tr>
   <tr><td>I forgot my password</td><td>Ask the owner to set a new one.</td></tr>
   <tr><td>I took the wrong amount</td><td>Don't take another payment to "fix" it, and don't promise the parent a new receipt. Tell the owner straight away; the owner can see the payment in the child's <b>Account</b> tab and decides what to do.</td></tr>
-  <tr><td>I can't find a child</td><td>Try the parent's name or the mobile number. Check the spelling. If they're really new, register them (3.3).</td></tr>
+  <tr><td>I can't find a child</td><td>Try the parent's name, the mobile number or the student ID. On the Students page, look at the <b>similar names</b> listed under an empty search: the name may be spelt differently (Kau, not Gau). If they're really new, register them (3.3).</td></tr>
+  <tr><td>A teacher is missing or greyed out when I assign students</td><td>The teacher isn't set to teach that subject, or starts in a later month. The reason is shown beside the name (6.5).</td></tr>
+  <tr><td>A teacher shows "Needs setup"</td><td>Their commission or salary isn't set. The owner sets it under the teacher's Setup tab (6.4).</td></tr>
+  <tr><td>I can't remove a subject from a student</td><td>It has already been invoiced or marked in class. End it instead: <b>Change dates, end or remove</b> on the Subjects tab.</td></tr>
   <tr><td>Two brothers or sisters aren't shown together</td><td>Their parent mobile numbers are typed differently. Fix the number with <b>Edit profile</b> on one child (3.4).</td></tr>
   <tr><td>I registered a student by mistake</td><td>Open their record → <b>Change status</b> → <i>Registered, never attended</i>, with a reason. Records are not deleted.</td></tr>
   <tr><td>A student can't be invoiced</td><td>Open <b>Monthly billing</b> → <b>Needs fixing</b>. It says why and has a button to fix it.</td></tr>

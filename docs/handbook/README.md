@@ -1,6 +1,6 @@
 # Staff guide
 
-- `USER_GUIDE.src.html`: the guide's source (version 6, 16 Nov 2026). Edit this file, not the built one. Numbered pointers are written as `<!--PINS:image-name-->` placeholders.
+- `USER_GUIDE.src.html`: the guide's source (version 7, 16 Nov 2026). Edit this file, not the built one. Numbered pointers are written as `<!--PINS:image-name-->` placeholders.
 - `USER_GUIDE.html`: the built guide. Pointers are filled in from `tools/pins.json`, and page numbers in the contents and "I want to…" tables come from the printed PDF.
 - `Staff_User_Guide.pdf`: the printable A4 copy, with "Page N" at the foot of each page.
 - `images/`: cropped screenshots at device pixel ratio 2, in the current teal look (re-captured 11 Nov 2026). Staff screens are cropped to the content area (the menu is shown only in the Part 2 tour). Teacher screens are 390x844 phone views.
@@ -19,6 +19,7 @@
    node docs/handbook/tools/capture.mjs <png-out-dir> owner@qa.test <QA password> docs/handbook/tools/plan-staff.json docs/handbook/tools/pins.json
    node docs/handbook/tools/capture.mjs <png-out-dir> teacher@qa.test <QA password> docs/handbook/tools/plan-teacher.json docs/handbook/tools/pins.json
    ```
+   - `plan-owner.json` holds the Part 6 pictures (subject fees, add teacher, commission, teaching assignments, sign-in) and the student record. Run it with the owner sign-in the same way as `plan-staff.json`. It changes no data, so it can be run on its own.
    - Each plan entry gives a URL, a crop, and the elements to point at (CSS selector or starting text).
    - Pointers are placed just outside their target.
    - The QA password is in `scripts/leo-clean-demo.ts`.
@@ -35,8 +36,10 @@
    ```
    swift docs/handbook/tools/findpages.swift Staff_User_Guide.pdf "pay=3.1 Take a payment" …
    ```
-6. `22-paid` records one demo payment, so run the staff capture once per reset, and reset the QA data afterwards.
-7. `01-tour` switches animations off before the shot; otherwise headless Chrome catches the menu half-open.
+   The cover, "I want to…" and Contents take pages 1 to 3, so `findpages.swift` looks for each heading from page 4. Give it a phrase that appears only on that section's page (version 7 used "Your centre's web address", "Add remark", "Only marking attendance", "6.4 Set a teacher" and so on).
+6. Look at every page before sending the guide: no picture pointer outside its picture, and no page left mostly empty. Long tables carry `class="flow"` so they continue on the next page; only the first page of a Part starts a new page.
+7. `22-paid` records one demo payment, so run the staff capture once per reset, and reset the QA data afterwards.
+8. `01-tour` switches animations off before the shot; otherwise headless Chrome catches the menu half-open.
 
 ## Archive
 

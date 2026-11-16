@@ -58,7 +58,7 @@ const pre = plan.filter(s => s.prelogin), post = plan.filter(s => !s.prelogin);
 for (const s of pre) await shoot(s);
 await size({}); await go(`${base}/login`);
 await js(`(() => { const set = (el, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); };
-  set(document.querySelector('input[type=email]'), ${JSON.stringify(email)}); set(document.querySelector('input[type=password]'), ${JSON.stringify(password)}); document.querySelector('form').requestSubmit(); return true; })()`);
+  set(document.querySelector('#login-id, input[type=email]'), ${JSON.stringify(email)}); set(document.querySelector('input[type=password]'), ${JSON.stringify(password)}); document.querySelector('form').requestSubmit(); return true; })()`);
 await sleep(4000);
 for (const s of post) await shoot(s);
 writeFileSync(pinsFile, JSON.stringify(pins, null, 1));

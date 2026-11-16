@@ -290,10 +290,6 @@
     "sel": "button"
    },
    {
-    "text": "Save attendance",
-    "sel": "button"
-   },
-   {
     "text": "Mark class as cancelled",
     "sel": "button"
    }

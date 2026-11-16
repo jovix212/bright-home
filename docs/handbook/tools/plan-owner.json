@@ -1,0 +1,267 @@
+[
+ {
+  "name": "09-record",
+  "findFrom": "/students?q=Haziq",
+  "find": "[...document.querySelectorAll('a')].map(a=>a.getAttribute('href')).find(h=>/^\\/students\\/c[a-z0-9]{10,}$/.test(h||''))",
+  "clip": {
+   "x": 236,
+   "y": 0,
+   "w": 1188,
+   "h": 600
+  },
+  "pins": [
+   {
+    "text": "Take payment",
+    "sel": "a,button"
+   },
+   {
+    "text": "Change status",
+    "sel": "button,a"
+   },
+   {
+    "text": "Account",
+    "sel": "a,button"
+   }
+  ]
+ },
+ {
+  "name": "09b-profile",
+  "h": 2000,
+  "findFrom": "/students?q=Haziq",
+  "find": "[...document.querySelectorAll('a')].map(a=>a.getAttribute('href')).find(h=>/^\\/students\\/c[a-z0-9]{10,}$/.test(h||''))",
+  "clipAround": {
+   "text": "Edit profile",
+   "sel": "button"
+  },
+  "pad": 150,
+  "clipFix": {
+   "x": 236,
+   "w": 1188
+  },
+  "pins": [
+   {
+    "text": "Edit profile",
+    "sel": "button"
+   }
+  ]
+ },
+ {
+  "name": "30-addteacher",
+  "h": 2000,
+  "url": "/teachers?add=1#add-teacher",
+  "pins": [
+   {
+    "text": "Teacher name",
+    "sel": "label"
+   },
+   {
+    "text": "Mobile number",
+    "sel": "label"
+   },
+   {
+    "text": "First teaching month",
+    "sel": "label"
+   },
+   {
+    "text": "Pay structure",
+    "sel": "label"
+   },
+   {
+    "text": "Teaching subjects",
+    "sel": "legend,h3,p,span,div"
+   }
+  ],
+  "clipAround": {
+   "sel": "#add-teacher"
+  },
+  "pad": 12,
+  "clipFix": {
+   "x": 236,
+   "w": 1188,
+   "h": 430
+  }
+ },
+ {
+  "name": "31a-payarrangement",
+  "h": 1500,
+  "findFrom": "/teachers",
+  "find": "(h=>h&&h.split('?')[0]+'?tab=setup&section=rules')([...document.querySelectorAll('a')].map(a=>a.getAttribute('href')).find(h=>/^\\/teachers\\/c[a-z0-9]{10,}/.test(h||'')))",
+  "clip": {
+   "x": 236,
+   "y": 184,
+   "w": 1188,
+   "h": 352
+  },
+  "pins": [
+   {
+    "text": "Setup",
+    "sel": "a.ops-tab"
+   },
+   {
+    "text": "Subjects & pay",
+    "sel": "a.ops-tab"
+   },
+   {
+    "text": "Add a future pay arrangement",
+    "sel": "summary"
+   }
+  ]
+ },
+ {
+  "name": "31b-commission",
+  "h": 1500,
+  "findFrom": "/teachers",
+  "find": "(h=>h&&h.split('?')[0]+'?tab=setup&section=rules')([...document.querySelectorAll('a')].map(a=>a.getAttribute('href')).find(h=>/^\\/teachers\\/c[a-z0-9]{10,}/.test(h||'')))",
+  "before": "(() => { const el=[...document.querySelectorAll('input')].find(i=>i.placeholder==='Search subjects or forms'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'Form'); el.dispatchEvent(new Event('input',{bubbles:true})); return true; })()",
+  "wait": 700,
+  "clipAround": {
+   "text": "Commission by subject and form",
+   "sel": "section"
+  },
+  "pad": 10,
+  "clipFix": {
+   "x": 236,
+   "w": 1188
+  },
+  "pins": [
+   {
+    "text": "Effective from",
+    "sel": "label",
+    "n": "4"
+   },
+   {
+    "sel": "td select[aria-label$='commission type']",
+    "n": "5"
+   },
+   {
+    "sel": "td input[aria-label$='commission value']",
+    "side": "right",
+    "n": "6"
+   },
+   {
+    "text": "Save",
+    "sel": "button[type=submit]",
+    "n": "7"
+   }
+  ]
+ },
+ {
+  "name": "32-assign",
+  "h": 2200,
+  "url": "/teachers/assignments",
+  "before": "[...document.querySelectorAll(\"input[aria-label^='Select ']\")].slice(0,2).forEach(b=>b.click()); true",
+  "wait": 800,
+  "clip": {
+   "x": 236,
+   "y": 100,
+   "w": 1188,
+   "h": 372
+  },
+  "pins": [
+   {
+    "text": "Subject",
+    "sel": "label"
+   },
+   {
+    "sel": "input[aria-label^='Select ']"
+   }
+  ]
+ },
+ {
+  "name": "32b-assignto",
+  "h": 2200,
+  "url": "/teachers/assignments",
+  "before": "[...document.querySelectorAll(\"input[aria-label^='Select ']\")].slice(0,2).forEach(b=>b.click()); true",
+  "wait": 800,
+  "clipAround": {
+   "text": "Assign to",
+   "sel": "label"
+  },
+  "pad": 38,
+  "clipFix": {
+   "x": 236,
+   "w": 1188
+  },
+  "pins": [
+   {
+    "text": "Assign to",
+    "sel": "label",
+    "n": "3"
+   },
+   {
+    "text": "Assign",
+    "sel": "button[type=submit]",
+    "n": "4"
+   }
+  ]
+ },
+ {
+  "name": "33-fees",
+  "h": 1400,
+  "url": "/settings/subject-fees",
+  "clip": {
+   "x": 236,
+   "y": 96,
+   "w": 1188,
+   "h": 500
+  },
+  "pins": [
+   {
+    "text": "Prices effective from",
+    "sel": "label"
+   },
+   {
+    "sel": "td input[type=number]"
+   },
+   {
+    "text": "+ Add subject",
+    "sel": "button"
+   }
+  ]
+ },
+ {
+  "name": "33b-save",
+  "h": 1400,
+  "url": "/settings/subject-fees",
+  "clipAround": {
+   "text": "Save prices",
+   "sel": "button"
+  },
+  "pad": 34,
+  "clipFix": {
+   "x": 236,
+   "w": 1188
+  },
+  "pins": [
+   {
+    "text": "Save prices",
+    "sel": "button",
+    "n": "4"
+   }
+  ]
+ },
+ {
+  "name": "34-headcount",
+  "url": "/teachers/movement",
+  "clip": {
+   "x": 236,
+   "y": 0,
+   "w": 1188,
+   "h": 435
+  }
+ },
+ {
+  "name": "38-signin",
+  "h": 2400,
+  "findFrom": "/teachers",
+  "find": "(h=>h&&h.split('?')[0]+'?tab=setup&section=profile')([...document.querySelectorAll('a')].map(a=>a.getAttribute('href')).find(h=>/^\\/teachers\\/c[a-z0-9]{10,}/.test(h||'')))",
+  "clipAround": {
+   "sel": "#teacher-access"
+  },
+  "pad": 14,
+  "clipFix": {
+   "x": 236,
+   "w": 1188
+  }
+ }
+]
