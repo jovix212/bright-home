@@ -291,5 +291,9 @@ approach; use this document and manifest for the actual Production release.
   showed in Change history with old and new value. On the live address: `/login`, `/teacher`,
   `/register`, `/parents` 200; `/students` 307 when signed out. Signed-in pages not checked on
   production (needs the owner's sign-in).
-- Noted, not changed: the one-off invoice page (`/invoices/new`) has no button for anyone who can
-  also see Unpaid fees, so the owner cannot reach it from the menu.
+- Later the same day: deployment `dpl_GzrTQ1gn6BzsYTk5T1c1Qk8jStnt` from commit `9acadc8` adds
+  **+ One-off invoice** to Invoices & receipts (beside Unpaid fees) and to the student record's Account
+  tab (that student pre-ticked). Before this, anyone who could see Unpaid fees, including the owner,
+  had no way to reach `/invoices/new`. No database change. Rollback: `dpl_DebtGtmVq6iJ95PKizjqP8YYUPbj`.
+  Checked on the local QA copy at desktop and 375 px; 310 tests, lint and build clean. Guide 4.1 and
+  FSD 5.4 describe it.
