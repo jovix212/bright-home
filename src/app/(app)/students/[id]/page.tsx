@@ -80,7 +80,7 @@ export default async function StudentPage({ params, searchParams }: {
   const invoiceHistory = <section className="min-w-0">
     <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
       <h3 className="text-sm font-semibold">Invoices & receipts · {student.invoices.length}</h3>
-      {(canMonthly || canManual) && <Link className="ops-link text-sm" href={canMonthly ? `/invoices/monthly?student=${id}` : "/invoices/new"}>{canMonthly ? "+ Monthly invoice" : "+ New invoice"}</Link>}
+      {(canMonthly || canManual) && <span className="flex flex-wrap gap-x-4 gap-y-1">{canMonthly && <Link className="ops-link text-sm" href={`/invoices/monthly?student=${id}`}>+ Monthly invoice</Link>}{canManual && <Link className="ops-link text-sm" href={`/invoices/new?student=${encodeURIComponent(id)}`}>+ One-off invoice</Link>}</span>}
     </div>
     {!student.invoices.length ? <p className="ops-empty text-sm">No invoices yet for this student.</p> : <ul className="divide-y divide-border">
       {student.invoices.map(inv => {

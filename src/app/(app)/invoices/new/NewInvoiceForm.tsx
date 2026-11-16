@@ -33,13 +33,15 @@ export function NewInvoiceForm({
   action,
   students,
   presets,
+  initialSelected = [],
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   students: StudentLite[];
   presets: PresetLite[];
+  initialSelected?: string[];
 }) {
   const [state, formAction, pending] = useActionState(action, idleState);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>(initialSelected);
   const [studentQuery, setStudentQuery] = useState("");
   const [items, setItems] = useState<Item[]>([]);
 

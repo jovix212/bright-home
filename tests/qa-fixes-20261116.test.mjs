@@ -76,3 +76,15 @@ test('student headcount does not preload a page for every figure', () => {
   const links = page.match(/<Link /g).length, off = page.match(/<Link prefetch=\{false\} /g).length;
   assert.equal(links, off, 'every link on the headcount page has prefetch switched off');
 });
+
+test('one-off invoices can be reached from Invoices & receipts and from a student record', () => {
+  const list = read('src/app/(app)/invoices/page.tsx');
+  assert.match(list, /\{canCreate && <Link href="\/invoices\/new" className="ops-button-secondary">\+ One-off invoice<\/Link>\}/, 'shown beside Unpaid fees, not instead of it');
+  assert.match(list, /\{canOutstanding && <Link href="\/invoices\/outstanding"/);
+  const record = read('src/app/(app)/students/[id]/page.tsx');
+  assert.match(record, /canManual && <Link className="ops-link text-sm" href=\{`\/invoices\/new\?student=\$\{encodeURIComponent\(id\)\}`\}>\+ One-off invoice/);
+  assert.match(record, /canMonthly && <Link className="ops-link text-sm" href=\{`\/invoices\/monthly\?student=\$\{id\}`\}>\+ Monthly invoice/);
+  const page = read('src/app/(app)/invoices/new/page.tsx');
+  assert.match(page, /initialSelected=\{students\.some\(\(s\) => s\.id === student\) \? \[student!\] : \[\]\}/, 'only an active student from the list is pre-chosen');
+  assert.match(page, /requirePermission\("invoice\.create"\)/);
+});

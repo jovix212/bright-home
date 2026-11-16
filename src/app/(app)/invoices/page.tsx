@@ -95,12 +95,10 @@ export default async function InvoicesPage({
         title="Invoices & receipts"
         subtitle={canOutstanding ? "Find any invoice or receipt. To see who owes money, open Unpaid fees." : "Find any invoice or receipt."}
         actions={
-          canOutstanding ? <Link href="/invoices/outstanding" className="ops-button-secondary">Unpaid fees</Link> : canCreate ? (
-            <Link href="/invoices/new"
-              className="px-4 py-2 rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white text-sm font-medium transition">
-              + New Invoice
-            </Link>
-          ) : undefined
+          (canOutstanding || canCreate) ? <div className="flex flex-wrap gap-2">
+            {canCreate && <Link href="/invoices/new" className="ops-button-secondary">+ One-off invoice</Link>}
+            {canOutstanding && <Link href="/invoices/outstanding" className="ops-button-secondary">Unpaid fees</Link>}
+          </div> : undefined
         }
       />
 
