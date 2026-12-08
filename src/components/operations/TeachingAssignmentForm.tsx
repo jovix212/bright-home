@@ -13,10 +13,10 @@ type Row = { id: string; student: string; subjectId: string; feePlanId?: string;
 type Teacher = { id: string; name: string; subjectIds: string[]; /** Set when the teacher cannot be chosen this month, e.g. "starts Dec 2026". */ unavailable?: string };
 type PaySetup = { teacherId: string; mode: string; arrangementMonth: string | null; rules: { feePlanId: string; effectiveMonth: string; mode: string; value: number }[] };
 type PayPlan = { id: string; subjectId: string; subject: string; level: string; fee: number | null };
-export function TeachingAssignmentForm({ month, rows, teachers, subjects = [], canManageSubjects = false, canManageRules = false, paySetup = [], payPlans = [] }: { month: string; rows: Row[]; teachers: Teacher[]; subjects?: { id: string; name: string; code: string }[]; canManageSubjects?: boolean; canManageRules?: boolean; paySetup?: PaySetup[]; payPlans?: PayPlan[] }) {
+export function TeachingAssignmentForm({ month, rows, teachers, subjects = [], canManageSubjects = false, canManageRules = false, paySetup = [], payPlans = [], defaultTeacherId = "" }: { month: string; rows: Row[]; teachers: Teacher[]; subjects?: { id: string; name: string; code: string }[]; canManageSubjects?: boolean; canManageRules?: boolean; paySetup?: PaySetup[]; payPlans?: PayPlan[]; /** Preselects the teacher, e.g. on that teacher's own page. */ defaultTeacherId?: string }) {
   const router = useRouter();
   const [q, setQ] = useState(""), [subject, setSubject] = useState(""), [level, setLevel] = useState(""), [unassigned, setUnassigned] = useState(false), [selected, setSelected] = useState<string[]>([]), [page, setPage] = useState(1);
-  const [teacherId, setTeacherId] = useState(""), [setupTeacherId, setSetupTeacherId] = useState("");
+  const [teacherId, setTeacherId] = useState(defaultTeacherId), [setupTeacherId, setSetupTeacherId] = useState("");
   const [editing, setEditing] = useState<Teacher | null>(null), [dirty, setDirty] = useState(false), [pending, setPending] = useState(false), [notice, setNotice] = useState("");
   const setupTrigger = useRef<HTMLButtonElement>(null);
   const payTrigger = useRef<HTMLButtonElement>(null);

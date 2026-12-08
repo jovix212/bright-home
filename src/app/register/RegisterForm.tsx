@@ -1,5 +1,6 @@
 "use client";
 
+import { SCHOOL_LEVELS } from "@/lib/school-level";
 import { submitKeepingInput } from "@/components/form/useSavedAction";
 import { useActionState, useState } from "react";
 import { submitRegistration, type RegistrationFormState } from "@/app/actions/registration";
@@ -34,7 +35,7 @@ export function RegisterForm() {
         <label className="ops-label">Gender (optional)<select className="ops-field" {...bind("gender")}><option value="">Prefer not to say</option><option value="MALE">Male</option><option value="FEMALE">Female</option></select>{error("gender")}</label>
       </div>
       <div className="reg-pair">
-        <label className="ops-label">Standard / form<input className="ops-field" {...bind("schoolLevel")} maxLength={40} placeholder="e.g. Standard 5" autoComplete="off" /></label>
+        <label className="ops-label">Standard / form<select className="ops-field" {...bind("schoolLevel")}><option value="">Choose</option>{SCHOOL_LEVELS.map(l => <option key={l}>{l}</option>)}</select></label>
         <label className="ops-label">School (optional)<input className="ops-field" {...bind("school")} maxLength={160} autoComplete="off" /></label>
       </div>
       <label className="ops-label">Subjects you are interested in (optional)<input className="ops-field" {...bind("subjects")} maxLength={300} placeholder="e.g. Maths, Science" autoComplete="off" /></label>

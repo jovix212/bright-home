@@ -1,4 +1,5 @@
 "use client";
+import { PaymentMethodPicker } from "@/components/form/PaymentMethodPicker";
 
 import { submitKeepingInput } from "@/components/form/useSavedAction";
 import Link from "next/link";
@@ -12,8 +13,6 @@ import { receiptNo } from "@/lib/receipt-number";
 
 // Every family starts on Cash, the most common method: a choice remembered from the
 // last family could record a cash payment as TNG without anyone noticing.
-const METHODS = ["Cash", "DuitNow", "Bank transfer", "TNG"] as const;
-const MORE_METHODS = ["Online banking", "Other"] as const;
 const monthWord = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleDateString("en-MY", { month: "long", timeZone: "UTC" });
 
 type Open = { id: string; studentId: string; studentName: string; month: string; issueDate: string; due: number };
@@ -47,7 +46,7 @@ export function CounterPayment({ familyKey, owes, open, teachers, today, centreN
   if (state.status === "success") {
     const r = state.result;
     const lines = r.payments.map(p => `${names[p.studentId] ?? "Student"} ${formatRM(p.amount)}${p.credit > 0 ? ` (${formatRM(p.credit)} kept as credit)` : ""}`).join(", ");
-    const text = `${centreName}: payment received ${formatRM(r.total)} (${r.method}) on ${formatDateShort(r.receivedAt)} for ${lines}. Receipt ${r.payments[0] ? receiptNo(r.payments[0]) : ""}. Thank you.`;
+    const text = `${centreName}: payment received ${formatRM(r.total)} on ${formatDateShort(r.receivedAt)} for ${lines}. Receipt ${r.payments[0] ? receiptNo(r.payments[0]) : ""}. Thank you.`;
     const digits = parentPhone.replace(/\D/g, "");
     const wa = digits ? `https://wa.me/${digits.startsWith("60") ? digits : `6${digits}`}?text=${encodeURIComponent(text)}` : null;
     return <section className="ctr-pay" aria-labelledby="ctr-pay-title" aria-live="polite">
@@ -68,7 +67,6 @@ export function CounterPayment({ familyKey, owes, open, teachers, today, centreN
     <h2 id="ctr-pay-title">{owes > 0 ? "Take payment" : "Take payment in advance"}</h2>
     <input type="hidden" name="requestKey" value={requestKey} />
     <input type="hidden" name="familyKey" value={familyKey} />
-    <input type="hidden" name="method" value={method} />
     <label className="ops-label" htmlFor="ctr-amount">Amount received</label>
     <div className="ctr-amount"><span>RM</span><input id="ctr-amount" name="amount" inputMode="decimal" type="number" step="0.01" min="0.01" required value={amount} onChange={e => setAmount(e.target.value)} /></div>
     <p className="ops-note">{!valid ? (owes > 0 ? `The family owes ${formatRM(owes)}. Anything more is kept as credit.` : "Nothing is owed. Money taken now is kept as credit for the next invoice.")
@@ -80,13 +78,7 @@ export function CounterPayment({ familyKey, owes, open, teachers, today, centreN
         : <input type="hidden" name="creditStudentId" value={creditChild} />}
     </div></div>}
 
-    <div className="ops-label"><span id="ctr-method">Paid by</span>
-      <div className="ops-method" role="radiogroup" aria-labelledby="ctr-method">
-        {METHODS.map(m => <button key={m} type="button" role="radio" aria-checked={method === m} onClick={() => pick(m)}>{m}</button>)}
-        <select aria-label="Other payment method" className="ops-field ops-method-more" data-on={(MORE_METHODS as readonly string[]).includes(method) || undefined} value={(MORE_METHODS as readonly string[]).includes(method) ? method : ""} onChange={e => e.target.value && pick(e.target.value)}>
-          <option value="">More…</option>{MORE_METHODS.map(m => <option key={m}>{m}</option>)}</select>
-      </div>
-    </div>
+    <PaymentMethodPicker id="ctr-method" method={method} onPick={pick} />
 
     {otherDate ? <label className="ops-label">Date received<DatePicker label="Date received" name="receivedAt" defaultValue={today} required /></label>
       : <p className="ctr-date"><input type="hidden" name="receivedAt" value={today} /><span>Received</span><strong>Today, {formatDateShort(today)}</strong><button type="button" className="ops-link text-xs" onClick={() => setOtherDate(true)}>Another day</button></p>}

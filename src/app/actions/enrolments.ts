@@ -41,6 +41,25 @@ export async function saveEnrollment(_prev: ActionState, form: FormData): Promis
   revalidatePath(`/students/${studentId}`); revalidatePath("/invoices/monthly"); revalidatePath("/teachers", "layout"); revalidatePath("/reports"); return { status: "idle" };
 }
 
+/** Stop a subject after a given month with one confirmed click (Leo, 28 Nov: "edit or delete button on the right").
+ *  Same rules as saving dates: the last billed month stays, past invoices are untouched. */
+export async function stopEnrollment(form: FormData) {
+  const studentId = String(form.get("studentId") ?? ""), lastMonth = String(form.get("lastMonth") ?? "");
+  const wanted = String(form.get("back") ?? "");
+  const back = /^\/students\/[A-Za-z0-9_\-/?=&%.]*$/.test(wanted) ? wanted : `/students/${encodeURIComponent(studentId)}?tab=subjects`;
+  let message = "Choose a valid month.";
+  if (validMonth(lastMonth)) {
+    const next = new Date(`${lastMonth}-01T12:00:00Z`); next.setUTCMonth(next.getUTCMonth() + 1);
+    const data = new FormData();
+    for (const key of ["id", "studentId", "feePlanId", "startMonth"]) data.set(key, String(form.get(key) ?? ""));
+    data.set("endMonth", next.toISOString().slice(0, 7));
+    const result = await saveEnrollment({ status: "idle" }, data);
+    message = result.status === "error" ? result.message ?? "The subject could not be stopped." : "";
+  }
+  await setFlash(message || `Subject stopped after ${lastMonth}. Earlier invoices are unchanged.`, message ? "error" : "info");
+  redirect(back);
+}
+
 export async function assignStudentSubjects(input: { studentId: string; startMonth: string; planIds: string[] }): Promise<{ error?: string }> {
   requireFeature("tuitionBilling"); const actor = await requirePermission("student.subject.manage"); if (actor.role === "TEACHER") throw new Error("Authorised staff access required.");
   if (!validMonth(input.startMonth) || !Array.isArray(input.planIds) || !input.planIds.length || input.planIds.length > 30 || new Set(input.planIds).size !== input.planIds.length) return { error: "Choose at least one subject and a valid start month." };

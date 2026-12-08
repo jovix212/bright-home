@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { deleteExpense } from "@/app/actions/expenses";
 import { ExpenseEditorButton, ExpenseEditorNotice } from "@/components/operations/ExpenseEditor";
 import { ConfirmSubmit } from "@/components/ConfirmDialog";
@@ -48,12 +49,14 @@ export function ExpenseDetailClient({
   expense,
   canEdit,
   canDelete,
+  canCreate = false,
   creator,
   updater,
 }: {
   expense: Expense;
   canEdit: boolean;
   canDelete: boolean;
+  canCreate?: boolean;
   creator?: CreatorBadge;
   updater?: CreatorBadge;
 }) {
@@ -83,7 +86,7 @@ export function ExpenseDetailClient({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[var(--border)]">
               <Field label="Description" value={expense.description} />
               <Field label="Payment method" value={expense.paymentMethod} />
-              <Field label="Type" value={expense.isOneTime ? "One-time" : "Recurring"} />
+              <Field label="Type" value={expense.isOneTime ? "One-time" : "Recurring (a regular bill; each month is recorded separately)"} />
               {expense.receiptUrl && (
                 <div>
                   <p className="text-xs text-[var(--muted)] mb-0.5">Receipt</p>
@@ -125,7 +128,15 @@ export function ExpenseDetailClient({
           </div>
 
           {/* ── Actions ── */}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {/* "Recurring" only marks a regular bill. Nothing is recorded automatically,
+                so a recurring bill offers a copy for this month's payment. */}
+            {canCreate && !expense.isOneTime && (
+              <Link href={`/expenses/new?from=${encodeURIComponent(expense.id)}`}
+                className="px-4 py-2 text-sm font-medium rounded-lg ring-1 ring-[var(--border-strong)] hover:bg-[var(--surface-soft)] transition">
+                Record this month’s bill
+              </Link>
+            )}
             {canEdit && (
               <ExpenseEditorButton expenseId={expense.id}
                 className="px-4 py-2 text-sm font-medium rounded-lg bg-[var(--brand)] hover:bg-[var(--brand-dark)] text-white transition"

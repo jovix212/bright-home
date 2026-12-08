@@ -207,7 +207,8 @@ test("a batch preserves issued results when billing access is revoked before the
 
 test("subject editing changes future plan labels without touching stored invoice prices", async () => {
   const subjectWrites = []; const labelWrites = [];
-  const db = { subject: { findUnique: async () => ({ name: "Bahasa Melayu", code: "BM" }), update: async input => subjectWrites.push(input) }, feePlan: {
+  const others = [{ name: "Mathematics", code: "MATH", active: true }];
+  const db = { subject: { findUnique: async () => ({ name: "Bahasa Melayu", code: "BM" }), findMany: async () => others, update: async input => subjectWrites.push(input) }, feePlan: {
     findMany: async () => [{ id: "BM-F1", level: "Form 1" }, { id: "BM-F2", level: "Form 2" }],
     update: async input => labelWrites.push(input),
   } };
@@ -218,4 +219,8 @@ test("subject editing changes future plan labels without touching stored invoice
   assert.equal(result.error, undefined); assert.equal(subjectWrites[0].where.id, "BM");
   assert.equal(subjectWrites[0].data.code, "MALAY"); assert.equal(labelWrites[0].data.label, "Malay Language · Form 1");
   assert.equal(labelWrites[1].data.label, "Malay Language · Form 2");
+  // Renaming onto another subject's name (any case or spacing) is refused and writes nothing.
+  const clash = await actions.updateSubject({ id: "BM", name: " mathematics ", code: "BM" });
+  assert.match(clash.error, /A subject named Mathematics already exists \(code MATH\)/);
+  assert.equal(subjectWrites.length, 1);
 });

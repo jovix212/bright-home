@@ -1,4 +1,5 @@
 /** Pure validation for the student import template. Unknown legacy details stay blank. */
+import { normalizeSchoolLevel } from "./school-level";
 import { MARKETING_LABELS, STATUS_LABELS, phoneKey, resolveBirthYear, validIsoDate, type MarketingStatus, type StudentStatus } from "./student-lifecycle";
 
 export const IMPORT_COLUMNS = [
@@ -84,7 +85,7 @@ export function validateImport(records: Record<string, unknown>[], thisYear: num
     const email = cell(get(r, "Parent email"));
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push("Parent email is not valid");
     return { line: i + 2, name, chineseName: cell(get(r, "Chinese name")) || null, birthYear: by.birthYear, dateOfBirth: by.dateOfBirth,
-      gender, school: cell(get(r, "School")) || null, schoolLevel: cell(get(r, "Standard / form")) || null, parentName, parentPhone, phoneKey: key,
+      gender, school: cell(get(r, "School")) || null, schoolLevel: normalizeSchoolLevel(cell(get(r, "Standard / form"))), parentName, parentPhone, phoneKey: key,
       parentEmail: email || null, parentTelegram: cell(get(r, "Telegram")) || null, address: cell(get(r, "Address")) || null,
       registeredOn: reg || null, status: status ?? "ACTIVE", marketingStatus: marketing ?? "NOT_ALLOWED", notes: cell(get(r, "Notes")) || null, errors, warnings } satisfies ImportRow;
   }).filter(r => r.name || r.parentName || r.parentPhone);

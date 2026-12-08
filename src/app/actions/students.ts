@@ -1,5 +1,6 @@
 "use server";
 
+import { normalizeSchoolLevel } from "@/lib/school-level";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -31,7 +32,7 @@ const studentSchema = z.object({
   dateOfBirth: z.string().trim().optional().default(""),
   gender: z.string().trim().optional().default("").refine(v => !v || (GENDERS as readonly string[]).includes(v), "Choose a listed option."),
   school: optional,
-  schoolLevel: optional,
+  schoolLevel: optional.transform(normalizeSchoolLevel),
   address: optional,
   parentName: z.string().trim().min(1, "Parent name is required.").max(160),
   parentPhone: z.string().trim().min(1, "Parent mobile is required.").refine(v => phoneKey(v).length >= 9 && phoneKey(v).length <= 15, "Enter a mobile number with 9–15 digits."),

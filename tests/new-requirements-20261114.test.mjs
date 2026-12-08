@@ -11,7 +11,7 @@ function load(file, deps = {}) {
   return mod.exports;
 }
 const students = load('student-lifecycle');
-const registration = load('registration', { './student-lifecycle': students });
+const registration = load('registration', { './student-lifecycle': students, './school-level': load('school-level') });
 const telegram = load('telegram');
 const teacherCode = load('teacher-code');
 const plain = value => JSON.parse(JSON.stringify(value));

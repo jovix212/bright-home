@@ -109,6 +109,6 @@ function ExpenseFields({ categories, expense, errors }: { categories: ExpenseCat
       <ExpenseField {...shared} name="receiptUrl" label={<>Receipt link <span className="text-[var(--muted-soft)]">(optional)</span></>}>{attributes => <input {...attributes} name="receiptUrl" type="url" defaultValue={expense?.receiptUrl ?? ""} placeholder="https://…" className={fieldClass} />}</ExpenseField>
     </div>
     <ExpenseField {...shared} name="notes" label={<>Notes <span className="text-[var(--muted-soft)]">(optional)</span></>}>{attributes => <textarea {...attributes} name="notes" rows={2} defaultValue={expense?.notes ?? ""} placeholder="Any additional notes…" className={`${fieldClass} resize-none`} />}</ExpenseField>
-    <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="isOneTime" value="true" defaultChecked={expense?.isOneTime ?? false} className="accent-[var(--brand)]" /><span className="text-sm text-[var(--foreground)]">One-time expense <span className="text-[var(--muted)] text-xs">(not recurring)</span></span></label>
+    <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="isOneTime" value="true" defaultChecked={expense?.isOneTime ?? false} className="accent-[var(--brand)]" /><span className="text-sm text-[var(--foreground)]">One-time expense <span className="text-[var(--muted)] text-xs">(leave unticked for a regular bill such as rent; it is not recorded again automatically — open it and choose “Record this month’s bill”)</span></span></label>
   </div>;
 }

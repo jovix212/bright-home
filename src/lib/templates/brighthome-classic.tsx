@@ -407,7 +407,7 @@ function BrightHomeClassic({ org, invoice, mode }: TemplateRenderProps) {
               <div>Paid in full. Thank you.</div>
               {payments.map((p, i) => (
                 <div key={i} style={{ fontSize: "11.5px", fontWeight: 500, color: bodyCol, marginTop: "3px" }}>
-                  {formatDate(p.receivedAt)} · {p.fromCredit ? `From credit (earlier ${p.paidBy} payment)` : p.paidBy}
+                  {formatDate(p.receivedAt)}{p.fromCredit ? " · From earlier credit" : ""}
                   {p.receiptNo && ` · Payment receipt ${p.receiptNo}`}
                 </div>
               ))}

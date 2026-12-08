@@ -10,8 +10,8 @@ import { monthName } from "@/lib/to-settle";
 import { currentDate, currentMonth, shiftMonth } from "@/lib/teacher-calculation";
 import { validMonth, eligibleMonth } from "@/lib/tuition-calculation";
 import { attendanceSummary, SESSION_KIND_LABELS, type SessionKind } from "@/lib/attendance";
-import { NewSessionForm } from "@/components/attendance/NewSessionForm";
-import { createClassSession } from "@/app/actions/attendance";
+import { RegisterPicker, RegisterSheet } from "@/components/attendance/ClassRegister";
+import { validIsoDate } from "@/lib/student-lifecycle";
 
 export default async function AttendancePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   requireFeature("teachers");
@@ -52,11 +52,19 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const activeTeachers = teachers.filter(t => eligibleMonth(t.startMonth, t.endMonth, month));
   const teacherName = teachers.find(t => t.id === teacherId)?.name;
   const today = currentDate().startsWith(month) ? currentDate() : `${month}-01`;
+  // The register: class teacher, class and day come from the address, so choosing a class shows its students here.
+  const registerTeachers = ownTeacherId ? [] : activeTeachers.filter(t => classes.some(c => c.teacherId === t.id)).map(t => ({ id: t.id, name: t.name }));
+  const rTeacher = ownTeacherId ?? (registerTeachers.some(t => t.id === sp.rteacher) ? sp.rteacher! : registerTeachers[0]?.id ?? "");
+  const rDate = validIsoDate(sp.rdate ?? "") && sp.rdate! <= currentDate() && sp.rdate!.startsWith(month) ? sp.rdate! : today;
+  const rClass = classes.find(c => c.teacherId === rTeacher && c.feePlanId === sp.rclass);
+  const savedLabel = (sp.saved ?? "").slice(0, 120);
 
   return <>
     <PageHeader wide title={ownTeacherId ? "My classes & attendance" : teacherName ? `Attendance · ${teacherName}` : "Attendance"}
-      subtitle="Record a class, then tick who came. Attendance doesn’t change fees or pay." />
+      subtitle={`Choose a class and tick who came, all on this page. Attendance doesn’t change fees or pay.${manager ? " Teachers see only their own classes." : ""}`} />
     <div className="ops-page space-y-5">
+      {savedLabel && <p role="status" className="ops-banner" data-tone="success">✓ Attendance saved for {savedLabel}.</p>}
+      {canRecord && rClass && <RegisterSheet teacherId={rTeacher} feePlanId={rClass.feePlanId} date={rDate} label={rClass.label} manager={manager} replacementTeachers={activeTeachers.map(t => ({ id: t.id, name: t.name }))} doneHref={`/attendance?month=${month}&saved=${encodeURIComponent(`${rClass.label} on ${rDate}`)}`} />}
       <AutoSubmitForm className="ops-card p-4"><div className="ops-filter-row">
         <label className="ops-label ops-filter-wide">Month<MonthYearPicker label="Attendance month" name="month" defaultValue={month} required /></label>
         {!ownTeacherId && <label className="ops-label">Teacher<select className="ops-field" name="teacherId" defaultValue={teacherId}><option value="">All teachers</option>{teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
@@ -79,8 +87,8 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
           </tbody></table></div>
         </section>
         {canRecord && <section className="ops-card p-5 space-y-4 att-record">
-          <div><h2 className="text-base font-semibold">Record a class</h2><p className="ops-note">The roster comes from this month’s teaching assignments.</p></div>
-          <NewSessionForm action={createClassSession} teachers={ownTeacherId ? [] : activeTeachers.filter(t => classes.some(c => c.teacherId === t.id)).map(t => ({ id: t.id, name: t.name }))} allTeachers={ownTeacherId ? [] : activeTeachers.map(t => ({ id: t.id, name: t.name }))} classes={classes} ownTeacherId={ownTeacherId} today={today} />
+          <div><h2 className="text-base font-semibold">Take attendance</h2><p className="ops-note">Choose the class; its students appear to mark. The list comes from this month’s teaching assignments.</p></div>
+          <RegisterPicker month={month} classes={classes} teachers={registerTeachers} ownTeacherId={ownTeacherId} teacherId={rTeacher} feePlanId={rClass?.feePlanId ?? ""} date={rDate} />
         </section>}
       </div>
     </div>

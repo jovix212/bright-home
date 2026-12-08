@@ -5,7 +5,7 @@ export const ALL_PERMISSIONS = [
   { key: "teacher.statement.manage", label: "Approve earnings & record payouts", description: "Approve statements, add corrections and record completed teacher payouts", category: "teachers", sortOrder: 5, feature: "teachers" },
   { key: "teacher.collection.manage", label: "Record teacher handovers", description: "Record verified money handed from teachers to the centre", category: "teachers", sortOrder: 6, feature: "teachers" },
   { key: "student.subject.manage", label: "Manage student subjects", description: "Assign subjects and change enrolment dates", category: "students", sortOrder: 4, feature: "tuitionBilling" },
-  { key: "student.progress", label: "Advance students by one year", description: "Preview and advance subjects to the next form with dated teacher carry-forward", category: "students", sortOrder: 5, feature: "tuitionBilling" },
+  { key: "student.progress", label: "Move students up to the next form", description: "Preview and advance subjects to the next form with dated teacher carry-forward", category: "students", sortOrder: 5, feature: "tuitionBilling" },
   { key: "student.lifecycle", label: "Change student status", description: "Record joins, stops, resumptions, withdrawals and graduations with an effective date and reason", category: "students", sortOrder: 6, feature: "students" },
   { key: "student.import", label: "Import students", description: "Preview and import student records from the Excel template", category: "students", sortOrder: 7, feature: "students" },
   { key: "attendance.manage", label: "Manage attendance", description: "Create class sessions, mark attendance and record replacement teachers for any class", category: "attendance", sortOrder: 1, feature: "teachers" },

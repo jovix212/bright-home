@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Archivo, Geist_Mono } from "next/font/google";
 import { APP_DESCRIPTOR } from "@/config/app";
 import { ThemeScript } from "@/components/ThemeScript";
+import { NumberWheelGuard } from "@/components/NumberWheelGuard";
 import "./globals.css";
 
 // Wall-calendar type: Archivo carries both the UI and, at a condensed width,
@@ -41,6 +42,7 @@ export default function RootLayout({
     >
       <head>
         <ThemeScript />
+        <NumberWheelGuard />
       </head>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

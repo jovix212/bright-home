@@ -107,6 +107,18 @@ export async function saveAttendance(_prev: State, form: FormData): Promise<Stat
   return { status: "success", result: { sessionId } };
 }
 
+/** One step from the register (Leo, 28 Nov): pick the class, tick who came, save. The class is
+ *  recorded on that first save; a class already recorded for that day is reused, never doubled. */
+export async function recordClassAttendance(prev: State, form: FormData): Promise<State> {
+  if (![...form.keys()].some(key => key.startsWith("status:") && String(form.get(key) ?? ""))) return { status: "error", message: "Mark at least one student." };
+  if (!String(form.get("sessionId") ?? "")) {
+    const created = await createClassSession(prev, form);
+    if (created.status !== "success") return created;
+    form.set("sessionId", created.result.sessionId);
+  }
+  return saveAttendance(prev, form);
+}
+
 export async function setSessionCancelled(form: FormData) {
   const sessionId = String(form.get("sessionId") ?? "");
   const cancel = form.get("cancel") === "yes";

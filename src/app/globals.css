@@ -287,7 +287,7 @@ input::placeholder, textarea::placeholder { color: var(--muted-soft); opacity: 1
 .ops-method > button[aria-checked="true"] { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-dark); font-weight: 600; }
 .ops-method > button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .ops-method .ops-method-more { width: auto; flex: 1 1 0; min-width: 84px; min-height: 40px; padding: 8px 8px; }
-.ops-method .ops-method-more[data-on] { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-dark); font-weight: 600; }
+.ops-method .ops-method-more[data-on] { border-color: var(--brand); background-color: var(--brand-soft); color: var(--brand-dark); font-weight: 600; }
 @media (pointer: coarse) { .ops-method > button, .ops-method .ops-method-more { min-height: 44px; } }
 .ops-error { border: 1px solid var(--danger); border-radius: 8px; padding: 10px 12px; color: var(--danger); font-size: 13px; }
 .ops-note { font-size: 12px; line-height: 1.6; color: var(--muted); }
@@ -448,6 +448,22 @@ textarea.ops-field { resize: vertical; line-height: 1.5; }
 .ops-segmented [data-status="EXCUSED"] input:checked + span { background: var(--info); color: white; }
 [data-theme="dark"] .ops-segmented input:checked + span { color: #0b1620; }
 .ops-segmented:disabled { opacity: .55; }
+/* Register rows (Leo, 28 Nov): one short line per student. */
+.ops-attendance-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 4px 10px; padding: 6px 12px; align-items: center; }
+.ops-attendance-line .ops-attendance-note { grid-column: 1 / -1; }
+.ops-attendance-line[data-note="closed"] .ops-attendance-note { display: none; }
+.ops-attendance-line[data-note="closed"] .ops-note-toggle { display: inline-block; }
+.ops-attendance-line[data-note="open"] .ops-note-toggle { visibility: hidden; }
+.ops-segmented-two { grid-template-columns: repeat(2, minmax(76px, 1fr)); }
+.ops-segmented-two button { padding: 6px 12px; font-size: 13px; color: var(--muted); background: transparent; }
+.ops-segmented-two button + button { border-left: 1px solid var(--border-strong); }
+.ops-segmented-two button:hover { background: var(--surface-soft); }
+.ops-segmented-two button[aria-checked="true"][data-status="PRESENT"] { background: var(--success); color: white; }
+.ops-segmented-two button[aria-checked="true"][data-status="ABSENT"] { background: var(--danger); color: white; }
+[data-theme="dark"] .ops-segmented-two button[aria-checked="true"] { color: #0b1620; }
+.ops-attendance-more { width: auto; min-height: 32px; padding-top: 4px; padding-bottom: 4px; font-size: 12px; }
+.ops-attendance-more[data-on] { border-color: var(--warning); background-color: color-mix(in srgb, var(--warning) 18%, var(--surface)); }
+@media (max-width: 767px) { .ops-attendance-line { grid-template-columns: minmax(0, 1fr) auto; } .ops-attendance-line .ops-segmented-two { grid-column: 1 / -1; width: 100%; } .ops-segmented-two button { min-height: 40px; } }
 .ops-filter-row [role="group"], .ops-label > [role="group"] { max-width: none; }
 .ops-attendance-form form > div:last-child { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 -20px -20px; padding: 12px 20px; background: var(--surface); border-top: 1px solid var(--border); border-radius: 0 0 14px 14px; }
 .ops-attendance-form form > div:last-child button[type="submit"] { background: var(--brand); color: white; border-color: transparent; font-weight: 600; }
@@ -1054,6 +1070,11 @@ dialog { container-type: inline-size; }
 /* Browser surfaces in the calendar's inks. */
 ::selection { background: color-mix(in srgb, var(--brand) 22%, transparent); color: var(--foreground); }
 input, textarea { caret-color: var(--brand); }
+/* Native option lists take the select's colours. Selects with a transparent
+   background (the date pickers) otherwise open as near-white text on a white
+   list in dark mode on Windows browsers. */
+select option, select optgroup { background-color: var(--surface); color: var(--foreground); }
+select option:disabled { color: var(--muted); }
 select.ops-field { appearance: none; -webkit-appearance: none; padding-right: 32px; background-repeat: no-repeat; background-position: right 10px center; background-size: 12px 8px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23111111' stroke-width='1.8'/%3E%3C/svg%3E"); }
 :root[data-theme="dark"] select.ops-field { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23f2f2f0' stroke-width='1.8'/%3E%3C/svg%3E"); }

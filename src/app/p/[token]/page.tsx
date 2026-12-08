@@ -5,7 +5,7 @@ import { resolveParentToken, documentWindowStart } from "@/lib/parent-access";
 import { invoiceBalance } from "@/lib/teacher-calculation";
 import { formatBillingMonth, formatRM } from "@/lib/format";
 import { appIdentity } from "@/lib/org";
-import { familyRequestKey, receiptNo, paidByLabel } from "@/lib/payment-receipt";
+import { familyRequestKey, receiptNo } from "@/lib/payment-receipt";
 import { Unavailable } from "./Unavailable";
 
 export const metadata: Metadata = { title: "Family documents", robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -55,7 +55,7 @@ export default async function ParentDocuments({ params }: { params: Promise<{ to
       <h2>Payments received</h2>
       <ul>{payments.map(p => <li key={p.id}>
         <Link href={`/p/${token}/payment/${p.id}`}>
-          <span className="parent-doc"><strong>Payment receipt {receiptNo(p)}</strong><span>{p.receivedAt.toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric" }).replace("Sept", "Sep")} · {paidByLabel(p)}</span></span>
+          <span className="parent-doc"><strong>Payment receipt {receiptNo(p)}</strong><span>{p.receivedAt.toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric" }).replace("Sept", "Sep")}</span></span>
           <span className="parent-amount"><strong>{formatRM(Math.round(p.amount * 100) / 100)}</strong><span className="is-paid">Received</span></span>
         </Link></li>)}</ul>
     </section>}

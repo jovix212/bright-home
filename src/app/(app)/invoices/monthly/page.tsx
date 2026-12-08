@@ -93,7 +93,7 @@ export default async function MonthlyInvoicesPage({ searchParams }: { searchPara
   });
 
   const canManageSubjects = user.role !== "TEACHER" && await hasPermission(user, "student.subject.manage");
-  const setupPlans = canManageSubjects ? await prisma.feePlan.findMany({ where: { active: true, subject: { active: true } }, select: { id: true, subjectId: true, level: true, mode: true, subject: { select: { name: true } }, rates: { select: { amount: true, effectiveMonth: true } } }, orderBy: { label: "asc" } }) : [];
+  const setupPlans = canManageSubjects ? await prisma.feePlan.findMany({ where: { active: true, subject: { active: true } }, select: { id: true, subjectId: true, level: true, mode: true, subject: { select: { name: true, code: true } }, rates: { select: { amount: true, effectiveMonth: true } } }, orderBy: { label: "asc" } }) : [];
   const setupStudents = canManageSubjects ? withMonths.filter(s => ids.includes(s.id)).map(s => ({ id: s.id, name: s.name, enrollments: s.enrollments })) : [];
 
   return <>

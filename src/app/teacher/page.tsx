@@ -9,8 +9,8 @@ import { currentDate, currentMonth, shiftMonth } from "@/lib/teacher-calculation
 import { validMonth, eligibleMonth } from "@/lib/tuition-calculation";
 import { monthName } from "@/lib/to-settle";
 import { SESSION_KIND_LABELS, type SessionKind } from "@/lib/attendance";
-import { NewSessionForm } from "@/components/attendance/NewSessionForm";
-import { createClassSession } from "@/app/actions/attendance";
+import { RegisterPicker, RegisterSheet } from "@/components/attendance/ClassRegister";
+import { validIsoDate } from "@/lib/student-lifecycle";
 import { endTeacherAttendance } from "@/app/actions/teacher-attendance";
 import { TeacherAttendanceForm } from "./TeacherAttendanceForm";
 
@@ -58,6 +58,9 @@ export default async function TeacherAttendancePage({ searchParams }: { searchPa
   }
   const classes = [...classMap.values()].sort((a, b) => a.label.localeCompare(b.label));
   const today = currentDate().startsWith(month) ? currentDate() : `${month}-01`;
+  const rDate = validIsoDate(sp.rdate ?? "") && sp.rdate! <= currentDate() && sp.rdate!.startsWith(month) ? sp.rdate! : today;
+  const rClass = classes.find(c => c.feePlanId === sp.rclass);
+  const savedLabel = (sp.saved ?? "").slice(0, 120);
   const came = (records: { status: string }[]) => records.filter(r => r.status === "PRESENT" || r.status === "LATE").length;
 
   return <main className="parent-shell teacher-attend">
@@ -67,12 +70,14 @@ export default async function TeacherAttendancePage({ searchParams }: { searchPa
       <form action={endTeacherAttendance}><button className="ops-button-secondary">Sign out</button></form>
     </div>
     <section className="parent-card teacher-attend-card">
-      <div><h2>Record a class</h2></div>
+      <div><h2>Take attendance</h2></div>
       <div className="teacher-attend-body">
-        <p className="ops-note">Choose the class and the day it was held, then tick who came. A class cannot be dated in the future.</p>
-        <NewSessionForm action={createClassSession} teachers={[]} classes={classes} ownTeacherId={teacher.id} today={today} sessionPath="/teacher/class" />
+        {savedLabel && <p role="status" className="ops-banner" data-tone="success">✓ Attendance saved for {savedLabel}.</p>}
+        <p className="ops-note">Choose your class; your students appear below to tick. Today is filled in, change the day only for a past class.</p>
+        <RegisterPicker month={month} classes={classes} teachers={[]} ownTeacherId={teacher.id} teacherId={teacher.id} feePlanId={rClass?.feePlanId ?? ""} date={rDate} />
       </div>
     </section>
+    {rClass && <RegisterSheet teacherId={teacher.id} feePlanId={rClass.feePlanId} date={rDate} label={rClass.label} manager={false} viaTeacher doneHref={`/teacher?month=${month}&saved=${encodeURIComponent(`${rClass.label} on ${rDate}`)}`} />}
     <section className="parent-card">
       <h2>{sessions.length} {sessions.length === 1 ? "class" : "classes"} in {monthName(month)}</h2>
       <ul>

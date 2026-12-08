@@ -90,7 +90,10 @@ test('forms on the /teacher pages act as that teacher even when staff is signed 
   assert.match(server, /const full = fromTeacherPage \? null : await getCurrentUser\(\);/);
   const actions = read('src/app/actions/attendance.ts');
   assert.equal(actions.match(/form\.get\("via"\) === "teacher"/g).length, 3, 'create, save and cancel all pass it on');
-  assert.match(read('src/components/attendance/NewSessionForm.tsx'), /sessionPath !== "\/attendance" && <input type="hidden" name="via" value="teacher" \/>/);
+  // The one-page register on /teacher sends "via" through the attendance sheet; the staff page does not.
+  assert.match(read('src/components/attendance/ClassRegister.tsx'), /fromTeacherPage=\{viaTeacher\}/);
+  assert.match(read('src/app/teacher/page.tsx'), /<RegisterSheet [^>]*manager=\{false\} viaTeacher /);
+  assert.doesNotMatch(read('src/app/(app)/attendance/page.tsx'), /viaTeacher/);
   const page = read('src/app/teacher/class/[id]/page.tsx');
   assert.match(page, /fromTeacherPage \/>/);
   assert.match(page, /name="via" value="teacher"/);

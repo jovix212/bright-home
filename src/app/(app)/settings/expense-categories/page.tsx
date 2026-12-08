@@ -28,7 +28,7 @@ export default async function ExpenseCategoriesPage() {
             <p className="ops-empty text-sm">No categories yet. Add one below.</p>
           ) : (
             <div className="ops-scroll"><table className="ops-table ops-table-stack">
-              <thead><tr><th>Name</th><th>Status</th><th><span className="sr-only">Delete</span></th></tr></thead>
+              <thead><tr><th>Name</th><th><span className="sr-only">Delete</span></th></tr></thead>
               <tbody>
                 {categories.map((c) => (
                   <tr key={c.id}>
@@ -38,14 +38,7 @@ export default async function ExpenseCategoriesPage() {
                         <input name="name" defaultValue={c.name} aria-label={`Name of ${c.name}`} className="ops-field max-w-xs" />
                         <button type="submit" className="ops-button-secondary">Save</button>
                       </form>
-                    </td>
-                    <td>
-                      <form action={updateExpenseCategory} className="flex flex-wrap items-center gap-3">
-                        <input type="hidden" name="id" value={c.id} />
-                        <input type="hidden" name="active" value={String(!c.active)} />
-                        <span className="ops-pill" data-tone={c.active ? "success" : undefined}>{c.active ? "In use" : "Switched off"}</span>
-                        <button type="submit" className="ops-link text-sm">{c.active ? "Switch off" : "Switch on"}</button>
-                      </form>
+                      {!c.active && <form action={updateExpenseCategory} className="mt-1"><input type="hidden" name="id" value={c.id} /><input type="hidden" name="active" value="true" /><span className="ops-note">Hidden from the expense form. </span><button type="submit" className="ops-link text-sm">Show it again</button></form>}
                     </td>
                     <td className="text-right">
                       <DeleteCategoryButton id={c.id} name={c.name} action={deleteExpenseCategory} />

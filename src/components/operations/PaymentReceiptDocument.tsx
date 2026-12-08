@@ -14,7 +14,7 @@ export function PaymentReceiptDocument({ receipt, org }: { receipt: PaymentRecei
     </header>
     <div className="flex flex-wrap justify-between gap-4 border-y border-border py-5">
       <div><h1 className="text-2xl font-semibold">Payment receipt</h1><p className="ops-note mt-2">Receipt no. {receipt.number}</p></div>
-      <div className="text-sm"><p>{formatDateShort(receipt.receivedAt)}</p><p className="mt-1">Paid by {receipt.paidBy}</p></div>
+      <div className="text-sm"><p>{formatDateShort(receipt.receivedAt)}</p></div>
     </div>
     <div className="text-sm space-y-1">
       <p className="font-semibold">{receipt.parentName}</p>

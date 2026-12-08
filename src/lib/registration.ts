@@ -3,6 +3,7 @@
  * nothing becomes a student until staff approve it. No database access here, so
  * tests can load it directly.
  */
+import { normalizeSchoolLevel } from "./school-level";
 import { GENDERS, phoneKey, resolveBirthYear } from "./student-lifecycle";
 
 /** Registrations one device address may send in the window. */
@@ -41,7 +42,7 @@ export function parseRegistration(get: (key: string) => string, thisYear: number
   if (Object.keys(errors).length) return { ok: false, fieldErrors: errors };
   return { ok: true, data: {
     name, chineseName: optional("chineseName", 60), birthYear: year.birthYear!, dateOfBirth: year.dateOfBirth, gender: gender || null,
-    school: optional("school", 160), schoolLevel: optional("schoolLevel", 40), address: optional("address", 300),
+    school: optional("school", 160), schoolLevel: normalizeSchoolLevel(optional("schoolLevel", 40)), address: optional("address", 300),
     parentName, parentPhone, phoneKey: phoneKey(parentPhone), parentEmail,
     secondName: secondPhone ? optional("secondName", 160) : null, secondRelation: secondPhone ? optional("secondRelation", 60) : null, secondPhone,
     subjects: optional("subjects", 300), notes: optional("notes", 1000), marketingConsent: get("marketingConsent") === "yes",

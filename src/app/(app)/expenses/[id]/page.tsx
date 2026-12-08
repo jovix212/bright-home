@@ -19,8 +19,8 @@ export default async function ExpenseDetailPage({
   const { id } = await params;
   const returnTo = expenseListReturn((await searchParams).returnTo);
 
-  const [expense, canEdit, canDelete] = await Promise.all([
-    prisma.expense.findUnique({ where: { id } }), hasPermission(user, "expense.edit"), hasPermission(user, "expense.delete"),
+  const [expense, canEdit, canDelete, canCreate] = await Promise.all([
+    prisma.expense.findUnique({ where: { id } }), hasPermission(user, "expense.edit"), hasPermission(user, "expense.delete"), hasPermission(user, "expense.create"),
   ]);
 
   if (!expense) notFound();
@@ -46,6 +46,7 @@ export default async function ExpenseDetailPage({
           expense={expense}
           canEdit={canEdit}
           canDelete={canDelete}
+          canCreate={canCreate}
           creator={expense.createdById ? creators.get(expense.createdById) : undefined}
           updater={expense.updatedById ? creators.get(expense.updatedById) : undefined}
         />

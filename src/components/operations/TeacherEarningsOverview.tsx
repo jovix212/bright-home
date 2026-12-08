@@ -23,7 +23,7 @@ function rangeLabel(total: EarningsTotals) {
 function cellStatus(cell: EarningsCell) {
   if (cell.periodState === "OUTSIDE_TEACHING_PERIOD") return "Not teaching";
   if (cell.periodState === "FUTURE" && cell.earnings === null) return "Future";
-  return [cell.basis === "INCOMPLETE" ? "Needs review" : cell.basis === "APPROVED" ? "Approved" : "Preview",
+  return [cell.basis === "INCOMPLETE" ? "Needs review" : cell.basis === "APPROVED" ? "Approved" : "Not yet approved",
     cell.settled ? "Settled" : "", cell.periodState === "CURRENT" ? "In progress" : cell.periodState === "FUTURE" ? "Future" : ""].filter(Boolean).join(" · ");
 }
 function cellAmount(cell: EarningsCell) { return cell.earnings !== null ? formatRM(cell.earnings) : cell.basis === "INCOMPLETE" ? "Needs review" : "—"; }

@@ -9,6 +9,7 @@ import { eligibleMonth, validMonth } from "@/lib/tuition-calculation";
 import { PageHeader } from "@/components/PageHeader";
 import { EnrollmentPanel } from "@/components/EnrollmentPanel";
 import { TeachingAssignmentForm } from "@/components/operations/TeachingAssignmentForm";
+import { sharedSubjectNames, subjectLabel } from "@/lib/subject-names";
 import { PeriodFilter } from "@/components/operations/PeriodFilter";
 import { createStudent, createStudentForSetup, updateStudentInPlace } from "@/app/actions/students";
 import { StudentForm, StudentSetupDetails, StudentContactEditor } from "../StudentForm";
@@ -33,6 +34,7 @@ export default async function NewStudentPage({ searchParams }: {
     include: { feePlan: { include: { subject: true } }, teachingAssignments: { include: { teacher: true } } },
   }) : [];
   const teachers = student && stage === "subjects" && canAssign ? await prisma.teacher.findMany({ include: { subjectTags: true }, orderBy: { name: "asc" } }) : [];
+  const sharedNames = teachers.length ? sharedSubjectNames(await prisma.subject.findMany({ select: { id: true, name: true } })) : new Set<string>();
   const stageLink = (next: string) => `/students/new?${new URLSearchParams({ studentId: student!.id, stage: next, month })}`;
   return <>
     <PageHeader wide title={student ? `Student setup · ${student.name}` : "Add student"} subtitle="Save details, assign subjects and review the saved setup." />
@@ -44,7 +46,7 @@ export default async function NewStudentPage({ searchParams }: {
           <PeriodFilter month={month} fields={{ studentId: student.id, stage }} />
           {stage === "subjects" ? <>
             <EnrollmentPanel studentId={student.id} canManage={canManageSubjects} month={month} backPath={stageLink("subjects")} />
-            {canAssign && (enrollments.length ? <details className="ops-card p-5"><summary className="cursor-pointer text-sm font-semibold">Assign teachers · {enrollments.length} subject enrolments</summary><div className="pt-4 space-y-4"><p className="ops-note">Assign the saved subject enrolments for {month}. Billing access is managed separately.</p><TeachingAssignmentForm key={`${student.id}:${month}:${enrollments.map(e => e.id).join(",")}`} month={month} rows={enrollments.map(e => ({ id: e.id, student: student.name, subjectId: e.subjectId, subject: e.feePlan.subject.name, level: e.feePlan.level, teacher: e.teachingAssignments.filter(a => eligibleMonth(a.startMonth, a.endMonth, month)).map(a => a.teacher.name).join(", ") }))} teachers={teachers.filter(t => eligibleMonth(t.startMonth, t.endMonth, month) || t.startMonth > month).map(t => ({ id: t.id, name: t.name, subjectIds: t.subjectTags.map(tag => tag.subjectId), ...(t.startMonth > month ? { unavailable: `first teaching month is ${t.startMonth}` } : {}) }))} /></div></details> : <p className="ops-note">Save subjects first, then assign their teachers here.</p>)}
+            {canAssign && (enrollments.length ? <details className="ops-card p-5"><summary className="cursor-pointer text-sm font-semibold">Assign teachers · {enrollments.length} subject enrolments</summary><div className="pt-4 space-y-4"><p className="ops-note">Assign the saved subject enrolments for {month}. Billing access is managed separately.</p><TeachingAssignmentForm key={`${student.id}:${month}:${enrollments.map(e => e.id).join(",")}`} month={month} rows={enrollments.map(e => ({ id: e.id, student: student.name, subjectId: e.subjectId, subject: subjectLabel(e.feePlan.subject, sharedNames), level: e.feePlan.level, teacher: e.teachingAssignments.filter(a => eligibleMonth(a.startMonth, a.endMonth, month)).map(a => a.teacher.name).join(", ") }))} teachers={teachers.filter(t => eligibleMonth(t.startMonth, t.endMonth, month) || t.startMonth > month).map(t => ({ id: t.id, name: t.name, subjectIds: t.subjectTags.map(tag => tag.subjectId), ...(t.startMonth > month ? { unavailable: `first teaching month is ${t.startMonth}` } : {}) }))} /></div></details> : <p className="ops-note">Save subjects first, then assign their teachers here.</p>)}
             <Link className="ops-button-secondary" href={stageLink("review")}>Review saved setup</Link>
           </> : <>
             <section className="ops-card p-5 space-y-2"><h2 className="text-base font-semibold">Saved details</h2><p className="text-sm">{student.name} · {student.parentName} · {student.parentPhone}</p><p className="ops-note">{enrollments.length ? `${enrollments.length} subject enrolments apply in ${month}.` : `Setup is incomplete: no subject enrolments apply in ${month}. You can finish them on the student record.`}</p><p className="ops-note">Review does not issue an invoice or change previous invoices or teacher statements.</p></section>

@@ -76,7 +76,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const students = await prisma.student.findMany({ where: { id: { in: entries.map(e => e.studentId).filter((x): x is string => Boolean(x)) } }, select: { id: true, name: true } });
   const recent = daysAgo(1).getTime();
   return <>
-    <PageHeader wide title="Activity" subtitle="Every recorded change: who changed what, the old and new values, and the reason given." />
+    <PageHeader wide title="Activity" subtitle="Every recorded change: who changed what, the old and new values, and the reason given. The name is the person who was signed in, so give each person their own sign-in." />
     <div className="ops-page space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">{tabs}
         <AutoSubmitForm className="ops-inline-form"><select className="ops-field" name="area" defaultValue={area}><option value="">All areas</option><option value="students">Students & subjects</option><option value="money">Fees, invoices & payments</option><option value="teachers">Teachers & classes</option><option value="access">Users & settings</option></select><input className="ops-field" name="q" defaultValue={q} placeholder="Search change, person or reason" /><button className="ops-button-secondary">Search</button></AutoSubmitForm></div>

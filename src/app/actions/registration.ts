@@ -1,5 +1,6 @@
 "use server";
 
+import { normalizeSchoolLevel } from "@/lib/school-level";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -68,7 +69,7 @@ export async function approveRegistration(form: FormData) {
         if (!count) { taken = true; return null; }
         const student = await tx.student.create({ data: {
           studentCode: formatStudentCode(await nextStudentCodeNumber(tx)), name: request.name, chineseName: request.chineseName,
-          birthYear: request.birthYear, dateOfBirth: request.dateOfBirth, gender: request.gender, school: request.school, schoolLevel: request.schoolLevel,
+          birthYear: request.birthYear, dateOfBirth: request.dateOfBirth, gender: request.gender, school: request.school, schoolLevel: normalizeSchoolLevel(request.schoolLevel),
           address: request.address, parentName: request.parentName, parentPhone: request.parentPhone, phoneKey: request.phoneKey, parentEmail: request.parentEmail,
           registeredOn: today, marketingStatus: request.marketingConsent ? "ALLOWED" : "NOT_ALLOWED", status: "NEW", active: isCurrentStatus("NEW"),
           notes: [request.subjects ? `Subjects asked for: ${request.subjects}` : "", request.notes ?? ""].filter(Boolean).join("\n") || null,

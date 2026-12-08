@@ -1,4 +1,5 @@
 "use client";
+import { PaymentMethodPicker, PAYMENT_METHODS } from "@/components/form/PaymentMethodPicker";
 
 import { useRef, useState, useSyncExternalStore } from "react";
 import { ActionForm } from "./ActionForm";
@@ -9,12 +10,10 @@ import { roundMoney, suggestOldest } from "@/lib/teacher-calculation";
 import { formatBillingMonth, formatDateShort, formatRM } from "@/lib/format";
 
 // Counter methods first; the last one used is remembered on this device.
-const METHODS = ["Cash", "DuitNow", "Bank transfer", "TNG"] as const;
-const MORE_METHODS = ["Online banking", "Other"] as const;
 const METHOD_KEY = "bh.payment-method";
 const noSubscribe = () => () => {};
 function readSavedMethod() {
-  try { const saved = localStorage.getItem(METHOD_KEY); return saved && ([...METHODS, ...MORE_METHODS] as string[]).includes(saved) ? saved : null; }
+  try { const saved = localStorage.getItem(METHOD_KEY); return saved && (PAYMENT_METHODS as readonly string[]).includes(saved) ? saved : null; }
   catch { return null; } // storage unavailable: Cash
 }
 
@@ -96,14 +95,7 @@ export function StudentPaymentForm({ studentId, invoices, teachers, credits, req
     <p className="flex flex-wrap justify-between gap-2 text-sm"><span className="text-muted">Owed now</span><strong className="tabular-nums">{formatRM(outstanding)}</strong></p>
     {mode === "new" ? <>
       <label className="ops-label">Amount received (RM)<input className="ops-field" name="amount" type="number" step="0.01" min="0.01" max="100000000" required value={amount} onChange={e => { setAmount(e.target.value); suggest(Number(e.target.value)); }} /></label>
-      <div className="ops-label"><span id={`${studentId}-method`}>Paid by</span>
-        <input type="hidden" name="method" value={method} />
-        <div className="ops-method" role="radiogroup" aria-labelledby={`${studentId}-method`}>
-          {METHODS.map(m => <button key={m} type="button" role="radio" aria-checked={method === m} onClick={() => pickMethod(m)}>{m}</button>)}
-          <select aria-label="Other payment method" className="ops-field ops-method-more" data-on={(MORE_METHODS as readonly string[]).includes(method) || undefined} value={(MORE_METHODS as readonly string[]).includes(method) ? method : ""} onChange={e => e.target.value && pickMethod(e.target.value)}>
-            <option value="">More…</option>{MORE_METHODS.map(m => <option key={m}>{m}</option>)}</select>
-        </div>
-      </div>
+      <PaymentMethodPicker id={`${studentId}-method`} method={method} onPick={pickMethod} />
       {otherDate ? <label className="ops-label">Date received<DatePicker label="Payment received date" name="receivedAt" defaultValue={date} required /></label>
         : <p className="flex flex-wrap items-baseline gap-x-3 text-sm"><input type="hidden" name="receivedAt" value={date} /><span className="text-muted">Received</span><strong>Today, {formatDateShort(date)}</strong><button type="button" className="ops-link text-xs" onClick={() => setOtherDate(true)}>Another day</button></p>}
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 h-4 w-4 accent-brand" checked={teacherTook} onChange={e => { setTeacherTook(e.target.checked); if (!e.target.checked) setHolder("CENTRE"); }} />A teacher took this money in class</label>

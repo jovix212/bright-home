@@ -37,7 +37,7 @@ test('a subject added by mistake can be removed, but never one that money, atten
   // The return address can only be a student page.
   assert.match(body, /\/\^\\\/students\\\//);
   const panel = read('src/components/EnrollmentPanel.tsx');
-  assert.match(panel, /e\._count\.items \|\| e\._count\.attendance/);
+  assert.match(panel, /!e\._count\.items && !e\._count\.attendance/);
   assert.match(panel, /<form action=\{removeEnrollment\}>/);
 });
 

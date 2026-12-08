@@ -1,5 +1,6 @@
 "use client";
 
+import { SCHOOL_LEVELS } from "@/lib/school-level";
 import { submitKeepingInput } from "@/components/form/useSavedAction";
 import Link from "next/link";
 import { useActionState, useId, useRef, useState, type ReactNode } from "react";
@@ -82,7 +83,8 @@ function StudentFields({ initial, errors, isNew, compact = false }: { initial?: 
         <FieldError error={errors.dateOfBirth} />
       </div>
       <Select label="Gender (optional)" name="gender" defaultValue={initial?.gender ?? ""} options={[["", "Not recorded"], ...Object.entries(GENDER_LABELS)]} error={errors.gender} />
-      <Field label="Standard / form" name="schoolLevel" placeholder="e.g. Form 1" defaultValue={initial?.schoolLevel} error={errors.schoolLevel} />
+      {/* A list, so the level always matches the Subject fees levels; an older typed value stays selectable. */}
+      <Select label="Standard / form" name="schoolLevel" defaultValue={initial?.schoolLevel ?? ""} options={[["", "Not recorded"], ...(initial?.schoolLevel && !(SCHOOL_LEVELS as readonly string[]).includes(initial.schoolLevel) ? [[initial.schoolLevel, initial.schoolLevel] as const] : []), ...SCHOOL_LEVELS.map(l => [l, l] as const)]} error={errors.schoolLevel} />
       <Field label="School (optional)" name="school" defaultValue={initial?.school} error={errors.school} wide />
     </Section>
     <Section title="Parent / guardian" hint="Children with the same parent mobile are grouped as one family at the Counter and on the parents page.">

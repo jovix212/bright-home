@@ -15,7 +15,7 @@ export function DeleteCategoryButton({
     <form action={action}>
       <input type="hidden" name="id" value={id} />
       <ConfirmSubmit
-        message={`Delete "${name}"? This cannot be undone.`}
+        message={`Delete "${name}"? Expenses already recorded keep this category name.`}
         confirmLabel="Delete"
         className="ops-button-secondary ops-button-danger"
       >
